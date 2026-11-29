@@ -1,0 +1,173 @@
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('/fonts/BarlowCondensed-SemiBold.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('/fonts/BarlowCondensed-Bold.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --ui-bg: #080b09;
+  --ui-panel: #101610;
+  --ui-text: #d3ddc1;
+  --ui-muted: #91a28a;
+  --ui-line: #b9c99e30;
+  --ui-accent: #bdcda2;
+  --ui-warm: #d4ad6b;
+  --ui-display: 'Barlow Condensed', Impact, 'Arial Narrow', sans-serif;
+  --ui-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --ui-body: ui-monospace, 'Segoe UI', sans-serif;
+  --ui-ease: cubic-bezier(.2,.75,.25,1);
+  --ui-shadow: 0 20px 60px #0005;
+}
+
+html { scrollbar-color: #596064 #0b0e10; scrollbar-width: thin; }
+::selection { color: #fff; background: #53634a; }
+button, a, input, select { -webkit-tap-highlight-color: transparent; }
+button, input, select { accent-color: var(--ui-accent); }
+button, a { -webkit-user-drag: none; }
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 2px solid var(--ui-text);
+  outline-offset: 4px;
+}
+button:disabled { cursor: default; }
+button, a { touch-action: manipulation; }
+input[type=range] { cursor: ew-resize; }
+input[type=range]:focus-visible { outline-offset: 6px; }
+button, [role=button], a { transition-timing-function: var(--ui-ease); }
+button:not(:disabled):active, a[class$=primary]:active { transform: translateY(1px); }
+
+@keyframes ui-panel-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ui-rule-in {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* A camera self-test, kept quiet while the actual assets become ready. */
+#boot {
+  box-sizing: border-box;
+  padding: 7vh 6vw;
+  background: radial-gradient(ellipse at 75% 30%, #24292b60, transparent 60%), #080b0d;
+  color: #a2aaad;
+  font: 10px/1.8 var(--ui-mono);
+  letter-spacing: .12em;
+  transition: opacity .5s ease-out;
+}
+#boot::before {
+  content: '';
+  position: absolute;
+  inset: 24px;
+  pointer-events: none;
+  border: 1px solid #ffffff0c;
+  border-top-color: #ffffff20;
+}
+#boot-identity { margin-bottom: 28px; }
+#boot-identity > span {
+  display: block;
+  margin-bottom: 12px;
+  color: #8f988d;
+  font: 10px/1.4 var(--ui-mono);
+  letter-spacing: .2em;
+}
+#boot-identity > strong {
+  display: block;
+  color: var(--ui-text);
+  font: 500 18px/1.4 var(--ui-mono);
+  letter-spacing: .04em;
+}
+#boot-identity > small {
+  display: block;
+  margin-top: 8px;
+  color: #768085;
+  font: 9px/1.5 var(--ui-mono);
+  letter-spacing: .22em;
+}
+#boot pre { filter: none; text-shadow: none; }
+#boot .bar { color: #bcc2b3; }
+#boot .warn { color: var(--ui-warm); }
+#boot-ask { filter: none; margin-top: 20px; color: var(--ui-text); }
+#boot-error { max-width: 440px; color: #e8b6b0; font: 13px/1.7 var(--ui-body); }
+
+/* Retained Survival screens share the visual identity of the new modes. */
+#osd { font: 500 clamp(11px,1vw,15px)/1.35 var(--ui-mono); color: var(--ui-text); text-shadow: none; }
+#osd::before { background: linear-gradient(90deg,#080b0df5,#080b0db3 42%,#080b0d10); }
+#osd > div { filter: none; }
+#osd #osd-name {
+  top: 25vh;
+  left: 6.7vw;
+  font: 700 clamp(64px,10.5vw,156px)/.82 var(--ui-display);
+  letter-spacing: -.035em;
+  text-shadow: none;
+}
+#osd #osd-name::before {
+  content: 'ORIGINAL SURVIVAL / LIVE RECORDING';
+  display: block;
+  margin-bottom: 22px;
+  color: var(--ui-accent);
+  font: 10px/1.5 var(--ui-mono);
+  letter-spacing: .17em;
+}
+#osd-sub { top: 46vh; font-size: 10px; letter-spacing: .2em; }
+#osd-head { top: 20vh; font: 600 clamp(40px,5vw,72px)/1 var(--ui-display); letter-spacing: -.015em; text-transform: uppercase; }
+#osd-list { top: 32vh; font-size: 12px; line-height: 2.15; letter-spacing: .09em; }
+#osd.big #osd-list { top: 54vh; }
+#osd .row {
+  padding: 8px 20px 8px 18px;
+  margin-bottom: 4px;
+  border-left: 2px solid transparent;
+  opacity: .65;
+  transition: background .16s, opacity .16s;
+  cursor: pointer;
+}
+#osd .row.on { background: #e8e5de; color: #14181b; border-color: var(--ui-accent); opacity: 1; }
+#osd .bar { height: 4px; border: 0; background: #ffffff20; }
+#osd .bar i { background: var(--ui-accent); }
+#osd-foot { font-size: 9px; color: #899398; opacity: 1; }
+#osd .lines { font-size: 11px; line-height: 1.8; }
+#osd .lines .lab { opacity: .7; }
+#tape { background: repeating-linear-gradient(0deg,transparent 0 3px,#0000000b 3px 4px); }
+#fallback-hint { font-size: 9px; letter-spacing: .09em; opacity: .65; }
+.menu #fallback-hint { display: none; }
+
+@media (max-height:700px) and (min-width:701px) {
+  #boot-identity { margin-bottom: 28px; }
+  #osd.big #osd-name { top: 20vh; font-size: clamp(64px,9vw,110px); }
+  #osd-sub { top: 43vh; }
+  #osd.big #osd-list { top: 51vh; }
+  #osd-list { top: 30vh; }
+  #osd .row { padding-block: 5px; }
+}
+@media (max-width:700px) {
+  #boot { padding-inline: 7vw; }
+  #boot::before { inset: 12px; }
+  #boot-identity > strong { font-size: clamp(44px,12vw,80px); }
+  #boot-identity { margin-bottom: 32px; }
+  #osd #osd-name { font-size: 14vw; top: 24vh; }
+  #osd-sub { top: 42vh; font-size: 8px; }
+  #osd #osd-name::before { font-size: 8px; }
+  #osd .row { font-size: 10px; padding: 7px 12px; }
+  #osd .lines { font-size: 9px; }
+  #osd .row.set .lab { min-width: 10em; }
+  #osd .bar { width: 5em; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.shell-reload-hint{display:block;color:var(--cam-hold,#d4ad6b);font:9px/1.8 var(--cam-mono,monospace);letter-spacing:.035em;margin-top:5px}

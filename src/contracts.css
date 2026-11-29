@@ -1,0 +1,89 @@
+body.contract-mode{color-scheme:dark}
+#contract-panel{--ct-mono:ui-monospace,SFMono-Regular,Consolas,'Courier New',monospace;position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;overflow:auto;padding:24px;background:#0003;color:#d9d9d2;font:12px/1.55 var(--ct-mono);scrollbar-width:thin;scrollbar-color:#757772 #171a18}
+#contract-panel[hidden]{display:none}#contract-panel *{box-sizing:border-box}
+.ct-panel-inner{width:min(100%,370px);flex-shrink:0;padding:24px 25px;background:#101210ed;border:1px solid #a8ada12e;box-shadow:0 12px 40px #0005;margin-block:auto}
+#contract-panel[data-page=controls] .ct-panel-inner{width:min(100%,420px)}
+#contract-panel h1{font:500 20px/1.3 var(--ct-mono);letter-spacing:-.035em;color:#e4e4dc;margin:0 0 18px;text-transform:none}
+.ct-context{color:#989d94;font-size:10px;margin:0 0 6px;line-height:1.5}
+.ct-description{font:12px/1.65 var(--ct-mono);color:#b4b9af;margin:0 0 20px}
+.ct-actions{display:flex;flex-direction:column;align-items:stretch;gap:7px;margin-top:22px}
+.ct-actions a,.ct-actions button{display:block;width:100%;background:transparent;border:1px solid #c6cabe28;color:#bbc0b6;text-decoration:none;text-align:left;font:11px/1.45 var(--ct-mono);letter-spacing:0;padding:11px 12px;min-height:39px;cursor:pointer;border-radius:0;transition:background .12s,color .12s,border-color .12s}
+.ct-actions .ct-primary{background:#d2d5ca;color:#161a15;border-color:#d2d5ca}
+.ct-actions :is(a,button):hover{background:#d9ded714;border-color:#b3bcad66;color:#e2e5dc}
+.ct-actions .ct-primary:hover{background:#e2e5da;color:#10140d;border-color:#e2e5da}
+.ct-actions .ct-retry{padding:6px 0;min-height:29px;border-color:transparent;color:#949d90;font-size:10px}
+#contract-panel :is(a,button,input):focus-visible{outline:1px solid #e1e4d9;outline-offset:3px}
+.ct-foot{color:#8f9789;font-size:9px;line-height:1.65;margin:14px 0 0}
+.ct-controls{margin:0}
+.ct-controls>div{display:grid;grid-template-columns:minmax(130px,1fr) 1.1fr;align-items:center;gap:14px;padding:8px 0;border-bottom:1px solid #c3c8bc12}
+.ct-controls dt{font-size:10px;color:#adb6a7}.ct-controls dd{display:flex;align-items:center;gap:5px;margin:0;flex-wrap:wrap}
+#contract-panel kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;min-height:22px;padding:3px 5px;border:1px solid #aeb8a740;background:#a3b09907;color:#d2d9cb;font:9px/1 var(--ct-mono);white-space:nowrap}
+.ct-controls dd>span{color:#727d6c;font-size:9px;padding:0 1px}.ct-controls em{font-style:normal;font-size:8px;color:#8e9b86;padding-left:3px}
+.ct-sensitivity{display:grid;grid-template-columns:1fr 105px 30px;align-items:center;gap:12px;font-size:9px;color:#a5afa0;margin:20px 0 0}
+.ct-sensitivity input{width:100%;min-width:30px;accent-color:#b8c2ae;height:20px;cursor:pointer}.ct-sensitivity output{color:#ced6c5;text-align:right;font-size:10px}
+.ct-receipt{margin:0;border-top:1px solid #b6beae30;border-bottom:1px solid #b6beae30;padding:10px 0}
+.ct-receipt>div{display:flex;justify-content:space-between;align-items:baseline;gap:18px;padding:5px 0}.ct-receipt dt{color:#9da798;font-size:10px}.ct-receipt dd{margin:0;font:12px/1.5 var(--ct-mono);color:#d3dbcc;white-space:nowrap}.ct-receipt>div:first-child dd{font-size:18px}
+#contract-panel[data-outcome=failed] h1{color:#d6c0b7}
+/* The camera remains the dominant surface, including while the visit is paused. */
+body.contract-mode.paused canvas{filter:brightness(.88)}body.contract-mode #tape{display:none}
+body.contract-mode .overlay{font-family:ui-monospace,Consolas,'Courier New',monospace;color:#d5d9cf;text-shadow:0 1px 3px #000,0 0 8px #0008;letter-spacing:.025em;filter:none}
+body.contract-mode #stamp{font-size:10px;top:4.5vh;right:5vw;opacity:.72}
+body.contract-mode #unit{font-size:9px;top:calc(4.5vh + 1.7em);right:5vw;opacity:.62}
+body.contract-mode #stage{display:none}
+body.contract-mode #score{font-size:12px;line-height:1.8;letter-spacing:.02em;right:5vw;bottom:5vh;padding:0;border:0;background:none;opacity:.82}
+body.contract-mode #score .low{color:#c9c1a1}body.contract-mode #score .out{color:#cc8e7b}
+body.contract-mode #prompt{font-size:11px;line-height:1.5;bottom:29vh;letter-spacing:.015em;filter:none;color:#d7ddce}
+body.contract-mode #demo-tip{display:none}body.contract-mode #fallback-hint{font-size:9px;bottom:2vh;color:#a3ae9c}
+body.contract-mode:has(#ct-dialogue:not([hidden])) #prompt{display:none}
+body.contract-mode.menu :is(#stamp,#unit){opacity:.35}
+#contract-hud{position:fixed;inset:0;pointer-events:none;z-index:8;font:11px/1.5 ui-monospace,Consolas,'Courier New',monospace;color:#d5dccd;text-shadow:0 1px 3px #000,0 0 10px #0006}
+.menu #contract-hud{display:none}
+.ct-objective{position:absolute;top:4.5vh;left:5vw;max-width:min(340px,43vw);padding:0;border:0;background:none;opacity:.85}
+#ct-stage,#ct-bearing{display:none}.ct-objective strong{display:block;font:400 11px/1.65 ui-monospace,Consolas,'Courier New',monospace;text-transform:none;letter-spacing:.01em;color:#d6dccf;margin:0}
+#ct-optional{display:none}
+#ct-dispatch{position:absolute;left:50%;bottom:12vh;transform:translateX(-50%);width:fit-content;max-width:min(580px,86vw);padding:8px 12px;background:#080b08b5;opacity:0;transition:opacity .18s;font-size:11px;line-height:1.7;color:#c9d1c1;text-align:center}
+#ct-dispatch.on{opacity:1}
+#ct-extract{position:absolute;left:50%;top:57%;transform:translateX(-50%);padding:7px 11px;background:#070a07a8;border:0;color:#d4ddca;font:11px/1.6 ui-monospace,Consolas,'Courier New',monospace;letter-spacing:.015em;text-align:center;white-space:nowrap}
+#ct-dialogue{position:absolute;left:50%;bottom:11vh;transform:translateX(-50%);width:min(540px,86vw);padding:11px 15px;background:#080b08cf;font:12px/1.7 ui-monospace,Consolas,'Courier New',monospace;color:#d7decf;text-align:left}
+#ct-dialogue[hidden]{display:none}
+#ct-dialogue:empty{display:none}
+#ct-dialogue>small,#ct-dialogue .ct-dialogue-speaker{display:block;color:#9da993;font:9px/1.6 ui-monospace,Consolas,'Courier New',monospace;letter-spacing:.045em;margin:0 0 4px}
+#ct-dialogue>p,#ct-dialogue .ct-dialogue-line{margin:0;font-size:12px;line-height:1.7;color:#d7decf}
+#ct-dialogue>span,#ct-dialogue .ct-dialogue-next{display:block;color:#96a58c;font-size:9px;margin:8px 0 0}
+#contract-hud:has(#ct-dialogue:not([hidden]):not(:empty)) #ct-dispatch{opacity:0}
+@media(max-width:600px){#contract-panel{padding:18px}.ct-panel-inner{padding:21px 22px}#contract-panel h1{font-size:19px}.ct-objective{top:4vh;max-width:44vw;left:5vw}.ct-objective strong{font-size:10px}body.contract-mode #stamp{font-size:8px;top:4vh}body.contract-mode #unit{font-size:8px;top:calc(4vh + 1.7em)}body.contract-mode #score{font-size:11px}body.contract-mode #prompt{font-size:10px;bottom:30vh}#ct-dialogue{font-size:11px;bottom:12vh;padding:10px 13px}#ct-dialogue>p,#ct-dialogue .ct-dialogue-line{font-size:11px}#ct-dispatch{font-size:10px;bottom:13vh}#ct-extract{font-size:10px;white-space:normal;width:85vw;max-width:320px}}
+@media(max-width:380px){.ct-panel-inner{padding:19px 17px}.ct-controls>div{grid-template-columns:1fr 1.1fr;gap:9px}.ct-controls dt{font-size:9px}.ct-sensitivity{grid-template-columns:1fr 70px 27px;gap:8px;font-size:8px}}
+@media(max-height:660px){#contract-panel[data-page=controls]{align-items:flex-start}#contract-panel[data-page=controls] .ct-panel-inner{margin-block:0}.ct-controls>div{padding-block:6px}}
+@media(prefers-reduced-motion:reduce){.ct-actions a,.ct-actions button,#ct-dispatch{transition:none}}
+
+body.contract-interacting #ct-dispatch{opacity:0;visibility:hidden}
+
+/* Camera firmware overlay. The frozen scene remains visible behind the OSD. */
+#contract-panel{--ct-mono:var(--cam-mono,'Courier New',monospace);justify-content:flex-end;padding:90px 10vw 75px;background:linear-gradient(90deg,#060c0630,#060b0666 50%,#060b0699);color:var(--cam-ink,#d3ddc1);font:12px/1.6 var(--ct-mono);text-shadow:0 0 9px #bdd39f1c}
+.ct-panel-inner{position:relative;width:min(100%,410px);padding:25px 0 20px;background:transparent;border:0;border-block:1px solid var(--cam-line,#b8c99b50);box-shadow:none}
+.ct-panel-inner::before{content:'CAMERA SYSTEM / CONTROL INTERFACE';display:block;color:var(--cam-dim,#92a389);font-size:8px;line-height:1.5;letter-spacing:.13em;margin-bottom:27px}
+.ct-panel-inner::after{content:'[  LOCAL INPUT  ]';position:absolute;bottom:-24px;right:0;color:var(--cam-dim);font-size:7px;letter-spacing:.15em}
+#contract-panel h1{font:400 clamp(25px,3vw,34px)/1.15 var(--ct-mono);letter-spacing:-.025em;color:var(--cam-ink);text-transform:uppercase;margin:10px 0 19px}
+.ct-context{color:var(--cam-hold,#d4ad6b);font-size:9px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 7px}
+.ct-description{color:#acba9f;font-size:11px;line-height:1.8;max-width:370px}
+.ct-actions{gap:3px;margin-top:28px;counter-reset:commands}
+.ct-actions a,.ct-actions button{position:relative;display:flex;align-items:center;gap:14px;counter-increment:commands;border:0;border-left:2px solid transparent;background:transparent;color:#a4b496;font:11px/1.5 var(--ct-mono);letter-spacing:.075em;text-transform:uppercase;padding:11px 12px;min-height:42px}
+.ct-actions :is(a,button)::before{content:'0' counter(commands);font-size:8px;opacity:.5;min-width:19px}
+.ct-actions :is(a,button)::after{content:'↵';margin-left:auto;opacity:0;font-size:15px}
+.ct-actions .ct-primary{background:#b7cba916;color:#dbe8cb;border-color:#c0d4a5;box-shadow:inset 0 1px #b8cea31a,inset 0 -1px #b8cea31a}
+.ct-actions :is(a,button):hover,.ct-actions :is(a,button):focus-visible{background:#b7cba922;border-color:#bdd1a3;color:#ecf4df;outline:0}
+.ct-actions :is(a,button):is(:hover,:focus-visible)::after,.ct-actions .ct-primary::after{opacity:.7}
+.ct-actions .ct-primary:hover{background:#b7cba929;color:#ecf4df;border-color:#c0d4a5}
+.ct-actions .ct-retry{min-height:39px;padding:10px 12px;font-size:10px}
+.ct-foot{color:#8b9d7e;font-size:9px;line-height:1.8;margin-top:20px;letter-spacing:.025em}
+.ct-controls>div{border-color:#bbcea420;padding:7px 0}.ct-controls dt{color:#9eaf91}.ct-controls dd{color:var(--cam-ink)}
+#contract-panel kbd{border-color:#bdd1a33a;background:#adc8910a;color:#cbdcba;font:9px/1.1 var(--ct-mono)}
+.ct-receipt{border-color:var(--cam-line);padding-block:12px}.ct-receipt dd{color:var(--cam-ink)}.ct-receipt>div:first-child dd{font-size:26px}.ct-receipt dt{font-size:10px}
+#contract-panel[data-outcome=failed] h1{color:var(--cam-hold)}
+#contract-hud .ct-objective{top:92px;left:var(--cam-edge,4vw)}
+#contract-hud .ct-objective strong{font-family:var(--cam-mono)}
+#ct-dialogue,#ct-dispatch{border-left:2px solid #bbcea462;background:#0a100be3;box-shadow:none;text-shadow:0 0 7px #bdd39f20}
+#ct-dialogue{padding:14px 18px}#ct-dialogue .ct-dialogue-speaker{color:var(--cam-hold);letter-spacing:.12em}
+@media(max-width:760px){#contract-panel{padding:100px 28px 80px;justify-content:center}.ct-panel-inner{width:min(100%,410px)}#contract-panel h1{font-size:28px}#contract-hud .ct-objective{top:84px}.ct-panel-inner::before{margin-bottom:20px}}
+@media(max-height:660px){#contract-panel{padding-block:83px 64px}.ct-panel-inner{padding-block:17px}#contract-panel[data-page=controls] .ct-panel-inner{margin-block:auto}.ct-panel-inner::before{margin-bottom:15px}#contract-panel h1{font-size:27px;margin-bottom:14px}.ct-actions{margin-top:18px}.ct-actions :is(a,button){min-height:36px;padding-block:8px}.ct-controls>div{padding-block:5px}.ct-sensitivity{margin-top:14px}.ct-foot{margin-top:13px}#contract-panel[data-page=controls]{align-items:flex-start}}
+.ct-actions :is(a,button){font-size:12px}.ct-description{font-size:12px}.ct-foot{font-size:10px}

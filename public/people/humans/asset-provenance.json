@@ -1,0 +1,108 @@
+{
+  "verified": "2026-11-28",
+  "license": "CC0-1.0",
+  "source": [
+    {
+      "file": "base_body_anim.glb",
+      "url": "https://github.com/kblood/CharacterCreator/blob/master/output/base_body_anim.glb",
+      "sha256": "0eb271d4adea12b7f6bb1d4d8f7398db702f9449479be559ab9f019b5ab30b0f",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "clothing_boots.glb",
+      "url": "https://github.com/kblood/CharacterCreator/blob/master/output/clothing_boots.glb",
+      "sha256": "ca9bd57f279006c5114cc47fbbc8143d0e53ac5ddb9b40c78099a53a0c904895",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "clothing_hoodie.glb",
+      "url": "https://github.com/kblood/CharacterCreator/blob/master/output/clothing_hoodie.glb",
+      "sha256": "264ad136179ac35326a273116652cf44badc189f6c78f09d188ecda19b3fd969",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "clothing_jacket.glb",
+      "url": "https://github.com/kblood/CharacterCreator/blob/master/output/clothing_jacket.glb",
+      "sha256": "22c489abb90fa3af3381948a91016ae2fa5dc5ab1c1152721527ac74c70e9dbd",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "clothing_jeans.glb",
+      "url": "https://github.com/kblood/CharacterCreator/blob/master/output/clothing_jeans.glb",
+      "sha256": "dac0e90aba219415e895eed0e471c0a9aab6b53f8870be1f8dfd41cd89c25d11",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "clothing_shirt.glb",
+      "url": "https://github.com/kblood/CharacterCreator/blob/master/output/clothing_shirt.glb",
+      "sha256": "c3467876f712e63a901fa664b1d54eb0127c56d20888dbbb0a606973fd26e9cc",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "clothing_tshirt.glb",
+      "url": "https://github.com/kblood/CharacterCreator/blob/master/output/clothing_tshirt.glb",
+      "sha256": "f77eaea89354ad57bcce48a877bec314e82d71de84700810e7c8290b20886063",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "hair_ponytail01.glb",
+      "url": "https://github.com/kblood/CharacterCreator/blob/master/output/hair_ponytail01.glb",
+      "sha256": "944efb6fb4bc223017697d4838ba27ec95c58866f2c98eac661e32f50467ebed",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "hair_short02.glb",
+      "url": "https://github.com/kblood/CharacterCreator/blob/master/output/hair_short02.glb",
+      "sha256": "eb341c197acf3948dac1f41f7722e9dad31018149541504a13ebcc8b6aa9d5aa",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "hair_short04.glb",
+      "url": "https://github.com/kblood/CharacterCreator/blob/master/output/hair_short04.glb",
+      "sha256": "ee2b27b2a004297ed5150edb7f6dc321e22cb87a30b5b7dcea582e1cf4789598",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "middleage_african_male_2k.webp",
+      "url": "https://github.com/abdulrehman043/humanforge/blob/main/assets/human/skins/middleage_african_male_2k.webp",
+      "sha256": "3ae1a6fde32f2e75e7150ffd9aadda4c408c1be24c60c0d6516aeba0abcb01de",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "middleage_caucasian_female_2k.webp",
+      "url": "https://github.com/abdulrehman043/humanforge/blob/main/assets/human/skins/middleage_caucasian_female_2k.webp",
+      "sha256": "c280d8779b14993f8818c5617af858fcc56fe9266873323dd5b795b3d096ec20",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "middleage_caucasian_male_2k.webp",
+      "url": "https://github.com/abdulrehman043/humanforge/blob/main/assets/human/skins/middleage_caucasian_male_2k.webp",
+      "sha256": "77cf42f1758c00e2bb52f77d902ca1805bcb5c675a7137384e627bf491160f63",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "young_asian_male_2k.webp",
+      "url": "https://github.com/abdulrehman043/humanforge/blob/main/assets/human/skins/young_asian_male_2k.webp",
+      "sha256": "758ca47f340ab41a7f0ef26d9864b4dfa29b57cb82377bae709eef6b03ffa98e",
+      "license": "CC0-1.0"
+    }
+  ],
+  "packaged": [
+    {
+      "file": "resident-male.glb",
+      "sha256": "b7f96ab002b966b902ab072eb8e144111ffa06c53bc8f4b6d24419b3cf927929"
+    },
+    {
+      "file": "worker-male.glb",
+      "sha256": "77772eb5f1bac5e3ee07557a13cda23213f94514b52ff66923f0eff2f33adf3d"
+    },
+    {
+      "file": "resident-female.glb",
+      "sha256": "c0e8b6a6237202f8bd4598ba596e2f77cc55e97c08727acc392c186e3f8bb4d6"
+    },
+    {
+      "file": "younger-male.glb",
+      "sha256": "9dda71c4887fa973ef8c007be7cfa5216eff23896766b2443ae6bae1bfca4e82"
+    }
+  ]
+}

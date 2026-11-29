@@ -1,0 +1,1180 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "m4a1",
+      "file": "m4a1.glb",
+      "sourceFile": "verified-fp/m4a1.glb",
+      "source": "https://sketchfab.com/3d-models/m4a1-40d8ef818c7549a896371cbb1f64fec6",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "author": "Firewarden3D",
+      "mirror": "https://github.com/cktang88/3d-fps/tree/main/public/assets/models/fp",
+      "sha256": "32d393b01537bf918fcfcc8970f7bb0d292141de817404123bbb2b89f8d07bea",
+      "bytes": 1476964,
+      "basis": {
+        "unit": "meter",
+        "forward": "-Z",
+        "up": "+Y",
+        "origin": "GripR",
+        "sourceScale": 0.5
+      },
+      "sockets": {
+        "GripL": [
+          0,
+          0.018649,
+          -0.2775
+        ],
+        "GripR": [
+          0,
+          0,
+          0
+        ],
+        "EjectionPort": [
+          0.03,
+          0.05903,
+          -0.09
+        ],
+        "MuzzleSocket": [
+          0,
+          0.04903,
+          -0.5675
+        ],
+        "VGripMount": [
+          0,
+          0.020569,
+          -0.2975
+        ]
+      },
+      "parts": [
+        "ChargingHandle",
+        "Magazine",
+        "RearIronSight"
+      ],
+      "materials": [
+        "M_M4A1"
+      ],
+      "embeddedImages": 3,
+      "requirements": [
+        "EXT_meshopt_compression",
+        "EXT_texture_webp",
+        "KHR_mesh_quantization"
+      ],
+      "limitations": [
+        "No source arms or animation clips included"
+      ],
+      "inspection": {
+        "bounds": {
+          "min": [
+            -0.028775226052281007,
+            -0.13589850347489119,
+            -0.5674999803304672
+          ],
+          "max": [
+            0.03849245208072339,
+            0.12389931170764457,
+            0.27250002324581146
+          ],
+          "size": [
+            0.0672676781330044,
+            0.25979781518253575,
+            0.8400000035762787
+          ]
+        },
+        "meshes": [
+          {
+            "name": "Body",
+            "vertices": 24256,
+            "triangles": 22331,
+            "min": [
+              -0.028775226052281007,
+              -0.09341375031077762,
+              -0.5674999803304672
+            ],
+            "max": [
+              0.03849245208072339,
+              0.11672083721065421,
+              0.27250002324581146
+            ],
+            "material": "M_M4A1"
+          },
+          {
+            "name": "ChargingHandleGeometry",
+            "vertices": 691,
+            "triangles": 566,
+            "min": [
+              -0.012089702543655132,
+              0.04001075631440087,
+              -0.18126866035163403
+            ],
+            "max": [
+              0.012089702543655132,
+              0.06310625703572825,
+              -0.08369642309844494
+            ],
+            "material": "M_M4A1"
+          },
+          {
+            "name": "MagazineGeometry",
+            "vertices": 2599,
+            "triangles": 2590,
+            "min": [
+              -0.012206027998239695,
+              -0.13589850347489119,
+              -0.18162676770341593
+            ],
+            "max": [
+              0.011131635649711787,
+              0.044286516495049,
+              -0.09634311418878835
+            ],
+            "material": "M_M4A1"
+          },
+          {
+            "name": "RearIronSightGeometry",
+            "vertices": 2459,
+            "triangles": 2282,
+            "min": [
+              -0.023479148893561584,
+              0.0750578130173396,
+              -0.06151994690299034
+            ],
+            "max": [
+              0.01701296880742572,
+              0.12389931170764457,
+              0.000870969146490097
+            ],
+            "material": "M_M4A1"
+          }
+        ],
+        "triangles": 27769,
+        "renderMeshes": 4
+      },
+      "licenseEvidence": "verified-fp/m4a1.license-evidence.json",
+      "licenseVerifiedOn": "2026-11-28",
+      "primaryMetadata": "https://api.sketchfab.com/v3/models/40d8ef818c7549a896371cbb1f64fec6",
+      "stagingFile": "normalized/m4a1.glb",
+      "modifications": "Normalized to metres, -Z forward and rear-grip origin; retained authored PBR maps and normals; named grip/muzzle sockets. Gun-only extraction from the public cktang88/3d-fps derivative; source arm scene, skin and clips removed."
+    },
+    {
+      "id": "mp5a5",
+      "file": "mp5a5.glb",
+      "sourceFile": "verified-fp/mp5a5.glb",
+      "source": "https://sketchfab.com/3d-models/mp5-submachine-gun-a73b61932a0e4eecb5db5c63c158aa24",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "author": "Rotuma",
+      "mirror": "https://github.com/cktang88/3d-fps/tree/main/public/assets/models/fp",
+      "sha256": "6811cb640e6be983226efe085677c5b3c2e16efd25b1f0ab5d510e8465d48db6",
+      "bytes": 1893420,
+      "basis": {
+        "unit": "meter",
+        "forward": "-Z",
+        "up": "+Y",
+        "origin": "GripR",
+        "sourceScale": 0.5
+      },
+      "sockets": {
+        "GripL": [
+          -0.008315,
+          0.02378,
+          -0.27
+        ],
+        "GripR": [
+          0,
+          0,
+          0
+        ],
+        "EjectionPort": [
+          0.030009,
+          0.049399,
+          -0.09
+        ],
+        "MuzzleSocket": [
+          9e-06,
+          0.039399,
+          -0.395
+        ],
+        "VGripMount": [
+          9e-06,
+          0.012479,
+          -0.305
+        ]
+      },
+      "parts": [
+        "ChargingHandle",
+        "Magazine"
+      ],
+      "materials": [
+        "material",
+        "Maglow"
+      ],
+      "embeddedImages": 6,
+      "requirements": [
+        "EXT_meshopt_compression",
+        "EXT_texture_webp",
+        "KHR_mesh_quantization"
+      ],
+      "limitations": [
+        "No source arms or animation clips included"
+      ],
+      "inspection": {
+        "bounds": {
+          "min": [
+            -0.041785619640491226,
+            -0.14499272592365742,
+            -0.39500003308057785
+          ],
+          "max": [
+            0.02831568062312499,
+            0.12499522309567618,
+            0.2850000038743019
+          ],
+          "size": [
+            0.07010130026361622,
+            0.2699879490193336,
+            0.6800000369548798
+          ]
+        },
+        "meshes": [
+          {
+            "name": "Body",
+            "vertices": 12774,
+            "triangles": 13318,
+            "min": [
+              -0.028297378271888645,
+              -0.09666316475536513,
+              -0.39500003308057785
+            ],
+            "max": [
+              0.02831568062312499,
+              0.12499522309567618,
+              0.2850000038743019
+            ],
+            "material": "material"
+          },
+          {
+            "name": "ChargingHandleGeometry",
+            "vertices": 361,
+            "triangles": 374,
+            "min": [
+              -0.041785619640491226,
+              0.07379715115398784,
+              -0.34020843356847763
+            ],
+            "max": [
+              0.010114263230703094,
+              0.09634853556185345,
+              -0.19182666391134262
+            ],
+            "material": "material"
+          },
+          {
+            "name": "MagazineGeometry",
+            "vertices": 519,
+            "triangles": 556,
+            "min": [
+              -0.017801427518271944,
+              -0.14499272592365742,
+              -0.20730289351044456
+            ],
+            "max": [
+              0.0178197000671859,
+              0.05920557491481304,
+              -0.1225687311977311
+            ],
+            "material": "Maglow"
+          }
+        ],
+        "triangles": 14248,
+        "renderMeshes": 3
+      },
+      "licenseEvidence": "verified-fp/mp5a5.license-evidence.json",
+      "licenseVerifiedOn": "2026-11-28",
+      "primaryMetadata": "https://api.sketchfab.com/v3/models/a73b61932a0e4eecb5db5c63c158aa24",
+      "stagingFile": "normalized/mp5a5.glb",
+      "modifications": "Normalized to metres, -Z forward and rear-grip origin; retained authored PBR maps and normals; named grip/muzzle sockets. Gun-only extraction from the public cktang88/3d-fps derivative; source arm scene, skin and clips removed."
+    },
+    {
+      "id": "shotgun",
+      "file": "shotgun.glb",
+      "sourceFile": "verified-fp/shotgun.glb",
+      "source": "https://sketchfab.com/3d-models/fps-arms-remington-shotgun-e68ef617fe8a48cca8610d016ffd5881",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "author": "Cransh",
+      "mirror": "https://github.com/cktang88/3d-fps/tree/main/public/assets/models/fp",
+      "sha256": "79c697b015b4074b0088890a7df705044525fc18de62135191add9ddcc72b604",
+      "bytes": 1056880,
+      "basis": {
+        "unit": "meter",
+        "forward": "-Z",
+        "up": "+Y",
+        "origin": "GripR",
+        "sourceScale": 0.5
+      },
+      "sockets": {
+        "GripL": [
+          -0.013147,
+          0.01661,
+          -0.370579
+        ],
+        "GripR": [
+          0,
+          0,
+          0
+        ],
+        "EjectionPort": [
+          0.01073,
+          0.047863,
+          -0.09
+        ],
+        "MuzzleSocket": [
+          -0.01927,
+          0.037863,
+          -0.757977
+        ]
+      },
+      "parts": [
+        "Pump"
+      ],
+      "materials": [
+        "remington"
+      ],
+      "embeddedImages": 3,
+      "requirements": [
+        "EXT_meshopt_compression",
+        "EXT_texture_webp",
+        "KHR_mesh_quantization"
+      ],
+      "limitations": [
+        "No source arms or animation clips included"
+      ],
+      "inspection": {
+        "bounds": {
+          "min": [
+            -0.03232282986614045,
+            -0.13843197391725465,
+            -0.7579774856567383
+          ],
+          "max": [
+            0.041630783699975624,
+            0.0508381651470749,
+            0.2560536861419678
+          ],
+          "size": [
+            0.07395361356611607,
+            0.18927013906432955,
+            1.014031171798706
+          ]
+        },
+        "meshes": [
+          {
+            "name": "Body",
+            "vertices": 2939,
+            "triangles": 3452,
+            "min": [
+              -0.029546672128663673,
+              -0.13843197391725465,
+              -0.7579774856567383
+            ],
+            "max": [
+              0.041630783699975624,
+              0.0508381651470749,
+              0.2560536861419678
+            ],
+            "material": "remington"
+          },
+          {
+            "name": "PumpGeometry",
+            "vertices": 715,
+            "triangles": 747,
+            "min": [
+              -0.03232282986614045,
+              -0.02273483995635738,
+              -0.5309933423995972
+            ],
+            "max": [
+              0.010667881273954474,
+              0.03897621158797969,
+              -0.1701642870903015
+            ],
+            "material": "remington"
+          }
+        ],
+        "triangles": 4199,
+        "renderMeshes": 2
+      },
+      "licenseEvidence": "verified-fp/shotgun.license-evidence.json",
+      "licenseVerifiedOn": "2026-11-28",
+      "primaryMetadata": "https://api.sketchfab.com/v3/models/e68ef617fe8a48cca8610d016ffd5881",
+      "additionalAttribution": {
+        "author": "tris09",
+        "title": "Remington870 (PBR|GR)",
+        "source": "https://sketchfab.com/3d-models/remington-870-pbrgr-26e37df4c38c4e8a9da8adeb4b66bff6",
+        "license": "https://creativecommons.org/licenses/by/4.0/",
+        "evidence": "shotgun-original.license-evidence.json"
+      },
+      "stagingFile": "normalized/shotgun.glb",
+      "modifications": "Normalized to metres, -Z forward and rear-grip origin; retained authored PBR maps and normals; named grip/muzzle sockets. Gun-only extraction from the public cktang88/3d-fps derivative; source arm scene, skin and clips removed."
+    },
+    {
+      "id": "m24",
+      "file": "m24.glb",
+      "sourceFile": "verified-fp/m24.glb",
+      "source": "https://sketchfab.com/3d-models/m24-bounty-hunter-sniper-rifle-d40e74e2259549f5b025807163f1028c",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "author": "Naudaff3D",
+      "mirror": "https://github.com/cktang88/3d-fps/tree/main/public/assets/models/fp",
+      "sha256": "580de33c8fc5889bb08194a942e4900c60d2e080773a03a5734c63987586d55a",
+      "bytes": 1372016,
+      "basis": {
+        "unit": "meter",
+        "forward": "-Z",
+        "up": "+Y",
+        "origin": "GripR",
+        "sourceScale": 0.5
+      },
+      "sockets": {
+        "GripL": [
+          0,
+          0.052702,
+          -0.3425
+        ],
+        "GripR": [
+          0,
+          0,
+          0
+        ],
+        "EjectionPort": [
+          0.03,
+          0.034623,
+          -0.09
+        ],
+        "MuzzleSocket": [
+          0,
+          0.024623,
+          -0.8385
+        ]
+      },
+      "parts": [
+        "Glass",
+        "Bolt",
+        "Magazine"
+      ],
+      "materials": [
+        "Gun_Metal",
+        "Body",
+        "Body_2",
+        "Screw",
+        "Metal_Stratched",
+        "Scope",
+        "Zinc",
+        "glass_Lens"
+      ],
+      "embeddedImages": 6,
+      "requirements": [
+        "EXT_meshopt_compression",
+        "EXT_texture_webp",
+        "KHR_mesh_quantization",
+        "KHR_texture_transform"
+      ],
+      "limitations": [
+        "No source arms or animation clips included"
+      ],
+      "inspection": {
+        "bounds": {
+          "min": [
+            -0.02955638178844687,
+            -0.11340963168715595,
+            -0.8384999930858612
+          ],
+          "max": [
+            0.056158636968924966,
+            0.10840963924949526,
+            0.2535000145435333
+          ],
+          "size": [
+            0.08571501875737184,
+            0.2218192709366512,
+            1.0920000076293945
+          ]
+        },
+        "meshes": [
+          {
+            "name": "Body_1",
+            "vertices": 3268,
+            "triangles": 2092,
+            "min": [
+              -0.012826623072972273,
+              -0.062220569163313366,
+              -0.8384999930858612
+            ],
+            "max": [
+              0.056158636968924966,
+              0.043890091693401995,
+              -0.03473839806630685
+            ],
+            "material": "Gun_Metal"
+          },
+          {
+            "name": "Body_2",
+            "vertices": 1636,
+            "triangles": 1669,
+            "min": [
+              -0.016892421007808724,
+              -0.10867730950070696,
+              -0.5411301982289293
+            ],
+            "max": [
+              0.01690035854894673,
+              0.02629385145083111,
+              0.2339042015461249
+            ],
+            "material": "Body"
+          },
+          {
+            "name": "Body_3",
+            "vertices": 132,
+            "triangles": 136,
+            "min": [
+              -0.016892421007808724,
+              -0.11340963168715595,
+              0.2308381899887072
+            ],
+            "max": [
+              0.01690035854894673,
+              0.007031300579228884,
+              0.2535000145435333
+            ],
+            "material": "Body_2"
+          },
+          {
+            "name": "Body_4",
+            "vertices": 3214,
+            "triangles": 2848,
+            "min": [
+              -0.009227392114264588,
+              -0.03475976999687698,
+              -0.2235147292292667
+            ],
+            "max": [
+              0.009235329655402594,
+              0.04762262750243219,
+              -0.10958907152239439
+            ],
+            "material": "Screw"
+          },
+          {
+            "name": "Body_5",
+            "vertices": 5466,
+            "triangles": 4200,
+            "min": [
+              -0.02955638178844687,
+              0.03955768405792053,
+              -0.3400231684111376
+            ],
+            "max": [
+              0.02956431932958487,
+              0.10840963924949526,
+              -0.00839402702132147
+            ],
+            "material": "Scope"
+          },
+          {
+            "name": "Body_6",
+            "vertices": 2366,
+            "triangles": 1984,
+            "min": [
+              -0.019491865589097608,
+              0.07748291397467369,
+              -0.1997864658718605
+            ],
+            "max": [
+              0.01949980313023561,
+              0.0784827003520925,
+              -0.10519001146175166
+            ],
+            "material": "Zinc"
+          },
+          {
+            "name": "GlassGeometry",
+            "vertices": 112,
+            "triangles": 192,
+            "min": [
+              -0.021357298052867207,
+              0.054835272737371626,
+              -0.3103915676474571
+            ],
+            "max": [
+              0.021357298052867207,
+              0.09647030870564013,
+              -0.01560867577791214
+            ],
+            "material": "glass_Lens"
+          },
+          {
+            "name": "BoltGeometry0",
+            "vertices": 776,
+            "triangles": 788,
+            "min": [
+              -0.009693958796560764,
+              -0.01763009774684906,
+              -0.2437104207277298
+            ],
+            "max": [
+              0.0561586357653141,
+              0.03409218479692936,
+              -0.04673583403229714
+            ],
+            "material": "Gun_Metal"
+          },
+          {
+            "name": "MagazineGeometry0",
+            "vertices": 775,
+            "triangles": 796,
+            "min": [
+              -0.01109366025775671,
+              -0.07228508472442627,
+              -0.21218381843566894
+            ],
+            "max": [
+              0.011101597920060158,
+              0.007964433431625367,
+              -0.11705414227247238
+            ],
+            "material": "Metal_Stratched"
+          },
+          {
+            "name": "MagazineGeometry1",
+            "vertices": 160,
+            "triangles": 120,
+            "min": [
+              -0.007894343696534634,
+              -0.020829412825405597,
+              -0.210917420899868
+            ],
+            "max": [
+              0.007902281358838081,
+              0.00829769790172577,
+              -0.11838719270229339
+            ],
+            "material": "Body"
+          }
+        ],
+        "triangles": 14825,
+        "renderMeshes": 10
+      },
+      "licenseEvidence": "verified-fp/m24.license-evidence.json",
+      "licenseVerifiedOn": "2026-11-28",
+      "primaryMetadata": "https://api.sketchfab.com/v3/models/d40e74e2259549f5b025807163f1028c",
+      "partPivots": [
+        {
+          "name": "Bolt",
+          "pivot": [
+            0,
+            0.0245,
+            -0.07
+          ],
+          "axis": "Z"
+        },
+        {
+          "name": "Magazine",
+          "pivot": [
+            0,
+            -0.03,
+            -0.1646
+          ],
+          "axis": "Y"
+        }
+      ],
+      "stagingFile": "normalized/m24.glb",
+      "modifications": "Normalized to metres, -Z forward and rear-grip origin; retained authored PBR maps and normals; named grip/muzzle sockets. Gun-only extraction from the public cktang88/3d-fps derivative; source arm scene, skin and clips removed. Exact connected source triangles separated into Bolt and Magazine pivots, preserving closed appearance and UVs."
+    },
+    {
+      "id": "paintball",
+      "file": "paintball.glb",
+      "sourceFile": "paintball.glb",
+      "source": "https://sketchfab.com/3d-models/paintball-marker-spyder-mr-100-f1d0ead2296b4f16b8d3f957c16ac8d2",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "author": "olgasardykova",
+      "mirror": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-060/f1d0ead2296b4f16b8d3f957c16ac8d2.glb",
+      "sha256": "9875e7167f0d8de86d32c0d6c101b1510cc837b6044125ddb0c0e00a93b529ef",
+      "bytes": 4015536,
+      "basis": {
+        "unit": "meter",
+        "forward": "-Z",
+        "up": "+Y",
+        "origin": "GripR"
+      },
+      "sockets": {
+        "GripR": [
+          0,
+          0,
+          0
+        ],
+        "GripL": [
+          0,
+          -0.04,
+          -0.163
+        ],
+        "MuzzleSocket": [
+          0,
+          0.055,
+          -0.490377
+        ]
+      },
+      "parts": [
+        "LoaderLid"
+      ],
+      "materials": [
+        "MarkerFinish",
+        "MarkerDecals"
+      ],
+      "embeddedImages": 3,
+      "requirements": [],
+      "limitations": [
+        "No native animation clips"
+      ],
+      "inspection": {
+        "bounds": {
+          "min": [
+            -0.05572293157004715,
+            -0.14984246749782998,
+            -0.4903771888752908
+          ],
+          "max": [
+            0.05551813001517658,
+            0.2412425953244582,
+            0.2563617241823286
+          ],
+          "size": [
+            0.11124106158522373,
+            0.39108506282228817,
+            0.7467389130576194
+          ]
+        },
+        "meshes": [
+          {
+            "name": "LP_BG_02_SET01_0",
+            "vertices": 1389,
+            "triangles": 1735,
+            "min": [
+              -0.05572293157004715,
+              -0.12864051408379112,
+              -0.4903771888752908
+            ],
+            "max": [
+              0.05551813001517658,
+              0.24122735560922265,
+              0.2563617241823286
+            ],
+            "material": "MarkerFinish"
+          },
+          {
+            "name": "LP_BG_01_SET01_0",
+            "vertices": 262,
+            "triangles": 272,
+            "min": [
+              -0.012637382463275282,
+              -0.11364030461072233,
+              -0.04840624958113772
+            ],
+            "max": [
+              0.012637382463275282,
+              0.00931581122467346,
+              0.02657883327650644
+            ],
+            "material": "MarkerFinish"
+          },
+          {
+            "name": "LP_BG_03_SET01_0",
+            "vertices": 757,
+            "triangles": 509,
+            "min": [
+              -0.04019120603372439,
+              -0.14984246749782998,
+              -0.08894352971143583
+            ],
+            "max": [
+              0.040047296582595315,
+              0.2412425953244582,
+              0.24366961631172246
+            ],
+            "material": "MarkerFinish"
+          },
+          {
+            "name": "LP_BG_04_SET01_0",
+            "vertices": 1712,
+            "triangles": 1480,
+            "min": [
+              -0.016883875946315907,
+              -0.11200282677256695,
+              -0.19257143324081372
+            ],
+            "max": [
+              0.016883875946315907,
+              0.10223363293930215,
+              0.13530129826885529
+            ],
+            "material": "MarkerFinish"
+          },
+          {
+            "name": "LP_BG_06_SET01_0",
+            "vertices": 1312,
+            "triangles": 1140,
+            "min": [
+              -0.017464981880821684,
+              -0.13681806135584268,
+              -0.14648374725542035
+            ],
+            "max": [
+              0.017321927160279582,
+              0.10693966272608196,
+              0.13426822105195613
+            ],
+            "material": "MarkerFinish"
+          },
+          {
+            "name": "LP_BG_05_SET01_0",
+            "vertices": 308,
+            "triangles": 276,
+            "min": [
+              -0.007057743510803349,
+              -0.11813577264988923,
+              -0.13366945582622014
+            ],
+            "max": [
+              0.007057743510803349,
+              0.014315105393936385,
+              0.037962089934302265
+            ],
+            "material": "MarkerFinish"
+          },
+          {
+            "name": "Decal_logo_SET01_0",
+            "vertices": 4,
+            "triangles": 2,
+            "min": [
+              -0.011811611006521927,
+              0.023017507314290704,
+              -0.06519394985897954
+            ],
+            "max": [
+              -0.011811611006521927,
+              0.03707683484084529,
+              0.0380106796396371
+            ],
+            "material": "MarkerDecals"
+          },
+          {
+            "name": "Decal_warning_SET01_0",
+            "vertices": 12,
+            "triangles": 6,
+            "min": [
+              0.007211049131057055,
+              0.01621479597952675,
+              -0.00925997970417193
+            ],
+            "max": [
+              0.01185492259960794,
+              0.034172847736488716,
+              0.03323406841827768
+            ],
+            "material": "MarkerDecals"
+          },
+          {
+            "name": "LoaderLidGeometry0",
+            "vertices": 180,
+            "triangles": 166,
+            "min": [
+              -0.04019120708107948,
+              0.17340273809432982,
+              -0.08894352977350355
+            ],
+            "max": [
+              0.0400472953915596,
+              0.24124259528517722,
+              -0.017188961982727055
+            ],
+            "material": "MarkerFinish"
+          }
+        ],
+        "triangles": 5586,
+        "renderMeshes": 9
+      },
+      "licenseEvidence": "paintball.license-evidence.json",
+      "licenseVerifiedOn": "2026-11-28",
+      "primaryMetadata": "https://api.sketchfab.com/v3/models/f1d0ead2296b4f16b8d3f957c16ac8d2",
+      "partPivots": [
+        {
+          "name": "LoaderLid",
+          "pivot": [
+            0,
+            0.237,
+            -0.083
+          ],
+          "axis": "X"
+        }
+      ],
+      "stagingFile": "normalized/paintball.glb",
+      "modifications": "Normalized to metres, -Z forward and rear-grip origin; retained authored PBR maps and normals; named grip/muzzle sockets. Exact source lid triangles separated into LoaderLid hinge; solid surfaces made opaque and supplied decals retain alpha blending."
+    },
+    {
+      "id": "revolver",
+      "file": "revolver.glb",
+      "sourceFile": "revolver-highcal.glb",
+      "source": "https://sketchfab.com/3d-models/high-caliber-revolver-038416d7fb2649e2833d5989b47885db",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "author": "Comrade1280",
+      "mirror": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-001/038416d7fb2649e2833d5989b47885db.glb",
+      "sha256": "01201ce1b1ac6e7c48053034d57537c74f1e8cb6468c723cf0da8d07d8f824ba",
+      "bytes": 2887856,
+      "basis": {
+        "unit": "meter",
+        "forward": "-Z",
+        "up": "+Y",
+        "origin": "GripR"
+      },
+      "sockets": {
+        "GripR": [
+          0,
+          0,
+          0
+        ],
+        "GripL": [
+          0,
+          -0.04,
+          0
+        ],
+        "MuzzleSocket": [
+          0,
+          0.03,
+          -0.280264
+        ]
+      },
+      "parts": [
+        "Crane",
+        "Cylinder",
+        "Trigger",
+        "Hammer"
+      ],
+      "materials": [
+        "gun_diffuse",
+        "Cartridge"
+      ],
+      "embeddedImages": 6,
+      "requirements": [],
+      "limitations": [
+        "No native animation clips"
+      ],
+      "inspection": {
+        "bounds": {
+          "min": [
+            -0.022425011157989505,
+            -0.08448677062988284,
+            -0.2802640151977539
+          ],
+          "max": [
+            0.022425010204315185,
+            0.07448677062988286,
+            0.06026402282714846
+          ],
+          "size": [
+            0.04485002136230469,
+            0.1589735412597657,
+            0.3405280380249024
+          ]
+        },
+        "meshes": [
+          {
+            "name": "Gun_LOD00_gun_diffuse_0",
+            "vertices": 3745,
+            "triangles": 3868,
+            "min": [
+              -0.019060445785522462,
+              -0.08448677062988284,
+              -0.2802640151977539
+            ],
+            "max": [
+              0.019060579299926758,
+              0.07448677062988286,
+              0.06026402282714846
+            ],
+            "material": "gun_diffuse"
+          },
+          {
+            "name": "Crane_LOD00_gun_diffuse_0",
+            "vertices": 261,
+            "triangles": 244,
+            "min": [
+              -0.012599220275878906,
+              0.006720606565475467,
+              -0.14467161560058595
+            ],
+            "max": [
+              0.005380529403686524,
+              0.04647973442077638,
+              -0.09528755694627764
+            ],
+            "material": "gun_diffuse"
+          },
+          {
+            "name": "Cylinder_LOD00_gun_diffuse_0",
+            "vertices": 1171,
+            "triangles": 1274,
+            "min": [
+              -0.022425011157989505,
+              0.0187970485687256,
+              -0.09531079292297366
+            ],
+            "max": [
+              0.022425010204315185,
+              0.06340138816833499,
+              -0.033926788330078145
+            ],
+            "material": "gun_diffuse"
+          },
+          {
+            "name": "Trigger_LOD00_gun_diffuse_0",
+            "vertices": 131,
+            "triangles": 158,
+            "min": [
+              -0.0038760181665420533,
+              -0.01833107185363767,
+              -0.04916498279571535
+            ],
+            "max": [
+              0.0038761526346206667,
+              0.015075821399688752,
+              -0.03217507076263429
+            ],
+            "material": "gun_diffuse"
+          },
+          {
+            "name": "Hammer_LOD00_gun_diffuse_0",
+            "vertices": 138,
+            "triangles": 138,
+            "min": [
+              -0.006619038581848145,
+              0.004679235458374054,
+              -0.02698344802856447
+            ],
+            "max": [
+              0.00661888074874878,
+              0.0487221946716309,
+              0.026371685028076165
+            ],
+            "material": "gun_diffuse"
+          },
+          {
+            "name": "Cartridge001_Cartridge_0",
+            "vertices": 219,
+            "triangles": 288,
+            "min": [
+              -0.0071252136230468745,
+              0.021112962722778312,
+              -0.09372971343994141
+            ],
+            "max": [
+              0.007125030517578125,
+              0.03536339759826661,
+              -0.03561088943481445
+            ],
+            "material": "Cartridge"
+          },
+          {
+            "name": "Cartridge002_Cartridge_0",
+            "vertices": 219,
+            "triangles": 288,
+            "min": [
+              -0.0212098645885243,
+              0.028146817324914454,
+              -0.09372971343994141
+            ],
+            "max": [
+              -0.00325332828166432,
+              0.04610323117244729,
+              -0.03561088943481445
+            ],
+            "material": "Cartridge"
+          },
+          {
+            "name": "Cartridge003_Cartridge_0",
+            "vertices": 219,
+            "triangles": 288,
+            "min": [
+              -0.017511889586439212,
+              0.041551604886992444,
+              -0.09372971343994141
+            ],
+            "max": [
+              0.0023929939030012783,
+              0.06145653057317868,
+              -0.03561088943481445
+            ],
+            "material": "Cartridge"
+          },
+          {
+            "name": "Cartridge004_Cartridge_0",
+            "vertices": 219,
+            "triangles": 288,
+            "min": [
+              -0.0023928393461757165,
+              0.04155149433381363,
+              -0.09372971343994141
+            ],
+            "max": [
+              0.017512046174272367,
+              0.06145642205083583,
+              -0.03561088943481445
+            ],
+            "material": "Cartridge"
+          },
+          {
+            "name": "Cartridge005_Cartridge_0",
+            "vertices": 219,
+            "triangles": 288,
+            "min": [
+              0.0032532720625598668,
+              0.028146635996251484,
+              -0.09372971343994141
+            ],
+            "max": [
+              0.02120980983454175,
+              0.04610305130894474,
+              -0.03561088943481444
+            ],
+            "material": "Cartridge"
+          }
+        ],
+        "triangles": 7122,
+        "renderMeshes": 10
+      },
+      "licenseEvidence": "revolver-highcal.license-evidence.json",
+      "licenseVerifiedOn": "2026-11-28",
+      "primaryMetadata": "https://api.sketchfab.com/v3/models/038416d7fb2649e2833d5989b47885db",
+      "stagingFile": "normalized/revolver.glb",
+      "modifications": "Normalized to metres, -Z forward and rear-grip origin; retained authored PBR maps and normals; named grip/muzzle sockets."
+    }
+  ],
+  "notes": "Individual model licenses verified from primary Sketchfab API responses on2026-11-28. Research evidence paths refer to the source workspace, not required runtime files. Public copies retain their source authors and licenses.",
+  "variants": [
+    {
+      "kind": "rifle",
+      "body": "m4a1"
+    },
+    {
+      "kind": "burst",
+      "body": "m4a1"
+    },
+    {
+      "kind": "marksman",
+      "body": "m4a1",
+      "scope": "m24",
+      "scopeMaterials": [
+        "Scope",
+        "Zinc",
+        "glass_Lens"
+      ],
+      "modifications": "M24 scope, mounting hardware and lens adapted to M4 receiver; both source authors retain attribution."
+    }
+  ]
+}

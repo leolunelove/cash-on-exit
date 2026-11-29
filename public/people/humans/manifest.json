@@ -1,0 +1,234 @@
+{
+  "version": 1,
+  "license": "CC0-1.0",
+  "entries": [
+    {
+      "id": "resident-male",
+      "sex": "male",
+      "height": 1.76,
+      "url": "./people/humans/resident-male.glb",
+      "forward": "positive-z",
+      "walkSpeed": 1.35,
+      "bones": 53,
+      "morphs": [
+        "blink_left",
+        "blink_right",
+        "look_left",
+        "look_right",
+        "look_up",
+        "look_down",
+        "speech"
+      ],
+      "clips": {
+        "fall": 1.2,
+        "idle": 8.0,
+        "idle_breathe": 8.0,
+        "idle_fidget": 9.0,
+        "idle_look": 10.0,
+        "jump": 2.083,
+        "land": 1.067,
+        "run": 0.717,
+        "strafe_left": 0.9,
+        "strafe_right": 0.9,
+        "walk": 1.0,
+        "walk_back": 1.05
+      },
+      "materials": [
+        "Skin",
+        "Eyes",
+        "Hair",
+        "Clothes"
+      ],
+      "geometry": {
+        "Skin": {
+          "vertices": 8700,
+          "triangles": 15958
+        },
+        "Eyes": {
+          "vertices": 5339,
+          "triangles": 8628
+        },
+        "Hair": {
+          "vertices": 1107,
+          "triangles": 1242
+        },
+        "Clothes": {
+          "vertices": 5402,
+          "triangles": 9116
+        }
+      },
+      "bytes": 3697664
+    },
+    {
+      "id": "worker-male",
+      "sex": "male",
+      "height": 1.78,
+      "url": "./people/humans/worker-male.glb",
+      "forward": "positive-z",
+      "walkSpeed": 1.35,
+      "bones": 53,
+      "morphs": [
+        "blink_left",
+        "blink_right",
+        "look_left",
+        "look_right",
+        "look_up",
+        "look_down",
+        "speech"
+      ],
+      "clips": {
+        "fall": 1.2,
+        "idle": 8.0,
+        "idle_breathe": 8.0,
+        "idle_fidget": 9.0,
+        "idle_look": 10.0,
+        "jump": 2.083,
+        "land": 1.067,
+        "run": 0.717,
+        "strafe_left": 0.9,
+        "strafe_right": 0.9,
+        "walk": 1.0,
+        "walk_back": 1.05
+      },
+      "materials": [
+        "Skin",
+        "Eyes",
+        "Hair",
+        "Clothes"
+      ],
+      "geometry": {
+        "Skin": {
+          "vertices": 8723,
+          "triangles": 16004
+        },
+        "Eyes": {
+          "vertices": 5339,
+          "triangles": 8628
+        },
+        "Hair": {
+          "vertices": 1918,
+          "triangles": 3536
+        },
+        "Clothes": {
+          "vertices": 4505,
+          "triangles": 7604
+        }
+      },
+      "bytes": 3769164
+    },
+    {
+      "id": "resident-female",
+      "sex": "female",
+      "height": 1.72,
+      "url": "./people/humans/resident-female.glb",
+      "forward": "positive-z",
+      "walkSpeed": 1.35,
+      "bones": 53,
+      "morphs": [
+        "blink_left",
+        "blink_right",
+        "look_left",
+        "look_right",
+        "look_up",
+        "look_down",
+        "speech"
+      ],
+      "clips": {
+        "fall": 1.2,
+        "idle": 8.0,
+        "idle_breathe": 8.0,
+        "idle_fidget": 9.0,
+        "idle_look": 10.0,
+        "jump": 2.083,
+        "land": 1.067,
+        "run": 0.717,
+        "strafe_left": 0.9,
+        "strafe_right": 0.9,
+        "walk": 1.0,
+        "walk_back": 1.05
+      },
+      "materials": [
+        "Skin",
+        "Eyes",
+        "Hair",
+        "Clothes"
+      ],
+      "geometry": {
+        "Skin": {
+          "vertices": 8254,
+          "triangles": 15146
+        },
+        "Eyes": {
+          "vertices": 5339,
+          "triangles": 8628
+        },
+        "Hair": {
+          "vertices": 4026,
+          "triangles": 5544
+        },
+        "Clothes": {
+          "vertices": 5483,
+          "triangles": 9197
+        }
+      },
+      "bytes": 4069876
+    },
+    {
+      "id": "younger-male",
+      "sex": "male",
+      "height": 1.77,
+      "url": "./people/humans/younger-male.glb",
+      "forward": "positive-z",
+      "walkSpeed": 1.35,
+      "bones": 53,
+      "morphs": [
+        "blink_left",
+        "blink_right",
+        "look_left",
+        "look_right",
+        "look_up",
+        "look_down",
+        "speech"
+      ],
+      "clips": {
+        "fall": 1.2,
+        "idle": 8.0,
+        "idle_breathe": 8.0,
+        "idle_fidget": 9.0,
+        "idle_look": 10.0,
+        "jump": 2.083,
+        "land": 1.067,
+        "run": 0.717,
+        "strafe_left": 0.9,
+        "strafe_right": 0.9,
+        "walk": 1.0,
+        "walk_back": 1.05
+      },
+      "materials": [
+        "Skin",
+        "Eyes",
+        "Hair",
+        "Clothes"
+      ],
+      "geometry": {
+        "Skin": {
+          "vertices": 8731,
+          "triangles": 16016
+        },
+        "Eyes": {
+          "vertices": 5339,
+          "triangles": 8628
+        },
+        "Hair": {
+          "vertices": 1918,
+          "triangles": 3536
+        },
+        "Clothes": {
+          "vertices": 4695,
+          "triangles": 8092
+        }
+      },
+      "bytes": 3783920
+    }
+  ]
+}

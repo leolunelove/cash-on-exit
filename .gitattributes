@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.glb -text
+*.bin -text
+*.jpg -text
+*.png -text
+*.webp -text
+*.ttf -text
+*.wav -text
+*.f16z -text
+
+# Preserve the exact bytes used by credited asset provenance manifests.
+public/** -text

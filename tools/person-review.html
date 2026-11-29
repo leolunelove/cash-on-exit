@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><base href="/"><title>Quarantine character review</title>
+<style>html,body{margin:0;background:#1d2425;color:#d6dad4;font:13px monospace}canvas{width:100vw;height:100vh;display:block}nav{position:fixed;top:16px;left:16px;display:flex;gap:6px;flex-wrap:wrap;max-width:95vw}button{background:#303a38;color:inherit;border:1px solid #58635f;padding:9px}output{position:fixed;bottom:18px;left:20px}</style>
+<canvas></canvas><nav><button data-role="debtor">Resident</button><button data-role="caretaker">Worker</button><button data-role="tenant">Tenant</button><button data-role="target">Target</button><button id="infection">Healthy / infected</button><button id="motion">Idle / walk</button><button id="talk">Conversation</button><button id="death">Fall / recover</button><button id="distance">Face / full body</button><button id="turn">Turn</button></nav><output>Loading character assets…</output>
+<script type="module">
+import * as THREE from 'three';
+import {preloadHumanCharacters,createHumanCharacter} from '/src/human-characters.js';
+import {createHumanMaterial} from '/src/human-lighting.js';
+const canvas=document.querySelector('canvas'),renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#222b2d');scene.add(new THREE.HemisphereLight('#b5c7ca','#474438',2.0));const key=new THREE.DirectionalLight('#f2dbc0',2.6);key.position.set(-3,5,-4);scene.add(key);const rim=new THREE.DirectionalLight('#7f9da7',1.5);rim.position.set(3,3,2);scene.add(rim);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshStandardMaterial({color:'#303a38',roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.007;scene.add(ground);
+const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.02,100);let close=false,role='debtor',infected=false,walking=false,talking=false,dead=false,person,time=0,age=0,last=performance.now();
+function frameCamera(){camera.position.set(0,close?1.63:1.35,close?-1.0:-3.0);camera.lookAt(0,close?1.62:1.0,0);}frameCamera();
+await preloadHumanCharacters();
+function show(){if(person){scene.remove(person.root);person.dispose();}person=createHumanCharacter({role,id:role,infected,materialAdapter:(source,{slot})=>createHumanMaterial(source,{slot,infected,world:{actorLighting:'scene'}})});scene.add(person.root);age=0;document.querySelector('output').textContent=person.variant+' / '+(infected?'infected':'healthy');}
+show();document.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{role=b.dataset.role;show();});document.querySelector('#infection').onclick=()=>{infected=!infected;show();};document.querySelector('#motion').onclick=()=>walking=!walking;document.querySelector('#talk').onclick=()=>{talking=!talking;age=0;};document.querySelector('#death').onclick=()=>dead=!dead;document.querySelector('#distance').onclick=()=>{close=!close;frameCamera();};document.querySelector('#turn').onclick=()=>person.root.rotation.y+=Math.PI/4;
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;age+=dt;person.update({speed:walking?1.15:0,talking,conversationAge:age,lookAt:talking?camera.position:null,dead},dt);renderer.render(scene,camera);requestAnimationFrame(frame);}requestAnimationFrame(frame);
+addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
+</script>

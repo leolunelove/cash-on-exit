@@ -1,0 +1,34 @@
+{
+  "name": "cash-on-exit",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "test": "node tools/test.mjs",
+    "build": "vite build",
+    "postbuild": "node tools/prepare-release.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 5512",
+    "serve": "node tools/serve.mjs dist 5512",
+    "check:release": "node tools/verify-release.mjs",
+    "package:playtest": "npm run build && node tools/package-playtest.mjs",
+    "release": "npm test && npm run package:playtest"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "three": "0.186.1",
+    "three-mesh-bvh": "^0.9.18"
+  },
+  "devDependencies": {
+    "gltfpack": "^1.3.0",
+    "playwright-core": "1.52.0",
+    "vite": "8.3.5"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "playtest": {
+    "slug": "cash-on-exit",
+    "title": "CASH ON EXIT",
+    "launcher": "Play Cash on Exit.command"
+  }
+}
