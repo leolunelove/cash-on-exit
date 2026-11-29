@@ -10,7 +10,7 @@ const source=fs.readFileSync(new URL('../src/contract-menu.js',import.meta.url),
 function setup({capture='success',phase='contact',sync=true}={}){
  const events={},ids=new Map(),classes=new Set(),calls={start:0,pause:0,sync:0,audio:0,focus:0,save:0};
  const on=(name,fn)=>(events[name]??=[]).push(fn),emit=(name,event={})=>{for(const fn of events[name]??[])fn(event);};
- const content={innerHTML:'',querySelector(selector){assert.equal(selector,'.ct-primary');return{focus(){calls.focus++;}};}};
+ const content={innerHTML:'',focus(){calls.focus++;},querySelector(selector){assert.equal(selector,'.ct-primary');return{focus(){calls.focus++;}};}};
  const panel={hidden:false,dataset:{},firstElementChild:content,setAttribute(){},addEventListener:(name,fn)=>on('panel:'+name,fn)};
  const document={pointerLockElement:null,body:{classList:{add(...names){names.forEach(n=>classes.add(n));},remove(...names){names.forEach(n=>classes.delete(n));}},append(){}},createElement:()=>panel,getElementById(id){if(!ids.has(id))ids.set(id,{hidden:false,remove(){}});return ids.get(id);},addEventListener:(name,fn)=>on('doc:'+name,fn),exitPointerLock(){this.pointerLockElement=null;emit('doc:pointerlockchange');}};
  const context={document,window:{addEventListener:(name,fn)=>on('window:'+name,fn)},HTMLInputElement:class{},SET:{look:1},save(){calls.save++;}};

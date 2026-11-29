@@ -10,7 +10,7 @@ import {LAYOUTS} from '../src/arena-layouts.js';
 
 const source=fs.readFileSync(new URL('../src/paintball.js',import.meta.url),'utf8');
 function fixture({state='lobby',assignment=null}={}){
- const calls=[],nodes=new Map(),content={innerHTML:'',querySelector(){return{focus(){}};}},panel={hidden:true,scrollTop:0,dataset:{}};
+ const calls=[],nodes=new Map(),content={innerHTML:'',focus(){calls.push('content-focus');},querySelector(){return{focus(){}};}},panel={hidden:true,scrollTop:0,dataset:{}};
  const mode=TRAINING_MODES[assignment?.mode??'paintball'],layout=LAYOUTS[assignment?.map??'warehouse'],difficulty=DIFFICULTIES.regular;
  let click;
  const context={...brand,weaponEntries:[{handling:{reset(){}},arms:{reset(){}}}],shotSerial:0,mode,layout,difficulty,assignment,WEAPONS:mode.weapons,LAYOUTS,trainingArenaRoute,layoutPreview:()=>'<svg></svg>',content,panel,panelPage:'lobby',

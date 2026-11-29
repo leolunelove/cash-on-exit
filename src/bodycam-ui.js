@@ -1,5 +1,6 @@
 import {GAME_NAME} from './brand.js';
 import './bodycam-ui.css';
+import './interface-polish.css';
 
 const mounted=new WeakMap();
 
@@ -33,8 +34,20 @@ export function mountCameraInterface({document:doc=globalThis.document,MutationO
   panels=next;panelObserver?.disconnect();for(const panel of panels)panelObserver?.observe(panel,{attributes:true,attributeFilter:['hidden']});
  }
  function dispose(){
-  if(disposed)return;disposed=true;bodyObserver?.disconnect();panelObserver?.disconnect();doc.removeEventListener?.('visibilitychange',refresh);element.remove();if(mounted.get(body)===api)mounted.delete(body);
+  if(disposed)return;disposed=true;bodyObserver?.disconnect();panelObserver?.disconnect();doc.removeEventListener?.('visibilitychange',refresh);doc.removeEventListener?.('keydown',trapFocus);element.remove();if(mounted.get(body)===api)mounted.delete(body);
  }
+ // Keep keyboard navigation inside held menus. Physical workstation files stay
+ // non-modal: walking away is still a valid way to close them.
+ function trapFocus(event){
+  if(event.key!=='Tab')return;
+  const panel=['contract-panel','pb-panel','sh-panel'].map(id=>doc.getElementById(id)).find(node=>node&&!node.hidden);
+  if(!panel||(panel.id==='sh-panel'&&!body.classList.contains('sh-paused')))return;
+  const controls=[...panel.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),[tabindex="0"]')].filter(node=>node.getClientRects().length);
+  if(!controls.length)return;
+  const first=controls[0],last=controls.at(-1),active=doc.activeElement;
+  if(!panel.contains(active)||(event.shiftKey?active===first:active===last)){event.preventDefault();(event.shiftKey?last:first).focus();}
+ }
+ doc.addEventListener?.('keydown',trapFocus);
  const api={element,refresh,dispose};mounted.set(body,api);
  if(typeof Observer==='function'){
   panelObserver=new Observer(refresh);

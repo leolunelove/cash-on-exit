@@ -67,3 +67,20 @@ test('all three entry modules mount the camera shell after any body replacement'
   if(file!=='main'){const clear=text.indexOf('for(const child of [...document.body.children])');assert.ok(clear>=0&&text.indexOf('mountCameraInterface();')>clear);}
  }
 });
+
+test('held menus wrap keyboard focus and release the listener on disposal',()=>{
+ const f=fixture('contract-mode menu'),panel=f.make('section','contract-panel');panel.hidden=false;
+ const controls=[0,1].map(()=>({getClientRects:()=>[{}],focus(){f.doc.activeElement=this;}}));
+ panel.querySelectorAll=()=>controls;panel.contains=node=>node===panel||controls.includes(node);
+ const ui=f.mount(),press=(shiftKey=false)=>{let prevented=false;for(const fn of f.listeners.get('keydown')??[])fn({key:'Tab',shiftKey,preventDefault(){prevented=true;}});return prevented;};
+ f.doc.activeElement=controls[1];assert.equal(press(),true);assert.equal(f.doc.activeElement,controls[0]);
+ assert.equal(press(true),true);assert.equal(f.doc.activeElement,controls[1]);
+ f.doc.activeElement=panel;assert.equal(press(),false);
+ panel.hidden=true;assert.equal(press(),false);ui.dispose();assert.equal(f.listeners.get('keydown').size,0);
+});
+
+test('physical safehouse files preserve non-modal keyboard navigation',()=>{
+ const f=fixture('safehouse sh-panel-open'),panel=f.make('section','sh-panel');panel.hidden=false;
+ panel.querySelectorAll=()=>{throw Error('Physical station must not trap focus');};
+ const ui=f.mount();for(const fn of f.listeners.get('keydown')??[])fn({key:'Tab',preventDefault(){throw Error('Unexpected focus trap');}});ui.dispose();
+});

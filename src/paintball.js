@@ -177,7 +177,7 @@ function showPanel(page){
   const nav=`<nav class="pb-mode-links" aria-label="Return"><a href="?safehouse&station=training">RETURN TO SAFEHOUSE</a></nav>`;
   const modeCue=`<div class="pb-lobby-meta"><span class="pb-mode-active">${mode.name.toUpperCase()}</span><span>${difficulty.name.toUpperCase()}</span></div>`;
   if(page==='controls'){
-    content.innerHTML=eyebrow+`<h1 id="pb-panel-title">FIELD<br>CONTROLS</h1><dl class="pb-controls"><dt>MOVE / SPRINT</dt><dd>WASD / Shift</dd><dt>LOOK / ${mode.paint?'FOCUS':'AIM'}</dt><dd>Mouse / Right mouse</dd><dt>FIRE / RELOAD</dt><dd>Left mouse / R</dd><dt>HOP / LEAN</dt><dd>Space / Z · C</dd><dt>TORCH</dt><dd>F</dd>${mode.paint?'<dt>WIPE VISOR</dt><dd>V</dd>':''}${mode.live?'<dt>WEAPON SELECT</dt><dd>1–8</dd><dt>REARM SUPPORT</dt><dd>J / K / L</dd>':''}<dt>REPORT / PAUSE</dt><dd>Tab / Esc or P</dd><dt>MUTE</dt><dd>M</dd></dl><div class="pb-sensitivity"><label for="pb-sens">MOUSE SENSITIVITY</label><input id="pb-sens" type="range" min=".4" max="2" step=".1" value="${SET.look}" aria-describedby="pb-sens-value"><span id="pb-sens-value">${SET.look.toFixed(1)}</span></div><div class="pb-actions"><button class="primary" data-action="${backAction}">${backLabel}</button></div><div class="pb-panel-foot">${mode.paint?'Right mouse provides a slight focus. Press V to wipe paint from your visor.':'Right mouse aligns the sights. Scoped platforms use their optic.'}<br>If mouse capture is unavailable, right-drag looks; arrow keys turn.</div>`;
+    content.innerHTML=eyebrow+`<h1 id="pb-panel-title">FIELD<br>CONTROLS</h1><dl class="pb-controls"><dt>MOVE / SPRINT</dt><dd>WASD / Shift</dd><dt>LOOK / ${mode.paint?'FOCUS':'AIM'}</dt><dd>Mouse / Right mouse</dd><dt>FIRE / RELOAD</dt><dd>Left mouse / R</dd><dt>HOP / LEAN</dt><dd>Space / Z · C</dd><dt>TORCH</dt><dd>F</dd>${mode.paint?'<dt>WIPE VISOR</dt><dd>V</dd>':''}${mode.live?'<dt>WEAPON SELECT</dt><dd>1–8</dd><dt>REARM SUPPORT</dt><dd>J / K / L</dd>':''}<dt>REPORT / PAUSE</dt><dd>Tab / Esc or P</dd><dt>MUTE</dt><dd>M</dd></dl><div class="pb-sensitivity"><label for="pb-sens">MOUSE SENSITIVITY</label><input id="pb-sens" type="range" min=".4" max="2" step=".1" value="${SET.look}" aria-describedby="pb-sens-value"><span id="pb-sens-value">${SET.look.toFixed(1)}</span></div><div class="pb-actions"><button class="primary" data-action="${backAction}">${backLabel}</button></div><div class="pb-panel-foot">${mode.paint?'Right mouse provides a slight focus. Press V to wipe paint from your visor.':'Right mouse aligns the sights. Scoped platforms use their optic.'}<br>If mouse capture is unavailable, right-drag looks. Left/right turn; Page Up/Down look vertically; Home levels the view.</div>`;
     $('pb-sens').oninput=e=>{SET.look=Number(e.target.value);$('pb-sens-value').textContent=SET.look.toFixed(1);save();};
   }else if(page==='maps'){
     content.innerHTML=eyebrow+`<h1 id="pb-panel-title">CHOOSE<br>YOUR GROUND.</h1><p class="pb-description">${assignment?'Keep the assessment arena to retain its reward. Other arenas start free practice.':'Four enclosed spaces. The same exercise, a different set of corners.'}</p><div class="pb-maps" role="group" aria-label="Training arena">${Object.values(LAYOUTS).map((m,i)=>`<button data-map="${m.id}" aria-pressed="${m.id===layout.id}" class="${m.id===layout.id?'selected':''}">${layoutPreview(m)}<div><small class="pb-map-code">0${i+1} / ${trainingArenaRoute(mode.id,m.id,difficulty.id,assignment).freePractice?'FREE PRACTICE':m.id===layout.id?'CURRENT ARENA':'AVAILABLE'}</small><strong>${m.name.toUpperCase()}</strong><span>${m.description}</span></div></button>`).join('')}</div><div class="pb-actions"><button data-action="${backAction}">${backLabel}</button></div>`;
@@ -191,7 +191,7 @@ function showPanel(page){
   }else{
     content.innerHTML=eyebrow+modeCue+`<h1 id="pb-panel-title">${mode.title}</h1><p class="pb-description">${assignment?assignment.brief:mode.brief}</p><div class="pb-brief-meta"><div><span>ARENA</span><strong>${layout.name}</strong></div><div><span>OPPOSITION</span><strong>${difficulty.name}</strong></div><div><span>OBJECTIVE</span><strong>${mode.live?'10 releases':mode.ladder?'8 platforms':'12 eliminations'}</strong></div></div>${assignment?`<div class="pb-assignment-brief"><span>ASSIGNMENT / ${assignment.title.toUpperCase()}</span><strong>${assignment.target} / +${assignment.reward} XP</strong></div>`:''}<div class="pb-actions"><button class="primary" data-action="start">${mode.start}</button><button data-action="maps">CHANGE ARENA</button><button data-action="ladder">${mode.ladder?'WEAPON ROTATION':'ISSUED EQUIPMENT'}</button><button data-action="controls">CONTROLS</button></div><div class="pb-panel-foot"><strong>${mode.objective}</strong><br>${mode.ammo} / ${mode.live?'NO REDEPLOYMENT':'ISSUED PRACTICE EQUIPMENT'}</div>${nav}`;
   }
-  content.querySelector('button, a.primary')?.focus({preventScroll:true});
+  if(page==='controls'){content.tabIndex=-1;content.focus({preventScroll:true});}else content.querySelector('button, a.primary')?.focus({preventScroll:true});
 }
 function lockMouse(){
   if(document.pointerLockElement===canvas)return;
@@ -242,7 +242,8 @@ document.addEventListener('mousemove',e=>{
 });
 window.addEventListener('keydown',e=>{
   if(e.target instanceof HTMLInputElement)return;
-  if(['Space','Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
+  if(['Space','Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','PageUp','PageDown','Home'].includes(e.code))e.preventDefault();
+  if(e.code==='Home'&&freeAim)rig.pitch=0;
   if(e.code==='KeyM'&&!e.repeat)audio.mute();
   if(e.code==='Escape'||e.code==='KeyP'){
     if(e.repeat)return;
@@ -302,7 +303,7 @@ function simulate(dt){
   const p=match.player;
   if(match.state==='playing'){
     if(p.active&&match.countdown<=0){
-      if(freeAim){if(rig.keys.has('ArrowLeft'))rig.yaw+=dt*1.9;if(rig.keys.has('ArrowRight'))rig.yaw-=dt*1.9;}
+      if(freeAim){if(rig.keys.has('ArrowLeft'))rig.yaw+=dt*1.9;if(rig.keys.has('ArrowRight'))rig.yaw-=dt*1.9;rig.pitch=Math.max(-1.2,Math.min(1.2,rig.pitch+dt*1.3*(Number(rig.keys.has('PageUp'))-Number(rig.keys.has('PageDown')))));}
       rig.leanInput=rig.keys.has('KeyZ')?-1:rig.keys.has('KeyC')?1:0;
       rig.speedScale=aimHeld?(mode.paint?.92:.7):1;rig.update(dt);
       p.vx=rig.vel.x;p.vz=rig.vel.z;p.x=rig.pos.x;p.z=rig.pos.z;p.y=rig.pos.y;p.yaw=rig.yaw;

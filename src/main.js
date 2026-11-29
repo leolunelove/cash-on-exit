@@ -239,7 +239,8 @@ document.addEventListener('keydown', (e) => {
   if (menu && menu.state !== 'play') return;
   rig.keys.add(e.code);
   device.kind = 'keys';
-  if (e.code === 'Space') e.preventDefault();
+  if (['Space','PageUp','PageDown','Home'].includes(e.code)) e.preventDefault();
+  if(e.code==='Home'&&rig.freeLook)rig.pitch=0;
   if (e.code === 'KeyM') audio.toggle();
   if (e.code === 'KeyR') {game?.barriers?.cancelRepair();vm?.reload();}
   // (the torch has a key to itself: F shared it with opening and buying, and a purchase made in a hurry put the light out)
@@ -315,6 +316,7 @@ function tick(dt, settle = false) {
     if (rig.freeLook && menu?.state === 'play') {
       if (rig.keys.has('ArrowLeft')) rig.yaw += h*1.8;
       if (rig.keys.has('ArrowRight')) rig.yaw -= h*1.8;
+      rig.pitch=Math.max(-1.2,Math.min(1.2,rig.pitch+h*1.3*(Number(rig.keys.has('PageUp'))-Number(rig.keys.has('PageDown')))));
       document.body.classList.add('playing');
     }
     if (rig.keys.has('ShiftLeft') || rig.keys.has('ShiftRight') || rig.run) input.latch = 0;

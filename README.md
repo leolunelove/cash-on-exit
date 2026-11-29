@@ -2,7 +2,7 @@
 
 **Finish the job. Leave alive. Get paid.**
 
-Playtest / Build 16 · Solo · Mouse and keyboard · WebGL 2
+Playtest / Build 17 · Solo · Mouse and keyboard · WebGL 2
 
 **[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/)** · [Source and playtest feedback](https://github.com/leolunelove/cash-on-exit)
 
@@ -322,3 +322,7 @@ Development-only training controls are available with `?mode=paintball&qa`, `?mo
 Original game/code: Blendi, MIT; original building and generated creature sculpts: CC0. Original first-person arms and pistol: DJMaesen, CC BY 4.0. Surface materials: included CC0 assets from Poly Haven and ambientCG. Build 09 human meshes, rigs, clothing, hair, facial morphs and animation data derive from MakeHuman system assets and Kasper Olesen's CharacterCreator generated output, released as CC0; the additional skin textures are CC0 MakeHuman assets distributed through Humanforge. Their fitting, role variations and game integration were prepared for this demo. The safehouse, five contract interiors and outdoor approaches, service van, Blackout House bunker, contract props and gear, training arenas, signage, hand interactions and paint effects are procedural additions. Blackout House uses original geometry; no Call of Duty assets or exact map layout are included. Build 15 weapon models are credited CC BY 4.0 assets from Firewarden3D, Rotuma, tris09/Cransh, Naudaff3D, Comrade1280 and olgasardykova. Their scale, pivots, gun-only extraction and selected moving-part separation were prepared for this demo; the original pistol attribution remains unchanged. Audio is original synthesis.
 
 See **LICENSE**, **LICENSE-ART**, **dist/THIRD-PARTY-NOTICES.md** and **CREDITS.md** for licence notices and credits. The character files in `public/people/humans/` have their own **CREDITS.md**, source licence declarations and **asset-provenance.json** with source and packaged file hashes; the build copies these alongside the models. The weapon directory includes **SOURCES.json** and **CREDITS.md** with original model pages, licenses, derivative changes and packaged hashes. Character and weapon models and textures are local assets. The source project also retains upstream credits under `public/`. No Megascans, Mixamo motion capture or Sonniss recordings are bundled. **MISSING_ASSETS.md**, when present in the source checkout, documents the upstream game; this adaptation runs without those files.
+
+## Interface / Build 17
+
+Shared camera panels now have bounded scrolling, readable type, keyboard focus containment and separate HUD regions at narrow widths. Contract navigation shows the next room, direction and distance. When mouse capture is unavailable, use Left/Right to turn, Page Up/Down to look vertically and Home to level the view.

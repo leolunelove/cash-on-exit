@@ -168,7 +168,8 @@ export async function createSafehouseScene(canvas,{onStation=()=>{},onNearby=()=
   function station(){if(!exploring)return;if(contextStation){setContext(null);onContextExit('toggle');return;}if(!nearby)return;const id=nearby.id;if(id!=='door')setContext(id);onStation(id);}
   function keyDown(event){
     if(!exploring||event.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return;
-    if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyE','Escape'].includes(event.code))event.preventDefault();
+    if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyE','Escape','PageUp','PageDown','Home'].includes(event.code))event.preventDefault();
+    if(event.code==='Home')pitch=0;
     if(event.code==='Escape'&&!event.repeat){if(contextStation){setContext(null);onContextExit('escape');}else{leave();onStation('pause');}return;}
     if(event.code==='KeyE'&&!event.repeat){station();return;}keys.add(event.code);
   }
@@ -205,6 +206,7 @@ export async function createSafehouseScene(canvas,{onStation=()=>{},onNearby=()=
     if(disposed||lost)return;frame=requestAnimationFrame(render);if(document.hidden)return;const minStep=exploring?15:32;if(now-lastDraw<minStep)return;const dt=lastTime?Math.min(.05,(now-lastTime)/1000):0;lastTime=now;lastDraw=now;time+=dt;
     if(exploring){
       if(keys.has('ArrowLeft'))yaw+=dt*1.6;if(keys.has('ArrowRight'))yaw-=dt*1.6;
+      pitch=Math.max(-1.22,Math.min(1.22,pitch+dt*1.3*(Number(keys.has('PageUp'))-Number(keys.has('PageDown')))));
       const forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown')),side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
       const normal=Math.max(1,Math.hypot(forward,side)),speed=1.45;const targetX=(Math.cos(yaw)*side-Math.sin(yaw)*forward)*speed/normal,targetZ=(-Math.sin(yaw)*side-Math.cos(yaw)*forward)*speed/normal;
       moveVelocity.lerp(new THREE.Vector2(targetX,targetZ),1-Math.exp(-dt*12));move(moveVelocity.x*dt,moveVelocity.y*dt);step+=moveVelocity.length()*dt*7;
