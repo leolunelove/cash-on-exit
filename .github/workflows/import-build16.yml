@@ -1,0 +1,60 @@
+name: Import verified Build 16 source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: import-build-16
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download the prepared source archive
+        env:
+          ARCHIVE: ${{ runner.temp }}/cash-on-exit-source.zip
+        run: |
+          curl --fail --location --retry 3 --proto '=https' --tlsv1.2 \
+            'https://github.com/leolunelove/cash-on-exit/releases/download/build-16/cash-on-exit-source.zip' \
+            --output "$ARCHIVE"
+      - name: Verify every file and import the source
+        env:
+          ARCHIVE: ${{ runner.temp }}/cash-on-exit-source.zip
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, zipfile
+          archive = pathlib.Path(os.environ['ARCHIVE'])
+          expected = 'dde6cbb9b80d7002b4a148fdb4b51143245a52c0802eec68f7e9f4a0d4b1135e'
+          assert hashlib.sha256(archive.read_bytes()).hexdigest() == expected, 'Archive checksum differs'
+          prefix = 'cash-on-exit-source/'
+          with zipfile.ZipFile(archive) as bundle:
+              manifest = json.loads(bundle.read(prefix + 'RELEASE-MANIFEST.json'))
+              assert manifest['format'] == 1 and len(manifest['files']) == 397
+              for item in manifest['files']:
+                  name = item['path']
+                  assert name.startswith(prefix), 'Unexpected archive root'
+                  relative = pathlib.PurePosixPath(name[len(prefix):])
+                  assert not relative.is_absolute() and '..' not in relative.parts and '.git' not in relative.parts
+                  data = bundle.read(name)
+                  assert len(data) == item['bytes'] and hashlib.sha256(data).hexdigest() == item['sha256'], name
+                  target = pathlib.Path.cwd().joinpath(*relative.parts)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(data)
+                  target.chmod(0o755 if target.name.endswith('.command') else 0o644)
+              print('Verified and imported', len(manifest['files']), 'source and asset files.')
+          PY
+      - name: Commit the prepared game
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --all
+          if ! git diff --cached --quiet; then
+            git commit -m 'Import verified Cash on Exit Build 16 source and assets'
+            git push origin HEAD:main
+          fi
