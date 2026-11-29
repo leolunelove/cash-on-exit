@@ -1,136 +1,138 @@
-/* One readable camera interface across the room, field and exercises.
+/* Explicit root scope keeps entry-specific legacy CSS from overriding these shared rules.
+   One readable camera interface across the room, field and exercises.
    Bounded content scrolls inside the frame; telemetry owns separate edges. */
 :root{--panel-width:480px;--panel-pad:clamp(20px,3vw,32px);--panel-top:88px;--panel-bottom:70px;--cam-ink:#dce4cf;--cam-dim:#a4b199}
-body :is(#contract-panel,#pb-panel,#sh-panel){box-sizing:border-box;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#798773 #101610;letter-spacing:0}
-body :is(#contract-panel,#pb-panel) {position:fixed;inset:var(--panel-top) 0 var(--panel-bottom);padding:0 max(5vw,24px);display:flex;align-items:center;justify-content:flex-end;overflow:hidden;background:linear-gradient(90deg,#060a0830,#060a0880 45%,#060a08b0)}
-body :is(#contract-panel,#pb-panel)[hidden]{display:none}
-body #contract-panel .ct-panel-inner,body #pb-panel .pb-panel-content,body #sh-panel.sh-context {
+html body :is(#contract-panel,#pb-panel,#sh-panel){box-sizing:border-box;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#798773 #101610;letter-spacing:0}
+html body :is(#contract-panel,#pb-panel) {position:fixed;inset:var(--panel-top) 0 var(--panel-bottom);padding:0 max(5vw,24px);display:flex;align-items:center;justify-content:flex-end;overflow:hidden;background:linear-gradient(90deg,#060a0830,#060a0880 45%,#060a08b0)}
+html body :is(#contract-panel,#pb-panel)[hidden]{display:none}
+html body #contract-panel .ct-panel-inner,html body #pb-panel .pb-panel-content,html body #sh-panel.sh-context {
  box-sizing:border-box;width:min(100%,var(--panel-width));max-width:var(--panel-width);max-height:100%;margin:0;padding:var(--panel-pad);overflow:auto;flex:none;min-height:0;
  background:linear-gradient(130deg,#111a13f5,#080e0bf5);border:1px solid #b7cba938;border-top:2px solid #bdcda2;box-shadow:0 16px 65px #0005;border-radius:0;text-shadow:none;scrollbar-gutter:stable;
 }
-body #sh-panel.sh-context{position:fixed;right:5vw;left:auto;top:var(--panel-top);bottom:auto;transform:none;max-height:calc(100dvh - var(--panel-top) - var(--panel-bottom));}
-body.sh-paused #sh-panel.sh-context{top:50%;transform:translateY(-50%);right:5vw;width:min(calc(100vw - 48px),var(--panel-width));max-width:var(--panel-width);padding:var(--panel-pad);max-height:calc(100dvh - var(--panel-top) - var(--panel-bottom))}
-body #sh-panel[data-view=start]{border-top:2px solid #bdcda2}
-body #contract-panel .ct-panel-inner::before,body #sh-panel::before{font-size:10px;line-height:1.5;letter-spacing:.09em;margin-bottom:20px;color:var(--cam-dim)}
-body #contract-panel .ct-panel-inner::after{display:none}
-body :is(#contract-panel,#pb-panel,#sh-panel) h1{font:400 clamp(26px,2.6vw,34px)/1.15 var(--cam-mono);letter-spacing:-.045em;overflow-wrap:anywhere;margin:8px 0 18px}
-body #sh-panel header{margin-bottom:20px;padding-bottom:18px;gap:16px}
-body #sh-panel header h1{margin-bottom:0}
-body :is(#contract-panel .ct-description,#pb-panel .pb-description,#sh-panel .sh-contract-copy){font:13px/1.8 var(--cam-mono);color:#c0cdb5;letter-spacing:0}
-body :is(#contract-panel .ct-foot,#pb-panel .pb-panel-foot,#sh-panel footer){font:11px/1.75 var(--cam-mono);color:var(--cam-dim);margin-top:20px;overflow-wrap:anywhere}
-body :is(#sh-panel header small,#sh-panel header p,.ct-context,.sh-contract-address,.sh-optional,.sh-control-note){font-size:11px;line-height:1.65}
-body :is(.ct-actions,.pb-actions,.sh-context-actions,.sh-pause-actions){gap:7px}
-body :is(.ct-actions,.pb-actions,.sh-pause-actions) :is(button,a),body #sh-panel :is(button:not(.sh-close),a.sh-confirm,.sh-bench-training>a){font:12px/1.5 var(--cam-mono)!important;min-height:46px;padding:12px 14px;letter-spacing:.025em!important;white-space:normal;overflow-wrap:anywhere}
-body :is(.ct-actions,.sh-pause-actions) :is(button,a)::before{flex:0 0 22px;white-space:nowrap;letter-spacing:0;font-size:10px}
-body :is(.ct-actions,.sh-pause-actions) :is(button,a)::after{flex-shrink:0}
-body :is(#contract-panel,#pb-panel,#sh-panel) :is(button,a,select,input):focus-visible{outline:2px solid #e0e9ce;outline-offset:3px}
-body #sh-panel .sh-close{flex:0 0 36px;width:36px;height:36px;min-height:36px;padding:0;border:1px solid var(--cam-line);font-size:22px!important;line-height:32px!important}
-body .sh-title-identity{margin-bottom:24px}
-body .sh-title-identity img{max-width:100%;margin-block:16px 12px}
-body :is(.sh-title-identity p,.sh-start-actions button small,.sh-exercises small){font-size:11px;line-height:1.6}
-body .sh-start-actions button{min-height:76px!important}
-body .sh-exercises{gap:8px}
-body .sh-exercises button{min-height:94px}
-body .sh-exercises strong{font-size:13px}
-body #sh-panel :is(li,dl,.sh-fee){font-size:12px;line-height:1.8}
-body #sh-panel li{padding-bottom:6px}
-body .sh-fee{padding-block:14px}
-body .sh-exercise-config{gap:12px}
-body #sh-panel label{font-size:11px;line-height:1.6}
-body #sh-panel select{font:12px/1.6 var(--cam-mono);min-height:44px;width:100%;min-width:0;padding:8px}
-body .sh-equipment-list article{gap:12px}
-body .sh-equipment-list strong{font-size:13px}
-body .sh-equipment-list p,body .sh-issued span{font-size:11px;line-height:1.7}
-body #sh-panel .sh-equipment-list button{min-width:94px;max-width:122px;font-size:11px!important;padding:10px}
-body .sh-issued strong{font-size:12px}
-body .sh-issued em{font-size:9px}
-body :is(.ct-controls dt,.ct-controls dd,.pb-controls,.pb-controls dt){font-size:12px;line-height:1.65}
-body .ct-controls>div{grid-template-columns:minmax(115px,1fr) 1.2fr;gap:10px;padding:10px 0}
-body #contract-panel kbd{font-size:11px;min-height:28px;padding:4px 6px}
-body .ct-controls em{font-size:10px}
-body .ct-sensitivity{font-size:11px;grid-template-columns:1fr minmax(65px,105px) 32px;gap:8px}
-body .pb-controls{grid-template-columns:minmax(110px,1fr) 1.2fr}
-body .pb-controls :is(dt,dd){padding:10px 0}
-body .pb-panel-content .pb-lobby-meta,body .pb-panel-content .pb-brief-meta span{font-size:10px;line-height:1.6}
-body .pb-panel-content .pb-brief-meta strong{font-size:12px}
-body .pb-sensitivity{gap:10px;flex-wrap:wrap}
-body .pb-sensitivity label{font-size:12px}
-body .pb-sensitivity input{max-width:45%}
-body .ct-receipt dt{font-size:12px}
-body .ct-receipt dd{font-size:14px}
-body .ct-receipt>div:first-child dd{font-size:24px}
+html body #sh-panel.sh-context{position:fixed;right:5vw;left:auto;top:var(--panel-top);bottom:auto;transform:none;max-height:calc(100dvh - var(--panel-top) - var(--panel-bottom));}
+html body.sh-paused #sh-panel.sh-context{top:50%;transform:translateY(-50%);right:5vw;width:min(calc(100vw - 48px),var(--panel-width));max-width:var(--panel-width);padding:var(--panel-pad);max-height:calc(100dvh - var(--panel-top) - var(--panel-bottom))}
+html body #sh-panel[data-view=start]{border-top:2px solid #bdcda2}
+html body #contract-panel .ct-panel-inner::before,html body #sh-panel::before{font-size:10px;line-height:1.5;letter-spacing:.09em;margin-bottom:20px;color:var(--cam-dim)}
+html body #contract-panel .ct-panel-inner::after{display:none}
+html body :is(#contract-panel,#pb-panel,#sh-panel) h1{font:400 clamp(26px,2.6vw,34px)/1.15 var(--cam-mono);letter-spacing:-.045em;overflow-wrap:anywhere;margin:8px 0 18px}
+html body #sh-panel header{margin-bottom:20px;padding-bottom:18px;gap:16px}
+html body #sh-panel header h1{margin-bottom:0}
+html body :is(#contract-panel .ct-description,#pb-panel .pb-description,#sh-panel .sh-contract-copy){font:13px/1.8 var(--cam-mono);color:#c0cdb5;letter-spacing:0}
+html body :is(#contract-panel .ct-foot,#pb-panel .pb-panel-foot,#sh-panel footer){font:11px/1.75 var(--cam-mono);color:var(--cam-dim);margin-top:20px;overflow-wrap:anywhere}
+html body :is(#sh-panel header small,#sh-panel header p,.ct-context,.sh-contract-address,.sh-optional,.sh-control-note){font-size:11px;line-height:1.65}
+html body :is(.ct-actions,.pb-actions,.sh-context-actions,.sh-pause-actions){gap:7px}
+html body :is(.ct-actions,.pb-actions,.sh-pause-actions) :is(button,a),html body #sh-panel :is(button:not(.sh-close),a.sh-confirm,.sh-bench-training>a){font:12px/1.5 var(--cam-mono)!important;min-height:46px;padding:12px 14px;letter-spacing:.025em!important;white-space:normal;overflow-wrap:anywhere}
+html body :is(.ct-actions,.sh-pause-actions) :is(button,a)::before{flex:0 0 22px;white-space:nowrap;letter-spacing:0;font-size:10px}
+html body :is(.ct-actions,.sh-pause-actions) :is(button,a)::after{flex-shrink:0}
+html body :is(#contract-panel,#pb-panel,#sh-panel) :is(button,a,select,input):focus-visible{outline:2px solid #e0e9ce;outline-offset:3px}
+html body #sh-panel .sh-close{flex:0 0 36px;width:36px;height:36px;min-height:36px;padding:0;border:1px solid var(--cam-line);font-size:22px!important;line-height:32px!important}
+html body .sh-title-identity{margin-bottom:24px}
+html body .sh-title-identity img{max-width:100%;margin-block:16px 12px}
+html body :is(.sh-title-identity p,.sh-start-actions button small,.sh-exercises small){font-size:11px;line-height:1.6}
+html body .sh-start-actions button{min-height:76px!important}
+html body .sh-exercises{gap:8px}
+html body .sh-exercises button{min-height:94px}
+html body .sh-exercises strong{font-size:13px}
+html body #sh-panel :is(li,dl,.sh-fee){font-size:12px;line-height:1.8}
+html body #sh-panel li{padding-bottom:6px}
+html body .sh-fee{padding-block:14px}
+html body .sh-exercise-config{gap:12px}
+html body #sh-panel label{font-size:11px;line-height:1.6}
+html body #sh-panel select{font:12px/1.6 var(--cam-mono);min-height:44px;width:100%;min-width:0;padding:8px}
+html body .sh-equipment-list article{gap:12px}
+html body .sh-equipment-list strong{font-size:13px}
+html body .sh-equipment-list p,html body .sh-issued span{font-size:11px;line-height:1.7}
+html body #sh-panel .sh-equipment-list button{min-width:94px;max-width:122px;font-size:11px!important;padding:10px}
+html body .sh-issued strong{font-size:12px}
+html body .sh-issued em{font-size:9px}
+html body :is(.ct-controls dt,.ct-controls dd,.pb-controls,.pb-controls dt){font-size:12px;line-height:1.65}
+html body .ct-controls>div{grid-template-columns:minmax(115px,1fr) 1.2fr;gap:10px;padding:10px 0}
+html body #contract-panel kbd{font-size:11px;min-height:28px;padding:4px 6px}
+html body .ct-controls em{font-size:10px}
+html body .ct-sensitivity{font-size:11px;grid-template-columns:1fr minmax(65px,105px) 32px;gap:8px}
+html body .pb-controls{grid-template-columns:minmax(110px,1fr) 1.2fr}
+html body .pb-controls :is(dt,dd){padding:10px 0}
+html body .pb-panel-content .pb-lobby-meta,html body .pb-panel-content .pb-brief-meta span{font-size:10px;line-height:1.6}
+html body .pb-panel-content .pb-brief-meta strong{font-size:12px}
+html body .pb-sensitivity{gap:10px;flex-wrap:wrap}
+html body .pb-sensitivity label{font-size:12px}
+html body .pb-sensitivity input{max-width:45%}
+html body .ct-receipt dt{font-size:12px}
+html body .ct-receipt dd{font-size:14px}
+html body .ct-receipt>div:first-child dd{font-size:24px}
 /* Held frames retain camera metadata, never live objectives behind buttons. */
-body.menu #contract-hud,body.menu :is(#score,#prompt,#fallback-hint,#stage),body.sh-panel-open #sh-bodycam :is(.sh-nearby,.sh-reticle),body.sh-paused #sh-bodycam :is(.sh-objective,.sh-pause-key){visibility:hidden!important}
-body.training:has(#pb-panel:not([hidden])) #pb-ui>:not(#pb-panel){visibility:hidden}
-body.sh-panel-open:not(.sh-paused) #camera-interface .cam-service{visibility:hidden}
-body .cam-menu-meta{left:6vw;max-width:26vw;font-size:10px}
-body .cam-menu-meta::after{font-size:9px}
-body:has(#boot) .cam-menu-meta{display:none!important}
-body .cam-foot{bottom:20px;font-size:9px}
-body .cam-service>span{font-size:8px;line-height:1.5}
-body .cam-ident{font-size:11px}
-body .cam-signal{font-size:9px}
-body #stamp,body.contract-mode #stamp{top:49px;font-size:10px;line-height:1.5}
-body #fallback-hint,body.contract-mode #fallback-hint{bottom:98px;max-width:45vw;font-size:10px;line-height:1.7;white-space:normal;color:var(--cam-dim)}
-body #score,body.contract-mode #score{bottom:68px;max-width:48vw;font-size:13px;line-height:1.8;letter-spacing:0}
-body #score::before{font-size:9px}
-body #contract-hud .ct-objective,body.safehouse #sh-bodycam .sh-objective{top:91px;left:var(--cam-edge);max-width:min(420px,65vw);opacity:1}
-body #contract-hud .ct-objective::before,body.safehouse #sh-bodycam .sh-objective small{font-size:10px;line-height:1.5}
-body #contract-hud .ct-objective strong,body.safehouse #sh-bodycam .sh-objective strong{font-size:13px;line-height:1.65}
-body #ct-bearing{display:block;font:10px/1.7 var(--cam-mono);color:var(--cam-dim);margin-top:8px;letter-spacing:.02em}
-body #ct-bearing:empty{display:none}
-body #prompt,body.contract-mode #prompt{bottom:29%;left:50%;width:max-content;max-width:calc(100vw - 48px);white-space:normal;text-align:center;font-size:12px;line-height:1.6;letter-spacing:.025em;padding:8px 12px;background:#080e0bbd;border:1px solid #b7cba930}
-body #prompt:empty{display:none}
-body #ct-dialogue{bottom:180px;width:min(560px,calc(100vw - 48px));max-height:calc(100dvh - 300px);overflow:auto;padding:18px 20px;background:#0b130ef5;border:1px solid #b7cba940;border-left:2px solid #bdcda2;font:13px/1.7 var(--cam-mono);box-sizing:border-box}
-body #ct-dialogue :is(p,.ct-dialogue-line){font-size:13px;line-height:1.8}
-body #ct-dialogue :is(small,.ct-dialogue-key){font-size:11px}
-body #ct-dispatch{bottom:180px;max-width:min(560px,calc(100vw - 48px));box-sizing:border-box;padding:12px 16px;font-size:12px;line-height:1.7;background:#0b130ee8}
-body #ct-extract{max-width:calc(100vw - 48px);white-space:normal;font-size:13px;line-height:1.8;padding:12px 18px;background:#0b130ee8}
-body .shell-reload-hint{font-size:11px;line-height:1.6}
-body .pb-weapon .kind,body .pb-weapon .next{font-size:10px;line-height:1.6}
-body .pb-weapon h2{font-size:12px}
-body .pb-shell-loading small{font-size:10px!important;line-height:1.6!important}
+html body.menu #contract-hud,html body.menu :is(#score,#prompt,#fallback-hint,#stage),html body.sh-panel-open #sh-bodycam :is(.sh-nearby,.sh-reticle),html body.sh-paused #sh-bodycam :is(.sh-objective,.sh-pause-key){visibility:hidden!important}
+html body.training:has(#pb-panel:not([hidden])) #pb-ui>:not(#pb-panel){visibility:hidden}
+html body.sh-panel-open:not(.sh-paused) #camera-interface .cam-service{visibility:hidden}
+html body .cam-menu-meta{left:6vw;max-width:26vw;font-size:10px}
+html body .cam-menu-meta::after{font-size:9px}
+html body:has(#boot) .cam-menu-meta{display:none!important}
+html body .cam-foot{bottom:20px;font-size:9px}
+html body .cam-service>span{font-size:8px;line-height:1.5}
+html body .cam-ident{font-size:11px}
+html body .cam-signal{font-size:9px}
+html body #stamp,html body.contract-mode #stamp{top:49px;font-size:10px;line-height:1.5}
+html body #fallback-hint,html body.contract-mode #fallback-hint{bottom:98px;max-width:45vw;font-size:10px;line-height:1.7;white-space:normal;color:var(--cam-dim)}
+html body #score,html body.contract-mode #score{bottom:68px;max-width:48vw;font-size:13px;line-height:1.8;letter-spacing:0;white-space:pre-line;overflow-wrap:anywhere}
+html body #score::before{font-size:9px}
+html body #contract-hud .ct-objective,html body.safehouse #sh-bodycam .sh-objective{top:91px;left:var(--cam-edge);max-width:min(420px,65vw);opacity:1;box-sizing:border-box;padding:10px 13px;background:#08100cd9;border-left:1px solid #b7cba95e;text-shadow:none}
+html body #contract-hud .ct-objective::before,html body.safehouse #sh-bodycam .sh-objective small{font-size:10px;line-height:1.5}
+html body #contract-hud .ct-objective strong,html body.safehouse #sh-bodycam .sh-objective strong{font-size:13px;line-height:1.65}
+html body #ct-bearing{display:block;font:10px/1.7 var(--cam-mono);color:var(--cam-dim);margin-top:8px;letter-spacing:.02em}
+html body #ct-bearing:empty{display:none}
+html body #prompt,html body.contract-mode #prompt{bottom:29%;left:50%;right:auto;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100vw - 48px);white-space:normal;text-align:center;font-size:12px;line-height:1.6;letter-spacing:.025em;padding:8px 12px;background:#080e0bbd;border:1px solid #b7cba930}
+html body #prompt:empty{display:none}
+html body #ct-dialogue{bottom:180px;width:min(560px,calc(100vw - 48px));max-height:calc(100dvh - 300px);overflow:auto;padding:18px 20px;background:#0b130ef5;border:1px solid #b7cba940;border-left:2px solid #bdcda2;font:13px/1.7 var(--cam-mono);box-sizing:border-box}
+html body #ct-dialogue :is(p,.ct-dialogue-line){font-size:13px;line-height:1.8}
+html body #ct-dialogue :is(small,.ct-dialogue-key){font-size:11px}
+html body #ct-dispatch{bottom:180px;max-width:min(560px,calc(100vw - 48px));box-sizing:border-box;padding:12px 16px;font-size:12px;line-height:1.7;background:#0b130ee8}
+html body #ct-extract{max-width:calc(100vw - 48px);white-space:normal;font-size:13px;line-height:1.8;padding:12px 18px;background:#0b130ee8}
+html body .shell-reload-hint{font-size:11px;line-height:1.6}
+html body .pb-weapon .kind,html body .pb-weapon .next{font-size:10px;line-height:1.6}
+html body .pb-weapon h2{font-size:12px}
+html body .pb-shell-loading small{font-size:10px!important;line-height:1.6!important}
+html body #pb-free{bottom:55px;font-size:10px;line-height:1.7;max-width:calc(100vw - 44px)}
 @media(max-width:900px){
- body :is(#contract-panel,#pb-panel){justify-content:center;padding-inline:24px}
- body .cam-menu-meta{display:none!important}
- body #sh-panel.sh-context,body.sh-paused #sh-panel.sh-context{right:50%;left:auto;transform:translate(50%,0);width:calc(100vw - 48px)}
- body.sh-paused #sh-panel.sh-context{transform:translate(50%,-50%)}
- body.sh-panel-open:not(.sh-paused) #sh-bodycam .sh-objective{visibility:hidden}
- body #sh-panel.sh-context{top:100px;max-height:calc(100dvh - 170px)}
+ html body :is(#contract-panel,#pb-panel){justify-content:center;padding-inline:24px}
+ html body .cam-menu-meta{display:none!important}
+ html body #sh-panel.sh-context,html body.sh-paused #sh-panel.sh-context{right:50%;left:auto;transform:translate(50%,0);width:calc(100vw - 48px)}
+ html body.sh-paused #sh-panel.sh-context{transform:translate(50%,-50%)}
+ html body.sh-panel-open:not(.sh-paused) #sh-bodycam .sh-objective{visibility:hidden}
+ html body #sh-panel.sh-context{top:100px;max-height:calc(100dvh - 170px)}
 }
 @media(max-width:600px){
  :root{--panel-top:82px;--panel-bottom:66px;--panel-pad:22px;--cam-edge:22px}
- body .cam-ident{font-size:10px;gap:7px}
- body .cam-signal .cam-format{display:none}
- body .cam-foot{font-size:8px;gap:10px;line-height:1.5}
- body .cam-service{max-width:65%}
- body .cam-service>span{display:none}
- body #fallback-hint,body.contract-mode #fallback-hint{bottom:56px;max-width:calc(100vw - 44px);font-size:9px}
- body #score,body.contract-mode #score{bottom:91px;max-width:calc(100vw - 44px);font-size:12px}
- body #contract-hud .ct-objective,body.safehouse #sh-bodycam .sh-objective{max-width:calc(100vw - 44px)}
- body #ct-dialogue,body #ct-dispatch{bottom:195px;width:calc(100vw - 44px);max-width:calc(100vw - 44px)}
- body .pb-weapon{right:22px;bottom:88px;max-width:48%;min-width:0}
- body .sh-exercises{grid-template-columns:1fr}
- body .sh-exercises button{min-height:76px}
- body .pb-actions{grid-template-columns:1fr}
- body .pb-brief-meta{gap:10px}
+ html body .cam-ident{font-size:10px;gap:7px}
+ html body .cam-signal .cam-format{display:none}
+ html body .cam-foot{font-size:8px;gap:10px;line-height:1.5}
+ html body .cam-service{max-width:65%}
+ html body .cam-service>span{display:none}
+ html body #fallback-hint,html body.contract-mode #fallback-hint{bottom:56px;max-width:calc(100vw - 44px);font-size:9px}
+ html body #score,html body.contract-mode #score{bottom:91px;max-width:calc(100vw - 44px);font-size:12px}
+ html body #contract-hud .ct-objective,html body.safehouse #sh-bodycam .sh-objective{max-width:calc(100vw - 44px)}
+ html body #ct-dialogue,html body #ct-dispatch{bottom:195px;width:calc(100vw - 44px);max-width:calc(100vw - 44px)}
+ html body .pb-weapon{right:22px;bottom:88px;max-width:48%;min-width:0}
+ html body .sh-exercises{grid-template-columns:1fr}
+ html body .sh-exercises button{min-height:76px}
+ html body .pb-actions{grid-template-columns:1fr}
+ html body .pb-brief-meta{gap:10px}
 }
 @media(max-height:540px){
  :root{--panel-top:60px;--panel-bottom:46px;--panel-pad:20px}
- body #sh-panel.sh-context{top:60px;max-height:calc(100dvh - 106px)}
- body.sh-paused #sh-panel.sh-context{top:50%}
- body .cam-ident,body .cam-signal{top:17px}
- body #stamp,body.contract-mode #stamp{top:35px}
- body .cam-foot{bottom:13px}
- body #contract-hud .ct-objective,body.safehouse #sh-bodycam .sh-objective{top:65px}
- body #ct-dialogue{bottom:135px;max-height:calc(100dvh - 210px)}
- body #ct-dispatch{bottom:135px}
- body .sh-start-actions button{min-height:62px!important}
+ html body #sh-panel.sh-context{top:60px;max-height:calc(100dvh - 106px)}
+ html body.sh-paused #sh-panel.sh-context{top:50%}
+ html body .cam-ident,html body .cam-signal{top:17px}
+ html body #stamp,html body.contract-mode #stamp{top:35px}
+ html body .cam-foot{bottom:13px}
+ html body #contract-hud .ct-objective,html body.safehouse #sh-bodycam .sh-objective{top:65px}
+ html body #ct-dialogue{bottom:135px;max-height:calc(100dvh - 210px)}
+ html body #ct-dispatch{bottom:135px}
+ html body .sh-start-actions button{min-height:62px!important}
 }
 @media(min-height:541px) and (max-height:850px){
- body #sh-panel[data-view=start]::before{margin-bottom:14px}
- body #sh-panel[data-view=start] .sh-title-identity{margin-bottom:18px}
- body #sh-panel[data-view=start] .sh-title-identity img{height:120px;width:auto;max-width:100%;object-fit:contain;object-position:left;margin-block:12px}
- body #sh-panel[data-view=start] .sh-start-actions button{min-height:64px!important}
- body #sh-panel[data-view=start] footer{margin-top:16px;padding-top:12px}
+ html body #sh-panel[data-view=start]::before{margin-bottom:14px}
+ html body #sh-panel[data-view=start] .sh-title-identity{margin-bottom:18px}
+ html body #sh-panel[data-view=start] .sh-title-identity img{height:120px;width:auto;max-width:100%;object-fit:contain;object-position:left;margin-block:12px}
+ html body #sh-panel[data-view=start] .sh-start-actions button{min-height:64px!important}
+ html body #sh-panel[data-view=start] footer{margin-top:16px;padding-top:12px}
 }
