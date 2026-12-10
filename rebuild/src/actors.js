@@ -60,8 +60,14 @@ export class Actors {
       if (n.isMesh && kind === "infected") {
         n.material = [].concat(n.material).map((m) => {
           const copy = m.clone();
-          copy.color.multiply(new THREE.Color("#afb7a4"));
-          copy.roughness = 0.9;
+          copy.color.multiply(
+            new THREE.Color(m.name === "Skin" ? "#aaa398" : "#b6b6ab"),
+          );
+          copy.roughness = m.name === "Skin" ? 0.58 : 0.9;
+          if (m.name === "Skin") {
+            copy.envMapIntensity = 0.3;
+            copy.normalScale?.set(0.6, 0.6);
+          }
           return copy;
         });
         if (n.material.length === 1) n.material = n.material[0];

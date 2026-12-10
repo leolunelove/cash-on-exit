@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { architecturalBox } from "./surfaces.js";
 import { circleBox, circleDoor, damp } from "./math.js";
 const boxGeometry = new THREE.BoxGeometry(1, 1, 1),
   cylinderGeometry = new THREE.CylinderGeometry(1, 1, 1, 12),
@@ -16,6 +17,7 @@ export class World {
     this.lights = [];
     this.materials = new Map();
     this.textures = [];
+    this.geometry = new Map();
     this.mode = "safehouse";
   }
   clear() {
@@ -32,15 +34,23 @@ export class World {
     if (!this.materials.has(key))
       this.materials.set(
         key,
-        new THREE.MeshStandardMaterial({ color, roughness, metalness }),
+        new THREE.MeshStandardMaterial({
+          color,
+          roughness,
+          metalness,
+          normalMap: this.library.materials?.metal?.normalMap ?? null,
+          normalScale: new THREE.Vector2(0.12, 0.12),
+          roughnessMap: this.library.materials?.metal?.roughnessMap ?? null,
+        }),
       );
     return this.materials.get(key);
   }
   box(x, y, z, w, h, d, material, solid = false, parent = this.root) {
+    const key = `${w}/${h}/${d}`;
+    if (!this.geometry.has(key))
+      this.geometry.set(key, architecturalBox(w, h, d));
     const mesh = new THREE.Mesh(
-      parent !== this.root && h > 0.06 && w > 0.08 && d > 0.08
-        ? softBox
-        : boxGeometry,
+      this.geometry.get(key),
       typeof material === "string" ? this.mat(material) : material,
     );
     mesh.position.set(x, y, z);
@@ -110,9 +120,9 @@ export class World {
     this.box(x, y - 0.015, z, size * 0.85, 0.015, 0.13, bulb);
     const p = new THREE.SpotLight(
       color,
-      intensity * 1.7,
+      intensity * 1.4,
       8,
-      Math.PI / 2.8,
+      Math.PI / 2.55,
       0.65,
       2,
     );
@@ -120,9 +130,9 @@ export class World {
     p.target.position.set(x, 0, z);
     p.castShadow = this.lights.length < 2;
     this.lights.push(p);
-    p.shadow.mapSize.set(256, 256);
+    p.shadow.mapSize.set(1024, 1024);
     p.shadow.bias = -0.001;
-    p.shadow.normalBias = 0.035;
+    p.shadow.normalBias = 0.012;
     this.root.add(p, p.target);
     return p;
   }
@@ -137,15 +147,26 @@ export class World {
       w,
       height,
       d,
-      this.library.materials.plaster,
+      this.library.materials[this.mode === "arena" ? "damaged" : "plaster"],
       true,
     );
-    this.box(x, 0.08, z, w + 0.025, 0.16, d + 0.025, "#636d65");
+    this.box(x, 0.08, z, w + 0.025, 0.16, d + 0.025, this.mat("#716c60", 0.72));
+    this.box(x, height - 0.045, z, w + 0.03, 0.09, d + 0.03, "#a59e8e");
   }
   ceiling(x, z, w, d, height = 2.72) {
-    this.box(x, height, z, w, 0.1, d, this.mat("#727b73"));
+    this.box(x, height, z, w, 0.1, d, this.library.materials.plaster);
   }
   doorway(x, z, axis = "z", width = 1.12, id = "door", paint = "#515c53") {
+    if (id === "van" && width > 2) {
+      const left = this.doorway(x, z, axis, width / 2, id, "#b9bbb5");
+      const right = this.doorway(x + width, z, axis, width / 2, id, "#b9bbb5");
+      right.angle = right.base = right.target = Math.PI;
+      right.pivot.rotation.y = right.frame.rotation.y = Math.PI;
+      left.frame.children[1].visible = right.frame.children[1].visible = false;
+      left.pair = right;
+      right.pair = left;
+      return left;
+    }
     const pivot = new THREE.Group();
     pivot.position.set(x, 0, z);
     pivot.rotation.y = axis === "z" ? 0 : Math.PI / 2;
@@ -153,7 +174,17 @@ export class World {
     const angle = pivot.rotation.y,
       leaf = new THREE.Group();
     pivot.add(leaf);
-    this.box(width / 2, 1.22, 0, width, 2.44, 0.075, paint, false, leaf);
+    this.box(
+      width / 2,
+      1.22,
+      0,
+      width,
+      2.44,
+      0.075,
+      this.mat(paint, 0.64, 0.12),
+      false,
+      leaf,
+    );
     this.box(
       width / 2,
       1.2,
@@ -161,7 +192,7 @@ export class World {
       width - 0.13,
       2.1,
       0.018,
-      this.mat("#596358"),
+      this.mat(paint, 0.7, 0.05),
       false,
       leaf,
     );
@@ -187,6 +218,41 @@ export class World {
       false,
       leaf,
     );
+    for (const y of [0.28, 1.2, 2.16]) {
+      this.cylinder(
+        0.018,
+        y,
+        0.055,
+        0.015,
+        0.1,
+        this.mat("#8b887c", 0.35, 0.8),
+        leaf,
+      );
+    }
+    for (const face of [-1, 1]) {
+      this.box(
+        width - 0.23,
+        1.07,
+        face * 0.055,
+        0.04,
+        0.18,
+        0.015,
+        this.mat("#a5a39b", 0.27, 0.85),
+        false,
+        leaf,
+      );
+      this.box(
+        width - 0.15,
+        1.09,
+        face * 0.085,
+        0.17,
+        0.026,
+        0.04,
+        this.mat("#bdb8ab", 0.24, 0.85),
+        false,
+        leaf,
+      );
+    }
     const frame = new THREE.Group();
     frame.position.set(x, 0, z);
     frame.rotation.y = angle;
@@ -237,7 +303,8 @@ export class World {
       if (!this.blocked(pos.x, pos.z + dz / steps, r)) pos.z += dz / steps;
     }
   }
-  toggle(door, player) {
+  toggle(door, player, paired = false) {
+    if (door.pair && !paired) this.toggle(door.pair, player, true);
     if (door.open) {
       door.target = door.base;
       door.open = false;
@@ -304,152 +371,372 @@ export class World {
     }
     return best;
   }
-  desk(x, z, rotation = 0, kind = "office") {
+  prop(
+    name,
+    x,
+    y,
+    z,
+    { width, height, depth, rotation = 0, parent = this.root } = {},
+  ) {
+    const object = this.library.props[name].clone(true);
+    const bounds = new THREE.Box3().setFromObject(object);
+    const size = bounds.getSize(new THREE.Vector3());
+    const uniform = width ? width / size.x : height ? height / size.y : 1;
+    const scale = new THREE.Vector3(
+      width ? width / size.x : uniform,
+      height ? height / size.y : uniform,
+      depth ? depth / size.z : uniform,
+    );
+    const center = bounds.getCenter(new THREE.Vector3());
+    object.position.set(
+      -center.x * scale.x,
+      -bounds.min.y * scale.y,
+      -center.z * scale.z,
+    );
+    object.scale.copy(scale);
     const group = new THREE.Group();
-    group.position.set(x, 0, z);
+    group.position.set(x, y, z);
     group.rotation.y = rotation;
-    this.root.add(group);
+    group.add(object);
+    parent.add(group);
+    return group;
+  }
+  paper(x, y, z, rotation = 0, parent = this.root) {
+    if (!this.paperMaterial) {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 768;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#c8c1ab";
+      ctx.fillRect(0, 0, 512, 768);
+      ctx.fillStyle = "#5b5b53";
+      ctx.font = "bold 25px monospace";
+      ctx.fillText("PRIVATE CONTRACT SERVICES", 36, 65);
+      ctx.font = "18px monospace";
+      ctx.fillText("FIELD REPORT / COPY", 36, 107);
+      for (let i = 0; i < 24; i++) {
+        ctx.fillStyle = i % 5 === 0 ? "#626258" : "#8a8677";
+        ctx.fillRect(36, 160 + i * 21, 140 + ((i * 97) % 300), 3);
+      }
+      const texture = new THREE.CanvasTexture(c);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      this.paperMaterial = new THREE.MeshStandardMaterial({
+        map: texture,
+        roughness: 0.95,
+        side: THREE.DoubleSide,
+      });
+    }
+    const sheet = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.21, 0.297),
+      this.paperMaterial,
+    );
+    sheet.rotation.set(-Math.PI / 2, 0, rotation);
+    sheet.position.set(x, y, z);
+    sheet.receiveShadow = true;
+    parent.add(sheet);
+    return sheet;
+  }
+  cable(points, radius = 0.006, color = "#2d2b28") {
+    const curve = new THREE.CatmullRomCurve3(
+      points.map((p) => new THREE.Vector3(...p)),
+    );
+    const mesh = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 24, radius, 6, false),
+      this.mat(color, 0.82),
+    );
+    this.root.add(mesh);
+    return mesh;
+  }
+  grime(
+    x,
+    y,
+    z,
+    width,
+    height,
+    rotation = 0,
+    type = "leaking003",
+    opacity = 0.38,
+  ) {
+    const material = new THREE.MeshStandardMaterial({
+      map: this.library.decals[type],
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      roughness: 1,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, height),
+      material,
+    );
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = rotation;
+    this.root.add(mesh);
+    return mesh;
+  }
+  radiator(x, z, rotation = 0) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = rotation;
+    this.root.add(g);
+    for (let i = 0; i < 13; i++)
+      this.box(
+        -0.48 + i * 0.08,
+        0.56,
+        0,
+        0.052,
+        0.65,
+        0.12,
+        this.mat("#c9c4b7", 0.72),
+        false,
+        g,
+      );
+    for (const y of [0.25, 0.86]) {
+      const p = this.cylinder(
+        0,
+        y,
+        0,
+        0.025,
+        1.05,
+        this.mat("#a8a496", 0.75),
+        g,
+      );
+      p.rotation.z = Math.PI / 2;
+    }
+    this.cylinder(0.58, 0.4, 0, 0.016, 0.8, this.mat("#938375", 0.4, 0.55), g);
+    this.cylinder(0.58, 0.8, 0, 0.04, 0.05, "#bbb5a7", g);
+  }
+  window(x, y, z, width = 1.65, height = 1.2, rotation = 0, blinds = true) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.y = rotation;
+    this.root.add(g);
+    this.box(0, 0, 0, width + 0.16, height + 0.16, 0.06, "#3a3832", false, g);
     this.box(
       0,
-      0.77,
       0,
-      1.5,
-      0.08,
-      0.7,
-      kind === "work" ? "#68756d" : "#665c46",
+      0.04,
+      width,
+      height,
+      0.016,
+      new THREE.MeshStandardMaterial({
+        color: "#6c7c87",
+        emissive: "#8fa4b0",
+        emissiveIntensity: 0.25,
+        metalness: 0.25,
+        roughness: 0.19,
+      }),
       false,
+      g,
+    );
+    for (const a of [-1, 1]) {
+      this.box(
+        a * (width / 2 + 0.025),
+        0,
+        0.075,
+        0.055,
+        height + 0.12,
+        0.065,
+        "#b6b2a7",
+        false,
+        g,
+      );
+      this.box(
+        0,
+        a * (height / 2 + 0.025),
+        0.075,
+        width + 0.1,
+        0.06,
+        0.065,
+        "#b6b2a7",
+        false,
+        g,
+      );
+    }
+    this.box(0, 0, 0.08, 0.042, height, 0.05, "#a39d91", false, g);
+    this.box(
+      0,
+      -height / 2 - 0.08,
+      0.13,
+      width + 0.22,
+      0.07,
+      0.28,
+      this.library.materials.timber,
+      false,
+      g,
+    );
+    if (blinds) {
+      for (let i = 0; i < 19; i++) {
+        const l = this.box(
+          0,
+          height / 2 - 0.045 - (i * height) / 19,
+          0.13,
+          width,
+          0.018,
+          0.065,
+          "#9f9b90",
+          false,
+          g,
+        );
+        l.rotation.x = 0.45;
+      }
+      for (const a of [-0.38, 0.38])
+        this.box(width * a, 0, 0.16, 0.007, height, 0.006, "#d1cbbb", false, g);
+    }
+    return g;
+  }
+  desk(x, z, rotation = 0, kind = "office") {
+    const group = this.prop("desk", x, 0, z, {
+      width: 1.6,
+      height: 0.8,
+      depth: 0.76,
+      rotation,
+    });
+    for (let i = 0; i < 4; i++)
+      this.paper(
+        -0.12 + i * 0.04,
+        0.805 + i * 0.002,
+        -0.02 + i * 0.04,
+        0.1 + i * 0.19,
+        group,
+      );
+    this.prop("laptop", 0.33, 0.8, 0.14, {
+      width: 0.34,
+      rotation: Math.PI,
+      parent: group,
+    });
+    this.prop("lamp", -0.57, 0.8, 0.12, {
+      height: 0.38,
+      rotation: -0.5,
+      parent: group,
+    });
+    const cup = this.cylinder(
+      -0.4,
+      0.858,
+      -0.2,
+      0.035,
+      0.11,
+      this.mat("#b5b1a4", 0.45),
       group,
     );
-    for (const a of [-0.64, 0.64])
-      for (const b of [-0.25, 0.25])
-        this.box(a, 0.38, b, 0.045, 0.75, 0.045, "#292f2b", false, group);
-    this.box(0.46, 0.44, 0, 0.42, 0.57, 0.57, "#4d564c", false, group);
-    for (let i = 0; i < 3; i++) {
-      this.box(
-        0.46,
-        0.3 + i * 0.17,
-        -0.3,
-        0.37,
-        0.13,
-        0.025,
-        "#66705f",
-        false,
-        group,
-      );
-      this.box(
-        0.46,
-        0.3 + i * 0.17,
-        -0.324,
-        0.12,
-        0.015,
-        0.018,
-        "#a0a58c",
-        false,
-        group,
-      );
-    }
-    for (let i = 0; i < 4; i++) {
-      const paper = this.box(
-        -0.2 + i * 0.1,
-        0.819 + i * 0.001,
-        -0.1 + i * 0.05,
-        0.26,
-        0.004,
-        0.36,
-        "#bdb9a1",
-        false,
-        group,
-      );
-      paper.rotation.y = 0.3 + i * 0.22;
-    }
-    this.cylinder(-0.52, 0.88, 0.13, 0.07, 0.15, "#bbb9a1", group);
-    this.boxes.push({ x, z, w: 1.5, d: 0.7, minY: 0, maxY: 0.81 });
+    this.cylinder(
+      -0.4,
+      0.915,
+      -0.2,
+      0.029,
+      0.003,
+      this.mat("#31271d", 0.25),
+      group,
+    );
+    const lampLight = new THREE.PointLight("#ffcb8f", 1.5, 2.6, 2);
+    lampLight.position.set(-0.57, 1.09, 0.1);
+    group.add(lampLight);
+    this.boxes.push({
+      x,
+      z,
+      w: rotation ? 0.76 : 1.6,
+      d: rotation ? 1.6 : 0.76,
+      minY: 0,
+      maxY: 0.81,
+    });
     return group;
   }
   chair(x, z, rotation = 0) {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    g.rotation.y = rotation;
-    this.root.add(g);
-    this.box(0, 0.47, 0, 0.48, 0.09, 0.46, "#343e37", false, g);
-    this.box(0, 0.79, 0.19, 0.49, 0.58, 0.07, "#38453a", false, g);
-    for (const a of [-0.18, 0.18])
-      for (const b of [-0.16, 0.16])
-        this.box(a, 0.23, b, 0.025, 0.45, 0.025, "#30352f", false, g);
+    const g = this.prop("chair", x, 0, z, {
+      width: 0.5,
+      height: 0.92,
+      depth: 0.51,
+      rotation,
+    });
     this.boxes.push({ x, z, w: 0.46, d: 0.46, minY: 0, maxY: 0.6 });
+    return g;
   }
   shelf(x, z, rotation = 0) {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    g.rotation.y = rotation;
-    this.root.add(g);
-    for (let h = 0; h < 5; h++) {
-      this.box(0, 0.12 + h * 0.43, 0, 1.35, 0.035, 0.42, "#697069", false, g);
+    const g = this.prop("rack", x, 0, z, {
+      width: 1.35,
+      height: 2.1,
+      depth: 0.45,
+      rotation,
+    });
+    for (let h = 0; h < 4; h++)
       for (let i = 0; i < 3; i++) {
-        const colour = ["#77735e", "#545c50", "#94896c"][i];
+        const m = this.library.materials.timber;
         this.box(
-          -0.45 + i * 0.44,
-          0.29 + h * 0.43,
+          -0.42 + i * 0.43,
+          0.26 + h * 0.49,
           0,
-          0.34,
-          0.27,
           0.32,
-          colour,
+          0.24,
+          0.32,
+          m,
           false,
           g,
         );
         this.box(
-          -0.45 + i * 0.44,
-          0.29 + h * 0.43,
+          -0.42 + i * 0.43,
+          0.27 + h * 0.49,
           -0.165,
-          0.2,
-          0.08,
+          0.17,
+          0.065,
+          0.002,
+          "#c2b7a0",
+          false,
+          g,
+        );
+        this.box(
+          -0.42 + i * 0.43,
+          0.384 + h * 0.49,
+          0,
+          0.042,
           0.004,
-          "#b9b59d",
+          0.33,
+          "#a58c60",
           false,
           g,
         );
       }
-    }
-    for (const a of [-0.65, 0.65])
-      this.box(a, 1, 0, 0.035, 2.1, 0.4, "#303c34", false, g);
-    this.boxes.push({ x, z, w: 1.35, d: 0.45, minY: 0, maxY: 2.1 });
-  }
-  sofa(x, z, rotation = 0) {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    g.rotation.y = rotation;
-    this.root.add(g);
-    this.box(0, 0.32, 0, 1.9, 0.5, 0.8, "#4a5146", false, g);
-    this.box(0, 0.72, 0.32, 1.9, 0.55, 0.18, "#505747", false, g);
-    for (const a of [-0.86, 0.86])
-      this.box(a, 0.55, 0, 0.16, 0.48, 0.8, "#535949", false, g);
-    for (const a of [-0.42, 0.42])
-      this.box(a, 0.62, -0.03, 0.75, 0.12, 0.58, "#62654f", false, g);
     this.boxes.push({
       x,
       z,
-      w: rotation ? 0.8 : 1.9,
-      d: rotation ? 1.9 : 0.8,
+      w: rotation ? 0.45 : 1.35,
+      d: rotation ? 1.35 : 0.45,
+      minY: 0,
+      maxY: 2.1,
+    });
+    return g;
+  }
+  sofa(x, z, rotation = 0) {
+    const g = this.prop("sofa", x, 0, z, { width: 1.9, rotation });
+    this.boxes.push({
+      x,
+      z,
+      w: rotation ? 0.86 : 1.9,
+      d: rotation ? 1.9 : 0.86,
       minY: 0,
       maxY: 1,
     });
+    return g;
   }
   clutter(x, z) {
-    for (let i = 0; i < 7; i++) {
-      const a = i * 2.39,
+    for (let i = 0; i < 6; i++) {
+      const angle = i * 2.39,
         rad = 0.2 + (i % 3) * 0.22;
-      const b = this.box(
-        x + Math.cos(a) * rad,
-        0.05,
-        z + Math.sin(a) * rad,
-        0.15,
-        0.05,
-        0.24,
-        ["#847860", "#b4b19a", "#545e50"][i % 3],
+      this.paper(
+        x + Math.cos(angle) * rad,
+        0.005 + i * 0.0002,
+        z + Math.sin(angle) * rad,
+        angle,
       );
-      b.rotation.y = a;
     }
+    this.cylinder(
+      x + 0.3,
+      0.07,
+      z - 0.1,
+      0.033,
+      0.13,
+      this.mat("#777870", 0.4, 0.7),
+    );
   }
   case(x, z, id = "case") {
     const g = new THREE.Group();
@@ -462,14 +749,59 @@ export class World {
       0.52,
       0.18,
       0.33,
-      this.mat("#26362e", 0.65, 0.25),
+      this.mat("#282a27", 0.7, 0.03),
+      false,
+      g,
+    );
+    for (const x of [-0.23, 0.23])
+      this.box(
+        x,
+        0,
+        0,
+        0.015,
+        0.18,
+        0.33,
+        this.mat("#62645d", 0.42, 0.7),
+        false,
+        g,
+      );
+    this.box(
+      0,
+      0.085,
+      0,
+      0.46,
+      0.014,
+      0.27,
+      this.mat("#161816", 0.99),
       false,
       g,
     );
     const lid = new THREE.Group();
     lid.position.set(0, 0.08, 0.16);
     g.add(lid);
-    this.box(0, 0.02, -0.16, 0.54, 0.04, 0.35, "#3b4b3e", false, lid);
+    this.box(
+      0,
+      0.02,
+      -0.16,
+      0.54,
+      0.04,
+      0.35,
+      this.mat("#31342d", 0.72),
+      false,
+      lid,
+    );
+    for (const x of [-0.18, -0.06, 0.06, 0.18])
+      this.box(
+        x,
+        0.046,
+        -0.16,
+        0.016,
+        0.015,
+        0.29,
+        this.mat("#35382f", 0.78),
+        false,
+        lid,
+      );
     for (const a of [-0.19, 0.19])
       this.box(
         a,
@@ -499,6 +831,10 @@ export class World {
     this.mode = "safehouse";
     this.floor(0, 0, 7, 9, "concrete");
     this.ceiling(0, 0, 7, 9);
+    for (const z of [-2.4, 1.8]) {
+      this.box(0, 2.56, z, 7, 0.24, 0.28, this.library.materials.plaster);
+    }
+    this.box(2.6, 1.35, -4.32, 1.3, 2.7, 0.04, this.library.materials.brick);
     this.wall(0, -4.5, 7, 0.18);
     this.wall(-3.5, 0, 0.18, 9);
     this.wall(3.5, 0, 0.18, 9);
@@ -506,18 +842,83 @@ export class World {
     this.wall(2, 4.5, 3, 0.18);
     this.doorway(-0.5, 4.5, "z", 1, "safe-exit");
     this.desk(0, -3.8);
-    this.chair(0.3, -2.8, Math.PI);
-    this.label("CASH ON EXIT\nPRIVATE CONTRACTS", 0, 1.94, -4.39, 2.2);
+    this.window(-3.39, 1.74, -2.3, 2.1, 1.25, Math.PI / 2);
+    this.radiator(-3.24, -2.3, Math.PI / 2);
+    this.chair(0.38, -2.65, -0.16);
+    this.box(0, 1.9, -4.38, 1.3, 0.78, 0.03, this.library.materials.timber);
+    this.label("CASH ON EXIT\nPRIVATE CONTRACTS", 0, 2.02, -4.35, 1.18);
+    for (const [x, y] of [
+      [-0.4, 1.75],
+      [-0.03, 1.7],
+      [0.35, 1.73],
+    ]) {
+      const note = this.box(x, y, -4.345, 0.23, 0.29, 0.003, "#bfb7a1");
+      note.rotation.z = x * 0.2;
+      this.cylinder(x, y + 0.1, -4.335, 0.008, 0.005, "#80634d").rotation.x =
+        Math.PI / 2;
+    }
     this.desk(-2.9, -0.4, Math.PI / 2, "work");
     this.label("EQUIPMENT / ISSUE", -3.38, 1.7, -0.5, 1.3, Math.PI / 2);
     this.shelf(2.9, -2.8, -Math.PI / 2);
     this.sofa(2.85, 1, Math.PI / 2);
-    this.box(-2.9, 0.55, 2.8, 0.8, 1.1, 0.7, "#4a584e", true);
+    this.prop("pendant", 2.7, 2.12, 1, { height: 0.52 });
+    const loungeLamp = new THREE.PointLight("#e7c49a", 2.1, 3.2, 2);
+    loungeLamp.position.set(2.7, 2.27, 1);
+    this.root.add(loungeLamp);
+    this.shelf(-3.0, 2.6, Math.PI / 2);
+    this.prop("trash", -2.75, 0, 3.95, { height: 0.52, rotation: 0.7 });
+    this.prop("table", 2.75, 0, 2.7, {
+      width: 0.65,
+      height: 0.48,
+      depth: 0.5,
+      rotation: 0.12,
+    });
+    this.paper(2.7, 0.485, 2.7, 0.4);
+    this.grime(-1.8, 1.15, -4.395, 1.3, 2.1, 0, "leaking006", 0.3);
+    this.grime(3.395, 1.1, 2.9, 1.7, 2.1, -Math.PI / 2, "leaking003", 0.35);
+    for (const x of [-2.2, 2.1]) {
+      this.box(x, 0.4, -4.385, 0.085, 0.11, 0.025, "#b6b1a5");
+      this.box(x, 0.4, -4.365, 0.04, 0.052, 0.01, "#5b5750");
+    }
+    this.cable([
+      [-2.2, 0.4, -4.35],
+      [-2.1, 0.05, -4.1],
+      [-0.7, 0.02, -4.1],
+      [-0.55, 0.8, -3.8],
+    ]);
+    this.cable([
+      [2.1, 0.4, -4.35],
+      [2.05, 0.035, -4.1],
+      [2.7, 0.025, -2.9],
+    ]);
+    // A short run of exposed conduit, brackets and an old distribution board.
+    this.cable(
+      [
+        [-3.34, 2.38, 4.1],
+        [-3.34, 2.38, 0],
+        [-3.34, 2.38, -4.25],
+      ],
+      0.018,
+      "#8b897e",
+    );
+    this.box(-3.32, 1.65, 3.7, 0.15, 0.65, 0.44, this.library.materials.metal);
+    this.label(
+      "DANGER / 240V",
+      -3.22,
+      1.65,
+      3.7,
+      0.32,
+      Math.PI / 2,
+      "#b4a56d",
+      "#302c25",
+    );
     this.label("EXIT / VAN", 0, 2.3, 4.38, 0.8, Math.PI);
-    this.light(0, 2.58, -1, "#d6e4d4", 36, 1.4);
-    this.light(0, 2.58, 3, "#e8cfab", 22);
-    this.box(-0.45, 1.45, -3.97, 0.035, 0.4, 0.035, "#262f28");
-    this.box(-0.45, 1.67, -3.97, 0.4, 0.055, 0.2, "#5c6859");
+    this.light(0.3, 2.58, -1.5, "#f2e9d7", 30, 1.4);
+    const daylight = this.light(-2.7, 2.45, -2.3, "#b9cee2", 18, 0.25);
+    daylight.angle = 1.0;
+    daylight.target.position.set(0.6, 0, -1.5);
+    this.light(0, 2.58, 3, "#e8d8bc", 13);
+
     this.clutter(-2, -3.5);
     return { spawn: new THREE.Vector3(0, 0, 2.5), yaw: 0, pitch: 0 };
   }
@@ -527,7 +928,23 @@ export class World {
     const industrial = job.id === "clear";
     this.floor(0, -5, 9, 10, industrial ? "concrete" : "wood");
     this.ceiling(0, -5, 9, 10);
-    this.floor(0, 4.7, 11, 9.4, "concrete");
+    this.floor(0, 4.7, 11, 9.4, "damagedFloor");
+    this.grime(-2.5, 1.55, 0.121, 3.5, 3, 0, "leaking006", 0.36);
+    this.grime(2.7, 1.55, 0.121, 3.6, 3, 0, "leaking001", 0.3);
+    this.prop("trash", -4.8, 0, 1.1, { height: 0.6, rotation: 0.9 });
+    this.prop("trash", -4.95, 0, 1.65, { height: 0.46, rotation: 2 });
+    this.window(-2.65, 2.0, 0.125, 1.65, 1.15, 0);
+    this.window(2.65, 2.0, 0.125, 1.65, 1.15, 0);
+    for (const side of [-1, 1])
+      this.cable(
+        [
+          [side * 4.3, 0.1, 0.2],
+          [side * 4.3, 3.6, 0.2],
+          [side * 4.3, 6.7, 0.2],
+        ],
+        0.055,
+        "#575c57",
+      );
     this.wall(-4.5, -5, 0.18, 10);
     this.wall(4.5, -5, 0.18, 10);
     this.wall(0, -10, 9, 0.18);
@@ -542,6 +959,34 @@ export class World {
       industrial ? "#445d5b" : "#5f6656",
     );
     this.label(job.site, 0, 2.8, 0.14, 2.4);
+    // The courtyard belongs to a building, with upper storeys and rainwater services.
+    this.box(0, 4.96, 0, 9, 3.48, 0.22, this.library.materials.plaster);
+    this.box(0, 3.28, 0.06, 9.2, 0.16, 0.36, "#969487");
+    this.box(0, 6.72, 0, 9.25, 0.18, 0.45, this.library.materials.concrete);
+    for (const x of [-2.7, 0, 2.7])
+      this.window(x, 4.9, 0.125, 1.55, 1.5, 0, false);
+    for (const side of [-1, 1]) {
+      this.box(side * 5.5, 5.4, 4.5, 0.2, 2.8, 9, this.library.materials.brick);
+      this.box(
+        side * 5.5,
+        6.85,
+        4.5,
+        0.36,
+        0.18,
+        9.2,
+        this.library.materials.concrete,
+      );
+      for (const z of [2.8, 6.8])
+        this.window(
+          side * 5.35,
+          5.2,
+          z,
+          1.45,
+          1.45,
+          side < 0 ? Math.PI / 2 : -Math.PI / 2,
+          false,
+        );
+    }
     for (const side of [-1, 1]) {
       const x = side * 0.85;
       for (const [a, b] of [
@@ -557,30 +1002,70 @@ export class World {
     this.wall(-5.5, 4.5, 0.2, 9, 4);
     this.wall(5.5, 4.5, 0.2, 9, 4);
     this.wall(0, 9.4, 11, 0.2, 4);
+    for (const side of [-1, 1]) {
+      this.box(
+        side * 5.38,
+        1.7,
+        4.5,
+        0.03,
+        3.4,
+        9,
+        this.library.materials.brick,
+      );
+      for (const z of [2.8, 7])
+        this.window(
+          side * 5.35,
+          2,
+          z,
+          1.4,
+          1.25,
+          side < 0 ? Math.PI / 2 : -Math.PI / 2,
+          false,
+        );
+    }
+    for (const x of [-2.8, 2.8])
+      this.grime(x, 1.25, -9.89, 2.6, 2.4, 0, "leaking006", 0.22);
+    for (const x of [-0.72, 0.72]) {
+      this.box(x, 1.2, -4.6, 0.03, 0.11, 0.085, "#c3bdb0");
+      this.box(x, 0.35, -6, 0.03, 0.1, 0.12, "#b5b1a4");
+    }
     this.label("AUTHORIZED ACCESS ONLY", -2.6, 1.9, 0.15, 1.6);
     this.box(-3.8, 0.5, 2, 1.1, 1, 0.7, "#48574f", true);
-    this.box(3.9, 0.6, 1.3, 0.9, 1.2, 0.6, "#374841", true);
-    for (const x of [-4.45, 4.45])
+    this.box(
+      3.9,
+      0.6,
+      1.3,
+      0.9,
+      1.2,
+      0.6,
+      this.mat("#73786f", 0.75, 0.3),
+      true,
+    );
+    this.box(
+      3.9,
+      0.62,
+      0.99,
+      0.78,
+      1.05,
+      0.03,
+      this.mat("#6a7068", 0.72, 0.25),
+    );
+    for (let i = 0; i < 8; i++)
+      this.box(3.9, 0.33 + i * 0.07, 0.965, 0.62, 0.025, 0.025, "#434942");
+    for (const x of [-4.39, 4.39])
       for (const z of [-3.4, -7.8]) {
-        const rot = x < 0 ? Math.PI / 2 : -Math.PI / 2;
-        const w = this.box(
-          x,
-          1.65,
+        const rotation = x < 0 ? Math.PI / 2 : -Math.PI / 2;
+        this.window(x, 1.65, z, 1.65, 1.2, rotation);
+        this.radiator(x + (x < 0 ? 0.16 : -0.16), z, rotation);
+        this.grime(
+          x + (x < 0 ? 0.01 : -0.01),
+          0.75,
           z,
-          0.025,
-          1.2,
-          1.7,
-          this.mat("#263b3d", 0.2, 0.4),
-        );
-        this.label(
-          "||||||||||||||||",
-          x + (x < 0 ? 0.03 : -0.03),
-          1.65,
-          z,
-          1.65,
-          rot,
-          "#293634",
-          "#6b7d70",
+          2,
+          1.45,
+          rotation,
+          "leaking003",
+          0.28,
         );
       }
     if (industrial) {
@@ -593,7 +1078,19 @@ export class World {
       this.label("NIGHT SHIFT\nINCIDENT LOG", -2.9, 1.9, -9.88, 1.3);
     } else {
       this.sofa(-3.8, -3.1, Math.PI / 2);
-      this.box(-2.4, 0.32, -3.3, 0.8, 0.6, 0.5, "#5d5445", true);
+      this.prop("table", -2.4, 0, -3.3, {
+        width: 0.8,
+        height: 0.62,
+        depth: 0.5,
+      });
+      this.boxes.push({
+        x: -2.4,
+        z: -3.3,
+        w: 0.8,
+        d: 0.5,
+        minY: 0,
+        maxY: 0.62,
+      });
       this.chair(-2, -1, 1);
       this.box(3.8, 0.5, -2.7, 0.9, 1, 3.6, "#a4a796", true);
       this.box(3.8, 1.06, -2.7, 1, 0.06, 3.7, "#414c45");
@@ -603,6 +1100,8 @@ export class World {
       this.box(3.1, 0.65, -8, 1.75, 0.16, 2.1, "#8c8c78");
       this.box(3.1, 0.8, -8.75, 0.9, 0.18, 0.5, "#b8b39c");
       this.clutter(-2.6, -4.5);
+      this.prop("trash", -3.85, 0, -9.15, { height: 0.53, rotation: 0.4 });
+      this.paper(3.8, 1.1, -1.8, 0.3);
       for (const z of [-1.4, -2.4, -3.4]) {
         this.box(3.32, 0.54, z, 0.035, 0.78, 0.86, "#8c9586");
         this.box(3.28, 0.82, z, 0.035, 0.025, 0.24, "#b4b7a5");
@@ -674,20 +1173,44 @@ export class World {
     this.light(2.8, 2.57, -2.5, "#d4ded2", 24);
     this.light(-2.6, 2.57, -7.8, "#d1dccc", 22);
     this.light(2.8, 2.57, -7.8, "#c4d2ca", 23);
-    this.light(0, 3, 1.2, "#c6d1c7", 28);
+    this.light(0, 3, 0.22, "#c6d1c7", 16);
+    this.box(0, 3.12, 0.19, 0.9, 0.08, 0.45, "#72766f");
     // A full-size, openable service van; equipment and player start inside.
-    this.floor(0, 7.6, 2.25, 3.55, "concrete");
-    this.box(-1.17, 1.15, 7.6, 0.12, 2.3, 3.6, "#586963", true);
-    this.box(1.17, 1.15, 7.6, 0.12, 2.3, 3.6, "#586963", true);
-    this.box(0, 1.1, 9.35, 2.4, 2.2, 0.12, "#3c4b45", true);
-    this.box(0, 2.3, 7.6, 2.4, 0.1, 3.6, "#56665f");
+    this.floor(0, 7.6, 2.25, 3.55, "wood");
+    for (const side of [-1, 1])
+      for (let z = 6.15; z < 9.2; z += 0.55)
+        this.box(
+          side * 1.09,
+          1.25,
+          z,
+          0.045,
+          1.9,
+          0.045,
+          this.mat("#858a82", 0.55, 0.35),
+        );
+    for (const side of [-1, 1])
+      this.box(
+        side * 0.94,
+        0.35,
+        7.7,
+        0.3,
+        0.6,
+        0.85,
+        this.library.materials.metal,
+        true,
+      );
+    this.box(0, 0.08, 5.78, 2.3, 0.12, 0.22, this.library.materials.metal);
+    this.box(-1.17, 1.15, 7.6, 0.12, 2.3, 3.6, "#b9b9ae", true);
+    this.box(1.17, 1.15, 7.6, 0.12, 2.3, 3.6, "#b9b9ae", true);
+    this.box(0, 1.1, 9.35, 2.4, 2.2, 0.12, "#8a8d85", true);
+    this.box(0, 2.3, 7.6, 2.4, 0.1, 3.6, "#b9bbb1");
     this.box(0.82, 0.5, 6.6, 0.5, 0.9, 0.9, "#3b4b3f", true);
     const kit = this.case(0.7, 6.6, "kit");
     kit.group.position.y = 0.99;
     kit.pos.y = 1.08;
     this.doorway(-1.12, 5.85, "z", 2.24, "van", "#52635b");
     this.label("CASH ON EXIT\nPRIVATE HIRE", 0, 1.7, 9.24, 1.6, Math.PI);
-    this.light(0, 2.18, 8, "#d5dfd2", 17);
+    this.light(0, 2.18, 8, "#e0e2d9", 12);
     this.contactAt = new THREE.Vector3(2, 0, 1.8);
     this.case(-2.65, -7.7, "payment");
     this.case(2.9, -8.9, "file");
@@ -696,7 +1219,7 @@ export class World {
   arena(kind) {
     this.clear();
     this.mode = "arena";
-    this.floor(0, 0, 12, 14, "concrete");
+    this.floor(0, 0, 12, 14, "damagedFloor");
     this.ceiling(0, 0, 12, 14, 3.45);
     this.wall(-6, 0, 0.2, 14, 3.4);
     this.wall(6, 0, 0.2, 14, 3.4);
@@ -711,7 +1234,7 @@ export class World {
       [-4, 4, 1, 1],
       [4, -4, 1, 1],
     ]) {
-      this.box(x, 1.0, z, w, 2, d, "#68716a", true);
+      this.box(x, 1.0, z, w, 2, d, this.library.materials.damaged, true);
       this.box(x, 2.05, z, w + 0.1, 0.1, d + 0.1, "#3c4840");
     }
     for (const x of [-4, 0, 4])
@@ -725,6 +1248,29 @@ export class World {
       -6.88,
       3.5,
     );
+    this.shelf(-5.5, 0, Math.PI / 2);
+    this.prop("trash", 5.15, 0, 5.5, { height: 0.58 });
+    for (const side of [-1, 1]) {
+      this.grime(
+        side * 5.89,
+        1.2,
+        -1.4,
+        5,
+        2.4,
+        side < 0 ? Math.PI / 2 : -Math.PI / 2,
+        "leaking006",
+        0.35,
+      );
+      this.cable(
+        [
+          [side * 5.8, 0.2, 6],
+          [side * 5.8, 2.8, 6],
+          [side * 5.8, 2.8, -6],
+        ],
+        0.035,
+        "#777568",
+      );
+    }
     this.windows = [];
     for (const x of [-4, 4]) {
       this.box(x, 1.45, -6.86, 1.4, 1.7, 0.06, "#101e1d");
@@ -737,7 +1283,7 @@ export class World {
           1.55,
           0.17,
           0.08,
-          "#6b5f47",
+          this.library.materials.timber,
         );
         board.rotation.z = (i % 2 ? 1 : -1) * 0.12;
         window.boards.push(board);

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { damp, clamp } from "./math.js";
 import { Magazine } from "./state.js";
-import { Hands } from "./hands.js";
+import { OperatorRig } from "./operator-rig.js";
 const cube = new THREE.BoxGeometry(1, 1, 1),
   sphere = new THREE.SphereGeometry(1, 10, 8);
 export class Weapon {
@@ -33,7 +33,8 @@ export class Weapon {
   makeHands() {
     this.palms = [new THREE.Object3D(), new THREE.Object3D()];
     this.palms.forEach((p) => this.hands.add(p));
-    this.photoHands = new Hands(this.hands, this.library.models.contact);
+    this.photoHands = new OperatorRig(this.hands, this.library.operator, true);
+    this.pistolRig = new OperatorRig(this.root, this.library.operator);
   }
 
   equip(id, refill = true) {
@@ -52,6 +53,16 @@ export class Weapon {
     }
     this.id = id;
     this.gun.clear();
+    this.pistolRig.root.visible = id === "pistol";
+    this.gun.visible = id !== "pistol";
+    if (id === "pistol") {
+      this.grips = null;
+      this.parts = {};
+      this.shotAge = 10;
+      this.switching = 0.3;
+      this.recoil = 0;
+      return;
+    }
     const model =
       this.library.models[id === "pistol" ? "revolver" : id].scene.clone(true);
     const box = new THREE.Box3().setFromObject(model),
@@ -69,6 +80,17 @@ export class Weapon {
     else if (size.y > size.z && size.y > size.x)
       correction.rotation.x = -Math.PI / 2;
     this.gun.add(correction);
+    this.root.updateMatrixWorld(true);
+    this.grips = [
+      model.getObjectByName("GripL"),
+      model.getObjectByName("GripR"),
+    ];
+    if (this.grips[1]) {
+      const grip = correction.worldToLocal(
+        this.grips[1].getWorldPosition(new THREE.Vector3()),
+      );
+      model.position.sub(grip);
+    }
     this.parts = {};
     for (const name of ["Pump", "Cylinder", "Magazine"]) {
       const part = model.getObjectByName(name);
@@ -80,7 +102,7 @@ export class Weapon {
         };
     }
     this.shotAge = 10;
-    this.gun.position.set(0, 0.03, id === "pistol" ? -0.25 : -0.47);
+    this.gun.position.set(0, -0.025, -0.28);
     this.switching = 0.3;
     this.recoil = 0;
   }
@@ -93,6 +115,7 @@ export class Weapon {
     }
     this.shotAge = 0;
     this.recoil = 0.09;
+    this.muzzle.position.set(0, 0.045, this.id === "pistol" ? -0.13 : -0.9);
     this.muzzle.intensity = this.id === "marker" ? 0.8 : 5;
     this.sound.shot(this.id);
     return true;
@@ -100,7 +123,10 @@ export class Weapon {
   reload() {
     if (!this.drawn || this.reach) return false;
     const ok = this.mag.reload();
-    if (ok) this.sound.latch();
+    if (ok) {
+      this.pistolEmptyReload = this.mag.ammo === 0;
+      this.sound.latch();
+    }
     return ok;
   }
   interact(kind = "door") {
@@ -138,9 +164,17 @@ export class Weapon {
         ? Math.sin(this.elapsed * (speed > 2.5 ? 11 : 8)) * 0.011
         : Math.sin(this.elapsed * 1.6) * 0.002;
     this.root.position.set(
-      damp(this.root.position.x, 0.17 * (1 - ads), 12, dt),
-      -0.23 - this.lower * 0.38 + bob - this.recoil * 0.3,
-      -0.27 + ads * 0.07 + this.recoil,
+      damp(
+        this.root.position.x,
+        0.13 * Math.min(1, this.camera.aspect) * (1 - ads),
+        12,
+        dt,
+      ),
+      (this.id === "pistol" ? -0.155 - ads * 0.001 + ads * 0.08 : -0.17) -
+        this.lower * 0.38 +
+        bob -
+        this.recoil * 0.3,
+      (this.id === "pistol" ? -0.4 - ads * 0.08 : -0.15) + this.recoil,
     );
     this.root.rotation.set(
       this.recoil * 1.6 + Math.sin(p * Math.PI) * 0.25,
@@ -157,6 +191,19 @@ export class Weapon {
     right.rotation.set(-0.25, 0, -0.1);
     left.position.set(-0.045, -0.02, this.id === "pistol" ? -0.25 : -0.67);
     left.rotation.set(-0.4, 0.1, 0.5);
+    this.root.updateMatrixWorld(true);
+    if (this.grips?.[1]) {
+      right.position.copy(
+        this.hands.worldToLocal(
+          this.grips[1].getWorldPosition(new THREE.Vector3()),
+        ),
+      );
+      left.position.copy(
+        this.hands.worldToLocal(
+          this.grips[0].getWorldPosition(new THREE.Vector3()),
+        ),
+      );
+    }
     if (reload) {
       if (reload.shell) {
         const cycle = clamp(((reload.elapsed - 0.25) % 0.48) / 0.48, 0, 1),
@@ -192,9 +239,18 @@ export class Weapon {
       if (name === "Cylinder" && reload)
         entry.part.rotation.z += Math.sin(p * Math.PI) * 0.8;
     }
-    this.gun.visible = this.drawn || this.lower < 1.2;
-    this.hands.visible = this.drawn || !!this.reach;
+    const visible = this.drawn || this.lower < 1.2;
+    this.gun.visible = visible && this.id !== "pistol";
+    this.pistolRig.root.visible = visible && this.id === "pistol";
+    this.hands.visible = this.id !== "pistol" && (this.drawn || !!this.reach);
     this.root.updateMatrixWorld(true);
-    this.photoHands.pose(this.palms);
+    if (this.id === "pistol")
+      this.pistolRig.updatePistol(
+        reload,
+        this.shotAge,
+        this.mag.ammo === 0,
+        this.pistolEmptyReload,
+      );
+    else this.photoHands.pose(this.palms);
   }
 }

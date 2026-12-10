@@ -1,4 +1,4 @@
-# CASH ON EXIT — original rebuild / 01
+# CASH ON EXIT — Field Build / 02
 
 A new bodycam game built around a short private-contract loop. This is an independent implementation alongside the preserved Build 17 adaptation.
 
@@ -12,4 +12,6 @@ Controls: WASD move, Shift sprint, mouse look, right mouse aim/focus, left mouse
 
 Dependencies resolve from the parent project's pinned Node packages. Run the bundled Node with the parent Vite CLI and this directory's vite.config.js for local preview. `node rebuild/build.mjs` produces a self-contained rebuild/dist using only the art declared in assets.mjs. The parent build integrates it under /rebuild/ while preserving the previous public build.
 
-This first original slice targets desktop mouse and keyboard. It uses new arm extraction and posing using the CC0 human meshes with independently licensed weapon models; these are not a claim of custom-scanned arms or exclusive weapon art.
+This first original slice targets desktop mouse and keyboard. The photographed first-person rig and weapon models are independently licensed art with new playback and posing code; they are not custom scans or exclusive assets.
+
+Field Build 02 improves the visual foundation with detailed CC0 furniture, correctly scaled full-resolution surface maps, contact occlusion, improved practical lighting and a less destructive sensor effect. It restores DJMaesen’s separately licensed animated pistol and photographed arms with a new controller, and retargets those arms to long-gun grip sockets. Characters remain the existing CC0 human models; this is a realism pass, not a claim that they are bespoke photogrammetric people. Full credits and provenance are included.

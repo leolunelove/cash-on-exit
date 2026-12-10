@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { World } from "./world.js";
@@ -20,28 +22,52 @@ const canvas = document.querySelector("#game"),
     antialias: false,
     powerPreference: "high-performance",
   });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.9;
+renderer.toneMappingExposure = 1.05;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color("#182329");
-scene.fog = new THREE.FogExp2("#182329", 0.025);
-scene.add(new THREE.HemisphereLight("#c2d3d6", "#343d2f", 1.2));
-const moon = new THREE.DirectionalLight("#b9cccf", 1.2);
+scene.background = new THREE.Color("#687780");
+scene.fog = new THREE.FogExp2("#687780", 0.008);
+scene.add(new THREE.HemisphereLight("#b9c9dc", "#625548", 0.24));
+const moon = new THREE.DirectionalLight("#d6dde2", 1.25);
 moon.position.set(-7, 10, 8);
+moon.castShadow = true;
+moon.shadow.mapSize.set(1024, 1024);
+Object.assign(moon.shadow.camera, {
+  left: -12,
+  right: 12,
+  top: 12,
+  bottom: -12,
+  near: 0.1,
+  far: 40,
+});
+moon.shadow.normalBias = 0.025;
+moon.shadow.bias = -0.0002;
 scene.add(moon);
 const pmrem = new THREE.PMREMGenerator(renderer),
   environment = pmrem.fromScene(new RoomEnvironment(), 0.06);
 scene.environment = environment.texture;
-scene.environmentIntensity = 0.16;
+scene.environmentIntensity = 0.38;
 pmrem.dispose();
 const camera = new THREE.PerspectiveCamera(74, 1, 0.04, 80);
 scene.add(camera);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
+// Contact occlusion grounds furniture and preserves the building's depth at rest.
+const contactAO = new GTAOPass(
+  scene,
+  camera,
+  512,
+  512,
+  undefined,
+  { radius: 0.4, thickness: 0.7, distanceFallOff: 0.7, scale: 1, samples: 8 },
+  { radius: 5, samples: 8 },
+);
+contactAO.blendIntensity = 0.8;
+composer.addPass(contactAO);
 const sensor = new ShaderPass({
   uniforms: {
     tDiffuse: { value: null },
@@ -50,16 +76,18 @@ const sensor = new ShaderPass({
     uGrain: {
       value: matchMedia("(prefers-reduced-motion: reduce)").matches
         ? 0.002
-        : 0.012,
+        : 0.0035,
     },
     uHurt: { value: 0 },
   },
   vertexShader:
     "varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-  fragmentShader: `uniform sampler2D tDiffuse;uniform float uTime,uAspect,uGrain,uHurt;varying vec2 vUv;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}void main(){vec2 q=vUv-.5;vec2 p=q*(1.+.13*dot(q,q))+.5;float edge=smoothstep(.53,.25,max(abs(p.x-.5),abs(p.y-.5)));vec2 ca=q*.0012;vec3 c=vec3(texture2D(tDiffuse,p+ca).r,texture2D(tDiffuse,p).g,texture2D(tDiffuse,p-ca).b);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,.86);c*=1.-dot(q,q)*.65;c+=(hash(gl_FragCoord.xy+floor(uTime*23.))*2.-1.)*uGrain;c+=vec3(.025,.008,0.)*uHurt*(1.-edge);if(p.x<0.||p.x>1.||p.y<0.||p.y>1.)c*=0.;gl_FragColor=vec4(c,1.);}`,
+  fragmentShader: `uniform sampler2D tDiffuse;uniform float uTime,uAspect,uGrain,uHurt;varying vec2 vUv;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}void main(){vec2 q=vUv-.5;vec2 p=q*(1.+.1*dot(q,q))+.5;float edge=smoothstep(.53,.25,max(abs(p.x-.5),abs(p.y-.5)));vec2 ca=q*.00065;vec3 c=vec3(texture2D(tDiffuse,p+ca).r,texture2D(tDiffuse,p).g,texture2D(tDiffuse,p-ca).b);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,.97);c*=1.-dot(q,q)*.38;c+=(hash(gl_FragCoord.xy+floor(uTime*23.))*2.-1.)*uGrain;c+=vec3(.025,.008,0.)*uHurt*(1.-edge);if(p.x<0.||p.x>1.||p.y<0.||p.y>1.)c*=0.;gl_FragColor=vec4(c,1.);}`,
 });
 composer.addPass(sensor);
 composer.addPass(new OutputPass());
+const antialias = new ShaderPass(FXAAShader);
+composer.addPass(antialias);
 const library = new Library(),
   sound = new Sound(),
   world = new World(scene, library),
@@ -85,7 +113,7 @@ let weapon,
 let captureWarned = false;
 const ray = new THREE.Raycaster(),
   impacts = [];
-const light = new THREE.SpotLight("#f4eed7", 7, 18, 0.39, 0.65, 1.3);
+const light = new THREE.SpotLight("#f3eee3", 6, 18, 0.46, 0.8, 1.8);
 light.position.set(0.12, -0.07, -0.1);
 light.target.position.set(0, -0.06, -5);
 light.castShadow = true;
@@ -103,6 +131,14 @@ function resize() {
     h = innerHeight;
   renderer.setSize(w, h, false);
   composer.setSize(w, h);
+  contactAO.setSize(
+    Math.ceil(w * renderer.getPixelRatio() * 0.7),
+    Math.ceil(h * renderer.getPixelRatio() * 0.7),
+  );
+  antialias.uniforms.resolution.value.set(
+    1 / (w * renderer.getPixelRatio()),
+    1 / (h * renderer.getPixelRatio()),
+  );
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   sensor.uniforms.uAspect.value = w / h;
@@ -172,7 +208,7 @@ function safehouse(title = false) {
   weapon.equip(game.profile.weapon);
   weapon.drawn = false;
   game.session.phase = "safehouse";
-  light.visible = true;
+  light.visible = false;
   ui.close();
   if (title) open("start");
   else ui.toast("Your next job is at the contract desk. E to read it.", 4);
@@ -188,6 +224,7 @@ function depart() {
     reset();
     game.session.begin(game.accepted);
     player.place(world.site(game.accepted));
+    light.visible = false;
     weapon.equip(game.profile.weapon);
     weapon.drawn = false;
     game.contact = actors.add(
@@ -233,6 +270,7 @@ function startTraining(mode) {
     game.platform = 0;
     game.trainingTime = 0;
     player.place(world.arena(mode));
+    light.visible = true;
     weapon.equip(mode === "paintball" ? "marker" : "pistol");
     weapon.drawn = true;
     game.session.ready = true;
@@ -402,7 +440,7 @@ function objective() {
           ? "V WIPES THE VISOR"
           : s.mode === "airsoft"
             ? "CONFIRMED ELIMINATIONS ADVANCE YOUR PLATFORM"
-            : "1 REVOLVER · 2 SHOTGUN · 3 CARBINE";
+            : "1 PISTOL · 2 SHOTGUN · 3 CARBINE";
   }
   return { label, text, hint };
 }
@@ -850,6 +888,7 @@ function tick(now) {
       s.phase = "contact";
     if (s.phase === "entry" && player.pos.z < -0.3) {
       s.phase = "inside";
+      light.visible = true;
       s.time = 0;
       ui.toast(
         s.job.id === "debt"

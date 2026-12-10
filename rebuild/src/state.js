@@ -2,14 +2,14 @@ import { reloadPlan, advanceReload } from "./math.js";
 export const WEAPONS = {
   pistol: {
     id: "pistol",
-    name: "Service revolver",
-    capacity: 6,
-    reserve: 36,
-    damage: 55,
+    name: "Service pistol",
+    capacity: 15,
+    reserve: 45,
+    damage: 40,
     delay: 0.26,
     reload: 1.8,
     price: 0,
-    length: 0.26,
+    length: 0.217,
   },
   shotgun: {
     id: "shotgun",

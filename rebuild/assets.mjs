@@ -5,7 +5,6 @@ export const assets = {
   "models/female.glb": "people/humans/resident-female.glb",
   "models/shotgun.glb": "weapons/shotgun.glb",
   "models/carbine.glb": "weapons/m4a1.glb",
-  "models/revolver.glb": "weapons/revolver.glb",
   "models/marker.glb": "weapons/paintball.glb",
   "fonts/display.ttf": "fonts/BarlowCondensed-Bold.ttf",
   "fonts/OFL.txt": "fonts/OFL-BarlowCondensed.txt",
@@ -15,9 +14,15 @@ for (const name of [
   "wornPlanks",
   "concreteFloorWorn001",
   "wornTileFloor",
+  "wornPlasterWall",
+  "damagedPlaster",
+  "factoryBrick",
+  "rustyPaintedMetal",
+  "weatheredPeelingTimber",
+  "concreteFloorDamaged01",
 ])
   for (const map of ["baseColor.jpg", "normal.jpg", "arm.jpg"])
-    assets[`surfaces/${name}/${map}`] = `tex-half/${name}/${map}`;
+    assets[`surfaces/${name}/${map}`] = `tex/${name}/${map}`;
 // Human GLBs reference external skin and clothing maps; retain their relative paths.
 assets["models/textures/cloth-normal-1ddfd420c3.jpg"] =
   "people/humans/textures/cloth-normal-1ddfd420c3.jpg";
@@ -50,3 +55,33 @@ assets["models/weapon-provenance.json"] = "weapons/SOURCES.json";
 assets["models/human-license-notes.md"] =
   "people/humans/source-license-notes.md";
 assets["models/skin-license.md"] = "people/humans/skin-license.md";
+
+// Photographic furniture and practical lights, CC0 Poly Haven.
+for (const name of [
+  "desk",
+  "sofa",
+  "rack",
+  "laptop",
+  "table",
+  "lamp",
+  "trash",
+  "pendant",
+  "chair",
+])
+  assets[`props/${name}.glb`] = `original-art/${name}.glb`;
+assets["props/SOURCES.json"] = "original-art/SOURCES.json";
+for (const name of ["leaking001", "leaking003", "leaking006"])
+  assets[`decals/${name}.png`] = `tex/${name}.png`;
+
+// The separately licensed DJMaesen pistol and photographed first-person rig.
+for (const file of [
+  "scene.gltf",
+  "scene.bin",
+  "textures/arms_baseColor.jpg",
+  "textures/arms_normal.jpg",
+  "textures/arms_metallicRoughness.jpg",
+  "textures/beretta_baseColor.jpg",
+  "textures/beretta_normal.jpg",
+  "textures/beretta_metallicRoughness.jpg",
+])
+  assets[`operator/${file}`] = `rig/pistol/${file}`;

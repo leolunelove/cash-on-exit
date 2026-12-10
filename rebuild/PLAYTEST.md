@@ -1,4 +1,22 @@
-# Original rebuild / 01 — 10 December 2026
+# Field Build 02 / realism pass — 10 December 2026
+
+New asset and rendering pass: nine credited CC0 PBR furniture/light/clutter models; full-resolution photographic surfaces with metre-based UVs; correctly assigned AO/roughness/metal maps; contact occlusion; practical lights and directional shadows; less grain/chromatic smearing; original authored architecture, upper-storey courtyard dressing, glazing, radiators, conduit, outlets and localized damp decals. The service van has paired, collision-tested rear doors.
+
+DJMaesen’s separately licensed pistol, photographed arms and source animation timeline return under a newly written controller. The default pistol has a 15-round magazine. Long guns use the photographed arm mesh with a new two-bone IK solver, source grip sockets and independent skeletons. This is art reuse, not an exclusive new scan. No inherited game runtime is imported.
+
+Manual checks this pass: packaged main menu, safehouse desk and workbench, contract acceptance, van case/pistol pickup, both cargo doors opening, exit, both caretaker lines, entrance opening, corridor traversal and front-room access. The updated pistol, shotgun and carbine rendered correctly in Kill House; firing confirmed an infected elimination. The production shotgun was checked at 4/24, reloaded to 5/23 with one of two shells seated, then interrupted by firing to 4/23. Narrow and desktop layouts and pause overlays were inspected. Long-gun grip placement is covered by real-rig regression checks under a rotated parent. Full completion of every mode is not claimed.
+
+Current validation: 368 retained checks and 19 rebuild checks, including source isolation, packaged glTF buffers/textures, physical UV scale, paired cargo-door clearance, source-arm grip contact and existing ammunition/extraction/save checks.
+
+Remaining visual limits: the CC0 human faces and procedural NPC motion still need stronger art and animation work. The long-gun reload/interaction posing remains a polish area. This is an improved playable realism pass, not finished AAA photorealism.
+
+---
+
+## Previous Build 01 implementation and browser evidence
+
+The following is the historical test record for the first rebuild, before the Field Build 02 art changes.
+
+### Original rebuild / 01 — 10 December 2026
 
 ## Implementation boundary
 

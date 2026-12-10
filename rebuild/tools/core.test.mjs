@@ -160,17 +160,21 @@ test("the browser runtime imports only its own modules or the Three.js library",
     }
   }
 });
-test("every external GLB texture has an explicit packaged asset declaration", async () => {
+test("every external model buffer and texture has an explicit packaged asset declaration", async () => {
   const { assets } = await import("../assets.mjs");
   const fs = await import("node:fs/promises");
   const publicRoot = new URL("../../public/", import.meta.url);
   for (const [target, source] of Object.entries(assets)) {
     await fs.access(new URL(source, publicRoot));
-    if (!target.endsWith(".glb")) continue;
+    if (!/\.(?:glb|gltf)$/.test(target)) continue;
     const data = await fs.readFile(new URL(source, publicRoot)),
-      length = data.readUInt32LE(12),
-      gltf = JSON.parse(data.subarray(20, 20 + length).toString());
-    for (const image of gltf.images ?? []) {
+      length = target.endsWith(".glb") ? data.readUInt32LE(12) : 0,
+      gltf = JSON.parse(
+        target.endsWith(".glb")
+          ? data.subarray(20, 20 + length).toString()
+          : data.toString(),
+      );
+    for (const image of [...(gltf.images ?? []), ...(gltf.buffers ?? [])]) {
       if (!image.uri) continue;
       const texture = target.slice(0, target.lastIndexOf("/") + 1) + image.uri;
       assert.ok(assets[texture], target + " lacks " + texture);
@@ -292,7 +296,12 @@ test("inactive infected remain harmless during the arrival briefing", async () =
 test("opening a door leaves its frame fixed and chooses the side away from the operator", async () => {
   const THREE = await import("three");
   const { World } = await import("../src/world.js");
-  const world = new World(new THREE.Scene(), {}),
+  const world = new World(new THREE.Scene(), {
+      materials: {
+        metal: new THREE.MeshStandardMaterial(),
+        timber: new THREE.MeshStandardMaterial(),
+      },
+    }),
     door = world.doorway(0, 0);
   world.toggle(door, new THREE.Vector3(0.5, 0, 1));
   assert.ok(door.target > 0);
@@ -307,7 +316,12 @@ test("opening a door leaves its frame fixed and chooses the side away from the o
 test("a moving door cannot skip through the operator during a long frame", async () => {
   const THREE = await import("three");
   const { World } = await import("../src/world.js");
-  const world = new World(new THREE.Scene(), {}),
+  const world = new World(new THREE.Scene(), {
+      materials: {
+        metal: new THREE.MeshStandardMaterial(),
+        timber: new THREE.MeshStandardMaterial(),
+      },
+    }),
     door = world.doorway(0, 0);
   door.target = 1.47;
   world.update(1, new THREE.Vector3(0.6, 0, -0.4));
@@ -316,4 +330,81 @@ test("a moving door cannot skip through the operator during a long frame", async
   world.update(1, new THREE.Vector3(3, 0, 3));
   assert.equal(door.blocked, false);
   assert.ok(door.angle > 1);
+});
+
+// Regress the original stretched-box texture problem across every wall face.
+test("architectural texture coordinates retain one metre per UV unit on every face", async () => {
+  const { architecturalBox } = await import("../src/surfaces.js");
+  const g = architecturalBox(12, 2.7, 0.18),
+    uv = g.attributes.uv;
+  for (const [face, w, h] of [
+    [0, 0.18, 2.7],
+    [1, 0.18, 2.7],
+    [2, 12, 0.18],
+    [3, 12, 0.18],
+    [4, 12, 2.7],
+    [5, 12, 2.7],
+  ]) {
+    const u = [],
+      v = [];
+    for (let i = face * 4; i < face * 4 + 4; i++) {
+      u.push(uv.getX(i));
+      v.push(uv.getY(i));
+    }
+    assert.ok(Math.abs(Math.max(...u) - Math.min(...u) - w) < 0.00001);
+    assert.ok(Math.abs(Math.max(...v) - Math.min(...v) - h) < 0.00001);
+  }
+  g.dispose();
+});
+
+test("paired van doors open away together and leave a clear cargo opening", async () => {
+  const THREE = await import("three"),
+    { World } = await import("../src/world.js");
+  const world = new World(new THREE.Scene(), { materials: {} });
+  const left = world.doorway(-1.12, 0, "z", 2.24, "van"),
+    right = left.pair;
+  assert.equal(world.doors.length, 2);
+  assert.equal(left.width, 1.12);
+  world.toggle(left, new THREE.Vector3(0, 0, 1));
+  assert.ok(left.target > 0);
+  assert.ok(right.target < Math.PI);
+  for (let i = 0; i < 80; i++)
+    world.update(1 / 60, new THREE.Vector3(0, 0, 1.5));
+  assert.equal(world.blocked(0, -0.3, 0.25), false);
+  assert.equal(left.frame.rotation.y, 0);
+  assert.equal(right.frame.rotation.y, Math.PI);
+  world.toggle(right, new THREE.Vector3(0, 0, -1.5));
+  assert.equal(left.open, false);
+  assert.equal(right.open, false);
+});
+test("photographed operator arms meet both gun grips under a rotated camera without stretching", async () => {
+  const THREE = await import("three");
+  const { loadPistolFixture } = await import("../../tools/pistol-fixture.mjs");
+  const { OperatorRig } = await import("../src/operator-rig.js");
+  const f = (await loadPistolFixture())(),
+    parent = new THREE.Group();
+  const rig = new OperatorRig(
+    parent,
+    { scene: f.model, animations: f.animations },
+    true,
+  );
+  parent.position.set(2, 1.5, 4);
+  parent.rotation.set(0.15, 1.4, -0.1);
+  const targets = [
+    [-0.04, 0.02, -0.32],
+    [0, 0, 0],
+  ].map((p) => {
+    const n = new THREE.Object3D();
+    n.position.fromArray(p);
+    parent.add(n);
+    return n;
+  });
+  parent.updateMatrixWorld(true);
+  rig.pose(targets);
+  for (const [i, l] of rig.limbs.entries()) {
+    const at = (o) => o.getWorldPosition(new THREE.Vector3());
+    assert.ok(at(l.anchor).distanceTo(at(targets[i])) < 0.00001);
+    assert.ok(Math.abs(at(l.upper).distanceTo(at(l.elbow)) - l.a) < 0.00001);
+    assert.ok(Math.abs(at(l.elbow).distanceTo(at(l.wrist)) - l.b) < 0.00001);
+  }
 });
