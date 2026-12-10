@@ -47,3 +47,6 @@ __pycache__/
 
 # Local assistant workspace metadata is not part of the game.
 /.openai/
+
+# Independent original build output.
+/rebuild/dist/

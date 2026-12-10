@@ -4,7 +4,7 @@
 
 Playtest / Build 17 · Solo · Mouse and keyboard · WebGL 2
 
-**[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/)** · [Source and playtest feedback](https://github.com/leolunelove/cash-on-exit)
+**[Play the original rebuild](https://leolunelove.github.io/cash-on-exit/rebuild/)** · [Preserved Build 17](https://leolunelove.github.io/cash-on-exit/) · [Source and playtest feedback](https://github.com/leolunelove/cash-on-exit)
 
 A desktop browser with mouse and keyboard is recommended. Press Esc to pause.
 
@@ -326,3 +326,7 @@ See **LICENSE**, **LICENSE-ART**, **dist/THIRD-PARTY-NOTICES.md** and **CREDITS.
 ## Interface / Build 17
 
 Shared camera panels now have bounded scrolling, readable type, keyboard focus containment and separate HUD regions at narrow widths. Contract navigation shows the next room, direction and distance. When mouse capture is unavailable, use Left/Right to turn, Page Up/Down to look vertically and Home to level the view.
+
+## Original implementation
+
+The new `rebuild/` game is written independently of the Quarantine runtime. It has its own camera, maps, collisions, interactions, actors, audio, UI, contract state and ammunition system. Independently licensed models and textures remain credited. See [rebuild/README.md](rebuild/README.md) and [rebuild/CREDITS.md](rebuild/CREDITS.md). The prior adaptation and its saves remain available for comparison.

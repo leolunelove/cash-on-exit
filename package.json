@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "test": "node tools/test.mjs",
+    "test": "node tools/test.mjs && node --test rebuild/tools/*.test.mjs",
     "build": "vite build",
-    "postbuild": "node tools/prepare-release.mjs",
+    "postbuild": "node tools/prepare-release.mjs && node rebuild/build.mjs --integrate",
     "preview": "vite preview --host 127.0.0.1 --port 5512",
     "serve": "node tools/serve.mjs dist 5512",
     "check:release": "node tools/verify-release.mjs",

@@ -1,0 +1,1070 @@
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { World } from "./world.js";
+import { Library } from "./library.js";
+import { Player } from "./camera.js";
+import { Actors } from "./actors.js";
+import { Weapon } from "./weapon.js";
+import { Sound } from "./sound.js";
+import { Session, JOBS, WEAPONS, loadProfile, saveProfile } from "./state.js";
+import { UI, money } from "./ui.js";
+import { clamp, angleDelta } from "./math.js";
+import "./style.css";
+const canvas = document.querySelector("#game"),
+  renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: false,
+    powerPreference: "high-performance",
+  });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#182329");
+scene.fog = new THREE.FogExp2("#182329", 0.025);
+scene.add(new THREE.HemisphereLight("#c2d3d6", "#343d2f", 1.2));
+const moon = new THREE.DirectionalLight("#b9cccf", 1.2);
+moon.position.set(-7, 10, 8);
+scene.add(moon);
+const pmrem = new THREE.PMREMGenerator(renderer),
+  environment = pmrem.fromScene(new RoomEnvironment(), 0.06);
+scene.environment = environment.texture;
+scene.environmentIntensity = 0.16;
+pmrem.dispose();
+const camera = new THREE.PerspectiveCamera(74, 1, 0.04, 80);
+scene.add(camera);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const sensor = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null },
+    uTime: { value: 0 },
+    uAspect: { value: 1 },
+    uGrain: {
+      value: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? 0.002
+        : 0.012,
+    },
+    uHurt: { value: 0 },
+  },
+  vertexShader:
+    "varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  fragmentShader: `uniform sampler2D tDiffuse;uniform float uTime,uAspect,uGrain,uHurt;varying vec2 vUv;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}void main(){vec2 q=vUv-.5;vec2 p=q*(1.+.13*dot(q,q))+.5;float edge=smoothstep(.53,.25,max(abs(p.x-.5),abs(p.y-.5)));vec2 ca=q*.0012;vec3 c=vec3(texture2D(tDiffuse,p+ca).r,texture2D(tDiffuse,p).g,texture2D(tDiffuse,p-ca).b);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,.86);c*=1.-dot(q,q)*.65;c+=(hash(gl_FragCoord.xy+floor(uTime*23.))*2.-1.)*uGrain;c+=vec3(.025,.008,0.)*uHurt*(1.-edge);if(p.x<0.||p.x>1.||p.y<0.||p.y>1.)c*=0.;gl_FragColor=vec4(c,1.);}`,
+});
+composer.addPass(sensor);
+composer.addPass(new OutputPass());
+const library = new Library(),
+  sound = new Sound(),
+  world = new World(scene, library),
+  player = new Player(camera, world),
+  keys = new Set();
+let weapon,
+  actors,
+  game,
+  ui,
+  trigger = false,
+  aim = false,
+  wasLocked = false,
+  transitioning = false,
+  elapsed = 0,
+  last = performance.now(),
+  hudTime = 0,
+  stepTime = 0,
+  ambientTime = 0,
+  hitTime = 0,
+  pending = null,
+  paintWiping = false,
+  respawnTime = 0;
+let captureWarned = false;
+const ray = new THREE.Raycaster(),
+  impacts = [];
+const light = new THREE.SpotLight("#f4eed7", 7, 18, 0.39, 0.65, 1.3);
+light.position.set(0.12, -0.07, -0.1);
+light.target.position.set(0, -0.06, -5);
+light.castShadow = true;
+light.shadow.mapSize.set(512, 512);
+light.shadow.bias = -0.001;
+camera.add(light, light.target);
+const names = {
+  paintball: "PAINTBALL / FORCE ON FORCE",
+  airsoft: "AIRSOFT / GUN GAME",
+  killhouse: "KILL HOUSE / CONTAINMENT",
+  zombies: "CLASSIC ZOMBIES / BLACKOUT",
+};
+function resize() {
+  const w = innerWidth,
+    h = innerHeight;
+  renderer.setSize(w, h, false);
+  composer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  sensor.uniforms.uAspect.value = w / h;
+}
+addEventListener("resize", resize);
+resize();
+function lockMouse() {
+  try {
+    canvas.requestPointerLock?.()?.catch(() => {
+      if (!captureWarned) {
+        captureWarned = true;
+        ui.toast(
+          "Mouse capture unavailable. Right-drag to look. Arrow keys also turn.",
+          4,
+        );
+      }
+    });
+  } catch {}
+  canvas.focus({ preventScroll: true });
+}
+function open(page) {
+  keys.clear();
+  trigger = aim = false;
+  ui.show(page, game);
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+}
+function close(capture = true) {
+  ui.close();
+  if (capture) lockMouse();
+}
+function fade(action) {
+  if (transitioning) return;
+  transitioning = true;
+  keys.clear();
+  trigger = aim = false;
+  document.querySelector("#curtain").classList.add("on");
+  setTimeout(() => {
+    action();
+    setTimeout(() => {
+      document.querySelector("#curtain").classList.remove("on");
+      transitioning = false;
+    }, 100);
+  }, 250);
+}
+function reset() {
+  actors.clear();
+  world.clear();
+  impacts.length = 0;
+  pending = null;
+  respawnTime = 0;
+  document.querySelector("#paint").innerHTML = "";
+  game.spawnPending = 0;
+  game.spawnTimer = 0;
+  game.interaction = null;
+  game.briefed = false;
+  game.contact = null;
+  game.debtor = null;
+  game.dialogueActor = null;
+  game.dialogueFinal = false;
+}
+function safehouse(title = false) {
+  reset();
+  game.session = new Session();
+  game.accepted = null;
+  game.offer = JOBS[game.profile.jobs % JOBS.length];
+  player.place(world.safehouse());
+  weapon.equip(game.profile.weapon);
+  weapon.drawn = false;
+  game.session.phase = "safehouse";
+  light.visible = true;
+  ui.close();
+  if (title) open("start");
+  else ui.toast("Your next job is at the contract desk. E to read it.", 4);
+}
+function depart() {
+  if (!game.accepted) {
+    ui.toast("Accept a contract at the desk first.");
+    return;
+  }
+  close(false);
+  sound.door();
+  fade(() => {
+    reset();
+    game.session.begin(game.accepted);
+    player.place(world.site(game.accepted));
+    weapon.equip(game.profile.weapon);
+    weapon.drawn = false;
+    game.contact = actors.add(
+      "contact",
+      world.contactAt,
+      game.accepted.contact,
+      "contact",
+    );
+    if (game.accepted.id === "debt")
+      game.debtor = actors.add(
+        "civilian",
+        new THREE.Vector3(-2.7, 0, -3.5),
+        "Daniel Voss",
+      );
+    else {
+      for (const [i, p] of [
+        [-2.6, 0, -3.3],
+        [2.7, 0, -3.5],
+        [-2.8, 0, -7.7],
+        [2.7, 0, -8],
+      ].entries())
+        actors.add(
+          "infected",
+          new THREE.Vector3(...p),
+          "Infected worker",
+          i % 2 ? "female" : "resident",
+        );
+    }
+    ui.toast("Engine off. Your equipment case is in the van.", 4);
+  });
+}
+function startTraining(mode) {
+  close(false);
+  fade(() => {
+    reset();
+    game.session.begin(JOBS[1], mode);
+    game.session.phase = "training";
+    game.trainingName = names[mode];
+    actors.practiceWeapon = mode === "paintball" ? "marker" : "carbine";
+    game.wave = 0;
+    game.nextWave = 3;
+    game.points = 0;
+    game.platform = 0;
+    game.trainingTime = 0;
+    player.place(world.arena(mode));
+    weapon.equip(mode === "paintball" ? "marker" : "pistol");
+    weapon.drawn = true;
+    game.session.ready = true;
+    ui.toast(
+      mode === "paintball"
+        ? "Twelve confirmed eliminations. V wipes the visor."
+        : mode === "airsoft"
+          ? "Advance through three weapon platforms."
+          : mode === "zombies"
+            ? "They will tear down the barriers. Hold E to rebuild."
+            : "Survive ten controlled releases. R to reload.",
+      5,
+    );
+  });
+}
+function conversation(actor, line, final, after) {
+  game.dialogueActor = actor;
+  game.speaker = actor.name;
+  game.line = line;
+  game.dialogueFinal = final;
+  game.afterDialogue = after;
+  open("dialogue");
+}
+function contactTalk() {
+  const s = game.session,
+    lines = s.job.lines,
+    index = s.talking;
+  conversation(game.contact, lines[index], index === lines.length - 1, () => {
+    s.talking++;
+    if (s.talking < lines.length) contactTalk();
+    else {
+      game.briefed = true;
+      s.phase = "entry";
+      close();
+      ui.toast("Brief received. Enter when ready.");
+    }
+  });
+}
+function station(page) {
+  open(page);
+}
+function action(a) {
+  sound.start();
+  if (a === "enter") {
+    close();
+    ui.toast("Read the current offer at the desk.");
+  }
+  if (a === "close" || a === "resume") {
+    close();
+  }
+  if (a === "title") fade(() => safehouse(true));
+  if (a === "home") fade(() => safehouse(false));
+  if (a === "accept") {
+    game.accepted = game.offer;
+    close();
+    ui.toast(
+      "Contract accepted. Check your kit, then leave through the street door.",
+      4,
+    );
+  }
+  if (a === "next-contract") {
+    game.offer = JOBS[(JOBS.indexOf(game.offer) + 1) % JOBS.length];
+    open("brief");
+  }
+  if (a === "controls") {
+    game.controlsFrom = ui.page;
+    open("controls");
+  }
+  if (a === "back") open(game.controlsFrom === "start" ? "start" : "pause");
+  if (a === "talk-next") {
+    game.afterDialogue?.();
+  }
+  if (a === "retry") {
+    if (game.session.mode === "contracts") {
+      game.accepted = game.session.job;
+      depart();
+    } else startTraining(game.session.mode);
+  }
+  if (a.startsWith("train:")) startTraining(a.slice(6));
+  if (a.startsWith("equip:")) {
+    const id = a.slice(6),
+      w = WEAPONS[id];
+    if (!w) return;
+    if (!game.profile.owned.includes(id)) {
+      if (game.profile.cash < w.price) return;
+      game.profile.cash -= w.price;
+      game.profile.owned.push(id);
+    }
+    game.profile.weapon = id;
+    saveProfile(game.profile);
+    weapon.equip(id);
+    weapon.drawn = false;
+    open("kit");
+  }
+}
+function objective() {
+  const s = game.session;
+  let text = "",
+    hint = "",
+    label = s.mode === "contracts" ? "CURRENT CONTRACT" : game.trainingName;
+  if (s.phase === "safehouse") {
+    label = "OFF DUTY / THE OFFICE";
+    text = game.accepted
+      ? "Leave through the street door"
+      : "Read the contract at the desk";
+    hint = "WASD MOVE · E INTERACT · ESC PAUSE";
+  } else if (s.phase === "arrival")
+    text = !s.ready
+      ? "Take your weapon from the van case"
+      : !world.doors.find((d) => d.id === "van").open
+        ? "Open the van’s rear doors"
+        : "Step outside and meet your contact";
+  else if (s.phase === "contact") text = "Speak with " + s.job.contact;
+  else if (s.phase === "entry") text = "Open the entrance and go inside";
+  else if (s.phase === "inside") {
+    text = s.complete
+      ? "Return to the entrance"
+      : s.job.id === "debt"
+        ? s.step
+          ? "Collect the case from the utility room"
+          : "Find Daniel Voss in the front room"
+        : s.kills < 4
+          ? `Clear the annex · ${s.kills} / 4`
+          : "Recover the rear-office incident file";
+    const goal = s.complete
+      ? new THREE.Vector3(0, 0, -0.4)
+      : s.job.id === "debt"
+        ? s.step
+          ? new THREE.Vector3(-2.65, 0, -7.7)
+          : game.debtor.pos
+        : s.kills < 4
+          ? actors.list.find((a) => a.kind === "infected" && !a.dead)?.pos
+          : new THREE.Vector3(2.9, 0, -8.9);
+    if (goal) {
+      const delta = goal.clone().sub(player.pos),
+        angle = angleDelta(player.yaw, Math.atan2(-delta.x, -delta.z));
+      hint =
+        (Math.abs(angle) < 0.45
+          ? "AHEAD"
+          : Math.abs(angle) > 2.45
+            ? "BEHIND"
+            : angle > 0
+              ? "LEFT"
+              : "RIGHT") +
+        " / " +
+        Math.round(delta.length()) +
+        " M";
+    }
+    if (s.extraction > 0)
+      text =
+        "EXTRACTING · " +
+        Math.min(100, Math.floor((s.extraction / 2) * 100)) +
+        "%";
+  } else if (s.phase === "training") {
+    text =
+      game.wave === 0 && ["killhouse", "zombies"].includes(s.mode)
+        ? "Preparing the first release"
+        : s.mode === "paintball"
+          ? `Confirmed eliminations · ${s.kills} / 12`
+          : s.mode === "airsoft"
+            ? `Weapon platform · ${game.platform + 1} / 3`
+            : `Release ${game.wave} · ${actors.list.filter((a) => !a.dead).length} active`;
+    hint =
+      s.mode === "zombies"
+        ? "HOLD E AT BOARDS TO REBUILD"
+        : s.mode === "paintball"
+          ? "V WIPES THE VISOR"
+          : s.mode === "airsoft"
+            ? "CONFIRMED ELIMINATIONS ADVANCE YOUR PLATFORM"
+            : "1 REVOLVER · 2 SHOTGUN · 3 CARBINE";
+  }
+  return { label, text, hint };
+}
+function distance(p) {
+  return Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
+}
+function offer() {
+  const s = game.session,
+    p = player.pos,
+    front = player.forward,
+    near = (pos, max = 1.8) => {
+      const d = pos.clone().sub(p),
+        n = Math.hypot(d.x, d.z);
+      return (
+        n < max && (n < 0.65 || (d.x * front.x + d.z * front.z) / n > 0.25)
+      );
+    };
+  if (s.dead || ui.paused || transitioning) return null;
+  if (s.phase === "safehouse") {
+    for (const [id, x, z, label] of [
+      ["brief", 0, -3.3, "Read contract"],
+      ["kit", -2.5, -0.4, "Use workbench"],
+      [
+        "depart",
+        0,
+        4.05,
+        game.accepted ? "Leave for " + game.accepted.site : "Street door",
+      ],
+    ]) {
+      if (near(new THREE.Vector3(x, 1, z), 1.8))
+        return {
+          label,
+          at: new THREE.Vector3(x, 1, z),
+          use: () => (id === "depart" ? depart() : station(id)),
+        };
+    }
+  }
+  if (["arrival", "contact", "entry"].includes(s.phase)) {
+    const kit = world.items.find((i) => i.id === "kit");
+    if (!s.ready && kit.active && near(kit.pos, 1.65))
+      return {
+        label: "Take " + WEAPONS[game.profile.weapon].name,
+        at: kit.pos,
+        use: () =>
+          reach(() => {
+            s.ready = true;
+            weapon.drawn = true;
+            kit.active = false;
+            kit.lidTarget = 1.35;
+            ui.toast("Weapon checked. Open the rear doors.");
+          }),
+      };
+    if (s.phase === "contact" && game.contact && near(game.contact.pos, 2.25))
+      return {
+        label: "Speak with " + s.job.contact,
+        at: game.contact.pos,
+        use: contactTalk,
+      };
+  }
+  if (s.phase === "inside") {
+    if (s.complete && near(new THREE.Vector3(0, 1, -0.4), 1.6))
+      return { label: "Extract · keep still", hold: true, use: () => {} };
+    if (s.job.id === "debt" && s.step === 0 && near(game.debtor.pos, 2.2))
+      return {
+        label: "Speak to Daniel Voss",
+        at: game.debtor.pos,
+        use: () =>
+          conversation(
+            game.debtor,
+            "The payment is in the utility room at the back, on the left. Take the case. Leave me out of it.",
+            true,
+            () => {
+              s.step = 1;
+              close();
+              ui.toast("Collect the payment case from the utility room.");
+            },
+          ),
+      };
+    const item = world.items.find(
+      (i) => i.id === (s.job.id === "debt" ? "payment" : "file"),
+    );
+    if (
+      item?.active &&
+      ((s.job.id === "debt" && s.step === 1) ||
+        (s.job.id === "clear" && s.kills >= 4)) &&
+      near(item.pos, 1.8)
+    )
+      return {
+        label:
+          s.job.id === "debt" ? "Collect payment case" : "Secure incident file",
+        at: item.pos,
+        use: () =>
+          reach(() => {
+            item.active = false;
+            item.group.visible = false;
+            s.complete = true;
+            ui.toast("Job complete. Return to the entrance and hold E.", 5);
+          }),
+      };
+  }
+  if (s.mode === "zombies" && s.phase === "training") {
+    const window = world.windows.find(
+      (w) =>
+        Math.hypot(p.x - w.x, p.z - w.z) < 1.7 &&
+        w.boards.some((b) => !b.visible),
+    );
+    if (window)
+      return {
+        label: "Rebuild barrier · +10 points per plank",
+        hold: true,
+        use: () => {},
+        window,
+      };
+  }
+  const d = world.nearestDoor(p, front);
+  if (d) {
+    if (d.door.id === "van" && !s.ready)
+      return {
+        label: "Prepare your equipment first",
+        use: () => ui.toast("Take your weapon from the case first."),
+      };
+    if (d.door.id === "entry" && !game.briefed)
+      return {
+        label: "Speak to your contact first",
+        use: () => ui.toast("Your contact is waiting outside."),
+      };
+    return {
+      label: d.door.blocked
+        ? "Step clear of the door’s swing"
+        : d.door.open
+          ? "Close door"
+          : "Open door",
+      at: d.at,
+      use: () =>
+        reach(() => {
+          world.toggle(d.door, p);
+          sound.door();
+        }),
+    };
+  }
+  return null;
+}
+function reach(commit) {
+  if (pending || weapon.reach) return;
+  weapon.interact();
+  pending = { remaining: 0.3, commit, origin: player.pos.clone() };
+}
+function use() {
+  if (ui.page === "dialogue") {
+    action("talk-next");
+    return;
+  }
+  if (ui.open) {
+    if (!ui.modal) close();
+    return;
+  }
+  game.interaction = offer();
+  if (game.interaction && !game.interaction.hold) game.interaction.use();
+}
+function splat() {
+  if (paintWiping) return;
+  const element = document.createElement("i");
+  element.className = "splat";
+  const size = 90 + Math.random() * 180;
+  element.style.cssText = `left:${15 + Math.random() * 60}%;top:${10 + Math.random() * 65}%;width:${size}px;height:${size * 0.9}px;--rotation:${Math.random() * 360}deg;--paint:${["#c7a43a", "#768e3a", "#b7703d"][Math.floor(Math.random() * 3)]}`;
+  const parent = document.querySelector("#paint");
+  parent.append(element);
+  while (parent.children.length > 8) parent.firstChild.remove();
+}
+function wipe() {
+  if (game.session.mode !== "paintball" || paintWiping || ui.open) return;
+  paintWiping = true;
+  weapon.interact("wipe");
+  document.querySelector("#wipe").classList.add("active");
+  setTimeout(
+    () => document.querySelector("#paint").classList.add("smear"),
+    200,
+  );
+  setTimeout(() => {
+    document.querySelector("#paint").innerHTML = "";
+    document.querySelector("#paint").classList.remove("smear");
+    document.querySelector("#wipe").classList.remove("active");
+    paintWiping = false;
+  }, 1000);
+  sound.noise(0.65, 0.14, 700);
+}
+function shoot(held = false) {
+  const s = game.session;
+  if (
+    ui.open ||
+    transitioning ||
+    s.dead ||
+    !["inside", "training"].includes(s.phase) ||
+    paintWiping ||
+    (held && !weapon.mag.weapon.auto)
+  )
+    return;
+  if (!weapon.fire()) return;
+  camera.getWorldDirection(player.forward);
+  for (let i = 0; i < (weapon.mag.weapon.pellets ?? 1); i++) {
+    const direction = player.forward.clone(),
+      spread = (weapon.mag.weapon.spread ?? 0.007) * (aim ? 0.45 : 1);
+    direction.x += (Math.random() - 0.5) * spread;
+    direction.y += (Math.random() - 0.5) * spread;
+    direction.normalize();
+    ray.set(camera.position, direction);
+    const geometryHit = ray.intersectObjects(world.root.children, true)[0],
+      personHit = actors.rayHit(camera.position, direction);
+    if (
+      personHit &&
+      (!geometryHit || personHit.distance < geometryHit.distance)
+    ) {
+      const a = personHit.actor,
+        wasAlive = !a.dead;
+      actors.hit(
+        a,
+        weapon.mag.weapon.damage * personHit.multiplier,
+        personHit.point,
+        direction,
+      );
+      hitTime = 0.13;
+      document.querySelector("#crosshair").classList.add("hit");
+      sound.hit();
+      if (a.dead && wasAlive) {
+        if (a.kind === "civilian" || a.kind === "contact") {
+          s.dead = true;
+          game.failure = "An uncontracted person was killed. Payment withheld.";
+          open("failed");
+          return;
+        }
+        s.kills++;
+        game.points += 50;
+        if (s.mode === "paintball" || s.mode === "airsoft") {
+          if (s.mode === "airsoft") {
+            game.platform++;
+            if (game.platform >= 3) {
+              open("drill-end");
+              return;
+            }
+            weapon.equip(["pistol", "shotgun", "carbine"][game.platform]);
+            weapon.drawn = true;
+            ui.toast("Platform advanced: " + weapon.mag.weapon.name);
+          }
+          if (s.kills >= 12) {
+            open("drill-end");
+            return;
+          }
+          a.respawn = 2.5;
+        }
+      }
+    } else if (geometryHit) {
+      const impact = new THREE.Mesh(
+        new THREE.CircleGeometry(s.mode === "paintball" ? 0.12 : 0.018, 8),
+        new THREE.MeshBasicMaterial({
+          color: s.mode === "paintball" ? "#b6a23c" : "#1c211d",
+          transparent: true,
+          opacity: 0.8,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -3,
+        }),
+      );
+      impact.position
+        .copy(geometryHit.point)
+        .addScaledVector(geometryHit.face.normal, 0.002);
+      impact.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0, 0, 1),
+        geometryHit.face.normal
+          .clone()
+          .transformDirection(geometryHit.object.matrixWorld),
+      );
+      world.root.add(impact);
+      impacts.push(impact);
+      if (impacts.length > 60) {
+        const m = impacts.shift();
+        m.removeFromParent();
+        m.geometry.dispose();
+        m.material.dispose();
+      }
+    }
+  }
+}
+function onAttack(actor, damage) {
+  const s = game.session;
+  if (s.dead || (s.complete && s.phase === "settled")) return;
+  s.hit(damage);
+  sensor.uniforms.uHurt.value = 1;
+  document.querySelector("#damage").style.opacity = ".6";
+  setTimeout(
+    () => (document.querySelector("#damage").style.opacity = "0"),
+    150,
+  );
+  sound.hit();
+  if (s.mode === "paintball") splat();
+  if (s.dead) {
+    if (s.mode === "paintball" || s.mode === "airsoft") {
+      respawnTime = 2;
+      ui.toast("Marked out. Redeploying…", 2);
+    } else {
+      game.failure =
+        s.mode === "contracts"
+          ? "Operator signal lost. The job is unpaid."
+          : "Containment lost. Your exercise has ended.";
+      open("failed");
+    }
+  }
+}
+function training(dt) {
+  const s = game.session;
+  game.trainingTime += dt;
+  if (respawnTime > 0) {
+    respawnTime -= dt;
+    if (respawnTime <= 0) {
+      s.hp = 100;
+      s.dead = false;
+      player.place({ spawn: new THREE.Vector3(0, 0, 5.5) });
+      weapon.mag.equip(weapon.id);
+      document.querySelector("#paint").innerHTML = "";
+    }
+    return;
+  }
+  if (s.mode === "paintball" || s.mode === "airsoft") {
+    if (!actors.list.length && game.trainingTime > 2) {
+      world.spawns.forEach((p, i) =>
+        actors.add(
+          "bot",
+          p.clone(),
+          "Trainee " + (i + 1),
+          i % 2 ? "female" : "resident",
+        ),
+      );
+    }
+    for (const a of actors.list) {
+      if (a.dead && a.respawn) {
+        a.respawn -= dt;
+        if (a.respawn <= 0) {
+          const at =
+              world.spawns[
+                Math.floor(Math.random() * world.spawns.length)
+              ].clone(),
+            index = actors.list.indexOf(a);
+          actors.list.splice(index, 1);
+          a.root.removeFromParent();
+          actors.add(
+            "bot",
+            at,
+            "Trainee",
+            Math.random() < 0.5 ? "female" : "resident",
+          );
+        }
+      }
+    }
+    return;
+  }
+  const active = actors.list.filter((a) => !a.dead);
+  if (!active.length && !(game.spawnPending > 0)) {
+    game.nextWave -= dt;
+    if (game.nextWave <= 0) {
+      if (game.wave >= 10 && s.mode === "killhouse") {
+        open("drill-end");
+        return;
+      }
+      game.wave++;
+      game.repairsThisWave = 0;
+      game.nextWave = 5;
+      const n = Math.min(3 + game.wave, 9);
+      for (const a of actors.list) a.root.removeFromParent();
+      actors.list = [];
+      if (s.mode === "zombies") {
+        game.spawnPending = n;
+        game.spawnTimer = 0.8;
+      } else
+        for (let i = 0; i < n; i++)
+          actors.add(
+            "infected",
+            world.spawns[i % 3]
+              .clone()
+              .add(
+                new THREE.Vector3((i % 2) * 0.3, 0, Math.floor(i / 3) * 0.3),
+              ),
+            "Infected",
+            i % 2 ? "female" : "resident",
+          );
+      ui.toast("RELEASE " + game.wave + " / " + n + " CONTACTS", 3);
+    }
+  }
+  if (s.mode === "zombies" && game.spawnPending > 0) {
+    game.spawnTimer -= dt;
+    if (game.spawnTimer <= 0) {
+      game.spawnTimer = 0.6;
+      const w = world.windows[game.spawnPending % 2],
+        board = w.boards.find((b) => b.visible);
+      if (board) {
+        board.visible = false;
+        sound.latch();
+      } else {
+        game.spawnPending--;
+        actors.add(
+          "infected",
+          new THREE.Vector3(w.x, 0, -5.7),
+          "Infected worker",
+          game.spawnPending % 2 ? "female" : "resident",
+        );
+      }
+      game.nextWave = 5;
+    }
+  }
+  if (game.interaction?.window && keys.has("KeyE")) {
+    const w = game.interaction.window;
+    w.progress += dt;
+    if (w.progress > 0.65) {
+      w.progress = 0;
+      const b = w.boards.find((b) => !b.visible);
+      if (b) {
+        b.visible = true;
+        if (game.repairsThisWave < 6) {
+          game.points += 10;
+          game.repairsThisWave++;
+        }
+        sound.latch();
+      }
+    }
+  } else for (const w of world.windows) w.progress = 0;
+}
+function tick(now) {
+  requestAnimationFrame(tick);
+  const dt = Math.min(0.16, (now - last) / 1000);
+  last = now;
+  elapsed += dt;
+  if (!game) return;
+  const s = game.session,
+    paused = ui.paused || transitioning || document.hidden;
+  player.update(dt, keys, paused || s.dead);
+  if (!paused) {
+    world.update(dt, player.pos);
+    if (pending) {
+      pending.remaining -= dt;
+      if (player.pos.distanceTo(pending.origin) > 1.5) pending = null;
+      else if (pending.remaining <= 0) {
+        pending.commit();
+        pending = null;
+      }
+    }
+    if (s.phase === "arrival" && s.ready && player.pos.z < 5.5)
+      s.phase = "contact";
+    if (s.phase === "entry" && player.pos.z < -0.3) {
+      s.phase = "inside";
+      s.time = 0;
+      ui.toast(
+        s.job.id === "debt"
+          ? "Keep this civil. Find Daniel Voss."
+          : "Containment live. Four infected workers remain.",
+        4,
+      );
+    }
+    if (s.phase === "inside" || s.phase === "training") s.time += dt;
+    if (
+      ui.page === "dialogue" &&
+      game.dialogueActor &&
+      distance(game.dialogueActor.pos) > 2.8
+    ) {
+      close(false);
+      ui.toast("Conversation ended.");
+    }
+    if (ui.page === "brief" && distance(new THREE.Vector3(0, 0, -3.3)) > 2.7)
+      close(false);
+    if (ui.page === "kit" && distance(new THREE.Vector3(-2.5, 0, -0.4)) > 2.7)
+      close(false);
+    for (const a of actors.list)
+      a.speaking = ui.page === "dialogue" && game.dialogueActor === a;
+    actors.update(dt, player.pos, {
+      active: ["inside", "training"].includes(s.phase),
+      drawn: weapon.drawn,
+      mode: s.mode,
+      onAttack,
+    });
+    game.interaction = offer();
+    if (
+      s.extract(
+        dt,
+        keys.has("KeyE"),
+        game.interaction?.hold &&
+          !game.interaction?.window &&
+          player.speed < 0.35,
+      )
+    ) {
+      game.profile.cash += s.payout;
+      game.profile.jobs++;
+      saveProfile(game.profile);
+      sound.tone(660, 0.16, 0.06, "sine", 880);
+      open("settled");
+    }
+    if (s.phase === "training") training(dt);
+    if (trigger) shoot(true);
+    if (player.speed > 0.4) {
+      stepTime -= dt;
+      if (stepTime <= 0) {
+        stepTime = player.speed > 2.3 ? 0.32 : 0.48;
+        sound.step(
+          s.phase === "contact" ? "outside" : "floor",
+          player.speed > 2.3,
+        );
+      }
+    } else stepTime = 0.15;
+    ambientTime -= dt;
+    if (s.phase === "inside" && s.job.id === "clear" && ambientTime <= 0) {
+      ambientTime = 5 + Math.random() * 4;
+      sound.infected();
+    }
+    if (s.phase === "inside" && s.job.id === "debt" && ambientTime <= 0) {
+      ambientTime = 10 + Math.random() * 8;
+      sound.noise(0.25, 0.025, 220);
+    }
+  }
+  weapon.update(paused ? 0 : dt, {
+    aim,
+    speed: player.speed,
+    moving: player.speed > 0.2,
+    lean: player.lean,
+    phase: s.phase,
+  });
+  hitTime -= dt;
+  if (hitTime <= 0)
+    document.querySelector("#crosshair").classList.remove("hit");
+  sensor.uniforms.uTime.value = elapsed;
+  sensor.uniforms.uHurt.value *= Math.exp(-dt * 4);
+  hudTime += dt;
+  if (hudTime > 0.09) {
+    ui.update(hudTime, game);
+    hudTime = 0;
+  }
+  composer.render();
+}
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("click", () => {
+  if (!ui.open && !document.pointerLockElement) lockMouse();
+});
+canvas.addEventListener("mousedown", (e) => {
+  if (ui.open) return;
+  sound.start();
+  if (e.button === 0) {
+    trigger = true;
+    shoot();
+  }
+  if (e.button === 2) aim = true;
+});
+addEventListener("mouseup", (e) => {
+  if (e.button === 0) trigger = false;
+  if (e.button === 2) aim = false;
+});
+addEventListener("mousemove", (e) => {
+  if (ui.paused || transitioning) return;
+  if (
+    document.pointerLockElement === canvas ||
+    (e.buttons & 2 && e.target === canvas)
+  )
+    player.look(e.movementX, e.movementY);
+});
+document.addEventListener("pointerlockchange", () => {
+  const locked = document.pointerLockElement === canvas;
+  if (wasLocked && !locked && !ui.open) open("pause");
+  wasLocked = locked;
+});
+addEventListener("keydown", (e) => {
+  if (!game || e.target instanceof HTMLInputElement) return;
+  if (
+    [
+      "Space",
+      "Tab",
+      "ArrowLeft",
+      "ArrowRight",
+      "ArrowUp",
+      "ArrowDown",
+      "PageUp",
+      "PageDown",
+      "Home",
+    ].includes(e.code) &&
+    !ui.open
+  )
+    e.preventDefault();
+  if (e.code === "Escape" && !e.repeat) {
+    e.preventDefault();
+    if (ui.page === "controls") action("back");
+    else if (
+      ui.open &&
+      !["start", "settled", "failed", "drill-end"].includes(ui.page)
+    )
+      close();
+    else if (!ui.open) open("pause");
+    return;
+  }
+  if (e.code === "KeyM" && !e.repeat) sound.mute();
+  if (e.code === "KeyE" && !e.repeat) {
+    e.preventDefault();
+    use();
+  }
+  if (ui.paused) return;
+  keys.add(e.code);
+  if (e.code === "Home") player.pitch = 0;
+  if (e.code === "KeyR" && !e.repeat) weapon.reload();
+  if (e.code === "KeyB" && !e.repeat && game.session.ready)
+    weapon.drawn = !weapon.drawn;
+  if (e.code === "KeyF" && !e.repeat) light.visible = !light.visible;
+  if (e.code === "KeyV" && !e.repeat) wipe();
+  if (
+    /^Digit[1-3]$/.test(e.code) &&
+    !e.repeat &&
+    ["killhouse", "zombies"].includes(game.session.mode)
+  ) {
+    weapon.equip(
+      ["pistol", "shotgun", "carbine"][Number(e.code.slice(-1)) - 1],
+      false,
+    );
+    weapon.drawn = true;
+  }
+});
+addEventListener("keyup", (e) => keys.delete(e.code));
+addEventListener("blur", () => {
+  keys.clear();
+  trigger = aim = false;
+  if (game && !ui.open) open("pause");
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    keys.clear();
+    trigger = aim = false;
+    if (game && !ui.open) open("pause");
+  }
+});
+(async () => {
+  try {
+    library.progress = (p) =>
+      (document.querySelector("#loading-message").textContent =
+        `Preparing field equipment… ${Math.round(p * 100)}%`);
+    await Promise.all([library.load(), library.surfaces()]);
+    weapon = new Weapon(camera, library, sound);
+    actors = new Actors(scene, library, world, sound);
+    ui = new UI(action);
+    game = {
+      profile: loadProfile(),
+      session: new Session(),
+      accepted: null,
+      offer: JOBS[0],
+      weapon,
+      objective,
+      heading: () => player.yaw,
+      interaction: null,
+      wave: 0,
+      nextWave: 3,
+      points: 0,
+      platform: 0,
+      trainingName: "",
+      spawnPending: 0,
+      spawnTimer: 0,
+    };
+    safehouse(true);
+    document.querySelector("#loading").remove();
+    last = performance.now();
+    requestAnimationFrame(tick);
+  } catch (error) {
+    document.querySelector("#loading-message").textContent =
+      "The field kit could not load. Reload to try again.";
+    console.error(error);
+  }
+})();

@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 export const PROJECT=path.resolve(fileURLToPath(new URL('..',import.meta.url)));
 export const NOTICE_FILES=['LICENSE','LICENSE-ART','CREDITS.md','README.md','BRAND.md','GITHUB-PLAYTEST.md'];
 const SOURCE_FILES=new Set(['index.html','package.json','package-lock.json','vite.config.mjs','.gitignore','.gitattributes','.nvmrc','MISSING_ASSETS.md',...NOTICE_FILES]);
-const SOURCE_DIRS=new Set(['src','public','tools','.github']);
+const SOURCE_DIRS=new Set(['src','public','tools','.github','rebuild']);
 const IGNORED=new Set(['node_modules','.git','dist','build','release','work','research','raw','__pycache__','.DS_Store']);
 export const sha256=data=>createHash('sha256').update(data).digest('hex');
 
