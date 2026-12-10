@@ -860,7 +860,7 @@ export class World {
     this.desk(-2.9, -0.4, Math.PI / 2, "work");
     this.label("EQUIPMENT / ISSUE", -3.38, 1.7, -0.5, 1.3, Math.PI / 2);
     this.shelf(2.9, -2.8, -Math.PI / 2);
-    this.sofa(2.85, 1, Math.PI / 2);
+    this.sofa(2.85, 1, -Math.PI / 2);
     this.prop("pendant", 2.7, 2.12, 1, { height: 0.52 });
     const loungeLamp = new THREE.PointLight("#e7c49a", 2.1, 3.2, 2);
     loungeLamp.position.set(2.7, 2.27, 1);
