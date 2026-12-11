@@ -18,6 +18,7 @@ export class World {
     this.materials = new Map();
     this.textures = [];
     this.geometry = new Map();
+    this.daylights = [];
     this.mode = "safehouse";
   }
   clear() {
@@ -26,6 +27,7 @@ export class World {
     this.doors = [];
     this.items = [];
     this.lights = [];
+    this.daylights = [];
     this.textures.forEach((t) => t.dispose());
     this.textures = [];
   }
@@ -155,6 +157,35 @@ export class World {
   }
   ceiling(x, z, w, d, height = 2.72) {
     this.box(x, height, z, w, 0.1, d, this.library.materials.plaster);
+  }
+  windowWall(x, start, end, openings, width = 1.65, y = 1.65, height = 1.2) {
+    let cursor = start;
+    const material = this.library.materials.plaster;
+    for (const z of openings) {
+      const left = z - width / 2, right = z + width / 2;
+      if (left > cursor) this.wall(x, (cursor + left) / 2, 0.18, left - cursor);
+      const bottom = y - height / 2, top = y + height / 2;
+      this.box(x, bottom / 2, z, 0.18, bottom, width, material, true);
+      this.box(x, (top + 2.7) / 2, z, 0.18, 2.7 - top, width, material, true);
+      cursor = right;
+    }
+    if (cursor < end) this.wall(x, (cursor + end) / 2, 0.18, end - cursor);
+  }
+  windowLight(x, y, z, targetX, targetZ, intensity = 22) {
+    const light = new THREE.SpotLight("#cedeee", intensity, 10, 0.63, 0.72, 2);
+    light.position.set(x, y, z);
+    light.target.position.set(targetX, 0.4, targetZ);
+    light.castShadow = true;
+    this.daylights.push(light);
+    light.shadow.mapSize.set(1024, 1024);
+    light.shadow.normalBias = 0.012;
+    light.shadow.bias = -0.0002;
+    this.root.add(light, light.target);
+    // Low reflected bounce at the sill; the room's unlit recesses remain dark.
+    const bounce = new THREE.PointLight("#a7bed2", 1.1, 3.5, 2);
+    bounce.position.set(x + Math.sign(targetX - x) * 0.9, 1.3, z);
+    this.root.add(bounce);
+    return light;
   }
   doorway(x, z, axis = "z", width = 1.12, id = "door", paint = "#515c53") {
     if (id === "van" && width > 2) {
@@ -327,6 +358,8 @@ export class World {
       )
       .slice(0, 2);
     for (const light of this.lights) light.castShadow = lit.includes(light);
+    const daylight = [...this.daylights].sort((a, b) => a.position.distanceToSquared(player) - b.position.distanceToSquared(player))[0];
+    for (const light of this.daylights) light.castShadow = light === daylight;
     for (const item of this.items)
       if (item.lid)
         item.lid.rotation.x = damp(
@@ -507,13 +540,13 @@ export class World {
     this.cylinder(0.58, 0.4, 0, 0.016, 0.8, this.mat("#938375", 0.4, 0.55), g);
     this.cylinder(0.58, 0.8, 0, 0.04, 0.05, "#bbb5a7", g);
   }
-  window(x, y, z, width = 1.65, height = 1.2, rotation = 0, blinds = true) {
+  window(x, y, z, width = 1.65, height = 1.2, rotation = 0, blinds = true, opening = false) {
     const g = new THREE.Group();
     g.position.set(x, y, z);
     g.rotation.y = rotation;
     this.root.add(g);
-    this.box(0, 0, 0, width + 0.16, height + 0.16, 0.06, "#3a3832", false, g);
-    this.box(
+    // A recessed opening with thin glass, rather than a painted rectangle.
+    const glass = this.box(
       0,
       0,
       0.04,
@@ -523,13 +556,23 @@ export class World {
       new THREE.MeshStandardMaterial({
         color: "#6c7c87",
         emissive: "#8fa4b0",
-        emissiveIntensity: 0.25,
-        metalness: 0.25,
-        roughness: 0.19,
+        emissiveIntensity: 0.08,
+        metalness: 0.05,
+        roughness: 0.12,
+        transparent: opening,
+        opacity: opening ? 0.16 : 1,
+        depthWrite: !opening,
       }),
       false,
       g,
     );
+    glass.castShadow = !opening;
+    // An exterior wall beyond the opening gives depth and parallax through it.
+    if (opening) this.box(0, 0.15, -2.4, width + 1.4, height + 1.6, 0.16,
+      this.library.materials.brick, false, g);
+    for (const side of [-1, 1])
+      this.box(side * (width / 2 + 0.04), 0, -0.05, 0.08, height + 0.16, 0.3,
+        this.library.materials.plaster, false, g);
     for (const a of [-1, 1]) {
       this.box(
         a * (width / 2 + 0.025),
@@ -579,7 +622,7 @@ export class World {
           false,
           g,
         );
-        l.rotation.x = 0.45;
+        l.rotation.x = 0.93;
       }
       for (const a of [-0.38, 0.38])
         this.box(width * a, 0, 0.16, 0.007, height, 0.006, "#d1cbbb", false, g);
@@ -629,7 +672,7 @@ export class World {
       this.mat("#31271d", 0.25),
       group,
     );
-    const lampLight = new THREE.PointLight("#ffcb8f", 1.5, 2.6, 2);
+    const lampLight = new THREE.PointLight("#ffcb8f", 0.65, 2.6, 2);
     lampLight.position.set(-0.57, 1.09, 0.1);
     group.add(lampLight);
     this.boxes.push({
@@ -836,13 +879,13 @@ export class World {
     }
     this.box(2.6, 1.35, -4.32, 1.3, 2.7, 0.04, this.library.materials.brick);
     this.wall(0, -4.5, 7, 0.18);
-    this.wall(-3.5, 0, 0.18, 9);
+    this.windowWall(-3.5, -4.5, 4.5, [-2.3], 2.1, 1.74, 1.25);
     this.wall(3.5, 0, 0.18, 9);
     this.wall(-1.9, 4.5, 3.2, 0.18);
     this.wall(2, 4.5, 3, 0.18);
     this.doorway(-0.5, 4.5, "z", 1, "safe-exit");
     this.desk(0, -3.8);
-    this.window(-3.39, 1.74, -2.3, 2.1, 1.25, Math.PI / 2);
+    this.window(-3.39, 1.74, -2.3, 2.1, 1.25, Math.PI / 2, true, true);
     this.radiator(-3.24, -2.3, Math.PI / 2);
     this.chair(0.38, -2.65, -0.16);
     this.box(0, 1.9, -4.38, 1.3, 0.78, 0.03, this.library.materials.timber);
@@ -913,11 +956,9 @@ export class World {
       "#302c25",
     );
     this.label("EXIT / VAN", 0, 2.3, 4.38, 0.8, Math.PI);
-    this.light(0.3, 2.58, -1.5, "#f2e9d7", 30, 1.4);
-    const daylight = this.light(-2.7, 2.45, -2.3, "#b9cee2", 18, 0.25);
-    daylight.angle = 1.0;
-    daylight.target.position.set(0.6, 0, -1.5);
-    this.light(0, 2.58, 3, "#e8d8bc", 13);
+    this.light(0.3, 2.58, -1.5, "#eadfca", 14, 1.4);
+    this.windowLight(-4.0, 2.55, -2.3, 0.8, 0.1, 38);
+    this.light(0, 2.58, 3, "#e8d8bc", 7);
 
     this.clutter(-2, -3.5);
     return { spawn: new THREE.Vector3(0, 0, 2.5), yaw: 0, pitch: 0 };
@@ -945,8 +986,8 @@ export class World {
         0.055,
         "#575c57",
       );
-    this.wall(-4.5, -5, 0.18, 10);
-    this.wall(4.5, -5, 0.18, 10);
+    this.windowWall(-4.5, -10, 0, [-7.8, -3.4]);
+    this.windowWall(4.5, -10, 0, [-7.8, -3.4]);
     this.wall(0, -10, 9, 0.18);
     this.wall(-2.55, 0, 3.9, 0.22, 3.2);
     this.wall(2.55, 0, 3.9, 0.22, 3.2);
@@ -1055,7 +1096,7 @@ export class World {
     for (const x of [-4.39, 4.39])
       for (const z of [-3.4, -7.8]) {
         const rotation = x < 0 ? Math.PI / 2 : -Math.PI / 2;
-        this.window(x, 1.65, z, 1.65, 1.2, rotation);
+        this.window(x, 1.65, z, 1.65, 1.2, rotation, true, true);
         this.radiator(x + (x < 0 ? 0.16 : -0.16), z, rotation);
         this.grime(
           x + (x < 0 ? 0.01 : -0.01),
@@ -1167,13 +1208,16 @@ export class World {
       this.cylinder(-2.1, 0.75, -3.1, 0.045, 0.13, "#b5b39b");
       this.box(-4.36, 0.4, -1, 0.035, 0.13, 0.09, "#b5b9a7");
     }
+    for (const side of [-1, 1])
+      for (const z of [-3.4, -7.8])
+        this.windowLight(side * 5.0, 2.3, z, side * 1.3, z + 1.1, industrial ? 13 : 24);
     for (const z of [-1.1, -5.2, -9])
-      this.light(0, 2.57, z, industrial ? "#c8d8d2" : "#e7d6b4", 14, 0.7);
-    this.light(-2.7, 2.57, -3.2, "#e4d0ad", 27);
-    this.light(2.8, 2.57, -2.5, "#d4ded2", 24);
-    this.light(-2.6, 2.57, -7.8, "#d1dccc", 22);
-    this.light(2.8, 2.57, -7.8, "#c4d2ca", 23);
-    this.light(0, 3, 0.22, "#c6d1c7", 16);
+      this.light(0, 2.57, z, industrial ? "#c8d8d2" : "#e7d6b4", 9, 0.7);
+    this.light(-2.7, 2.57, -3.2, "#e4d0ad", 13);
+    this.light(2.8, 2.57, -2.5, "#d4ded2", 12);
+    this.light(-2.6, 2.57, -7.8, "#d1dccc", 10);
+    this.light(2.8, 2.57, -7.8, "#c4d2ca", 11);
+    this.light(0, 3, 0.22, "#c6d1c7", 7);
     this.box(0, 3.12, 0.19, 0.9, 0.08, 0.45, "#72766f");
     // A full-size, openable service van; equipment and player start inside.
     this.floor(0, 7.6, 2.25, 3.55, "wood");

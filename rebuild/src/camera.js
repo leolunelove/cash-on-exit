@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { damp, clamp, angleDelta } from "./math.js";
+import { sourceFov } from "./optics.js";
 export class Player {
   constructor(camera, world) {
     this.camera = camera;
@@ -13,6 +14,9 @@ export class Player {
     this.phase = 0;
     this.lean = 0;
     this.lastYaw = 0;
+    this.lastPitch = 0;
+    this.focus = 0;
+    this.shutterYaw = this.shutterPitch = 0;
     this.vel = new THREE.Vector2();
     this.forward = new THREE.Vector3();
     this.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -23,6 +27,9 @@ export class Player {
     this.pitch = this.viewPitch = pitch;
     this.vel.set(0, 0);
     this.phase = 0;
+    this.lastYaw = yaw;
+    this.lastPitch = pitch;
+    this.shutterYaw = this.shutterPitch = 0;
     this.update(0.001, new Set(), true);
   }
   look(dx, dy) {
@@ -78,23 +85,28 @@ export class Player {
       -5,
       5,
     );
+    this.shutterYaw = this.reduced || paused ? 0 : clamp(angleDelta(this.lastYaw, this.yaw) * 0.32, -0.017, 0.017);
+    this.shutterPitch = this.reduced || paused ? 0 : clamp((this.pitch - this.lastPitch) * 0.32, -0.012, 0.012);
     this.lastYaw = this.yaw;
+    this.lastPitch = this.pitch;
+    this.focus = damp(this.focus, this.aiming ? 1 : 0, 10, dt);
+    this.camera.userData.bodycamFocus = this.focus;
     this.camera.position.set(
       this.pos.x + Math.cos(this.yaw) * this.lean * 0.12,
-      1.62 + Math.sin(this.phase * 2) * 0.008 * intensity,
+      1.58 + Math.sin(this.phase * 2) * 0.012 * intensity,
       this.pos.z - Math.sin(this.yaw) * this.lean * 0.12,
     );
     this.camera.rotation.set(
-      this.viewPitch + Math.sin(this.phase) * 0.003 * intensity,
+      this.viewPitch + Math.sin(this.phase) * 0.0045 * intensity,
       this.viewYaw,
       -this.lean * 0.065 -
         turn * 0.003 * intensity +
-        Math.sin(this.phase) * 0.007 * intensity,
+        Math.sin(this.phase) * 0.009 * intensity,
       "YXZ",
     );
     this.camera.fov = damp(
       this.camera.fov,
-      74 + (run && this.speed > 2 ? 3 : 0),
+      sourceFov(this.camera.aspect, run && this.speed > 2 ? 1 : 0),
       6,
       dt,
     );

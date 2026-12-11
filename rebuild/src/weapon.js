@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { damp, clamp } from "./math.js";
 import { Magazine } from "./state.js";
 import { OperatorRig } from "./operator-rig.js";
+import { screenToCamera } from "./optics.js";
+import { firstPersonSurface } from "./weapon-surface.js";
 const cube = new THREE.BoxGeometry(1, 1, 1),
   sphere = new THREE.SphereGeometry(1, 10, 8);
 export class Weapon {
@@ -65,6 +67,11 @@ export class Weapon {
     }
     const model =
       this.library.models[id === "pistol" ? "revolver" : id].scene.clone(true);
+    model.traverse((node) => {
+      if (!node.isMesh) return;
+      const materials = [].concat(node.material).map((material) => firstPersonSurface(material.clone()));
+      node.material = materials.length === 1 ? materials[0] : materials;
+    });
     const box = new THREE.Box3().setFromObject(model),
       size = box.getSize(new THREE.Vector3());
     // Independently normalize imported art by measured major axis and its authoring sockets.
@@ -155,7 +162,7 @@ export class Weapon {
     const desired = this.drawn
       ? phase === "inside" || phase === "training"
         ? 0
-        : 0.28
+        : 0.16
       : 1.45;
     this.lower = damp(this.lower, desired, 8, dt);
     const ads =
@@ -163,18 +170,15 @@ export class Weapon {
       bob = moving
         ? Math.sin(this.elapsed * (speed > 2.5 ? 11 : 8)) * 0.011
         : Math.sin(this.elapsed * 1.6) * 0.002;
+    // Anchor the ready weapon in the final lens image, rather than in the
+    // wider source render. FOV and aspect changes cannot sink it off screen.
+    const depth = this.id === "pistol" ? 0.36 : 0.32;
+    const ready = screenToCamera(0.19, -0.36, depth, this.camera.aspect, this.camera.userData.bodycamFocus ?? 0);
     this.root.position.set(
-      damp(
-        this.root.position.x,
-        0.13 * Math.min(1, this.camera.aspect) * (1 - ads),
-        12,
-        dt,
-      ),
-      (this.id === "pistol" ? -0.155 - ads * 0.001 + ads * 0.08 : -0.17) -
-        this.lower * 0.38 +
-        bob -
-        this.recoil * 0.3,
-      (this.id === "pistol" ? -0.4 - ads * 0.08 : -0.15) + this.recoil,
+      damp(this.root.position.x, ready.x * (1 - ads), 12, dt),
+      (this.id === "pistol" ? ready.y * (1 - ads) - 0.075 * ads : ready.y) -
+        this.lower * 0.38 + bob - this.recoil * 0.3,
+      (this.id === "pistol" ? -0.36 - ads * 0.06 : -0.15) + this.recoil,
     );
     this.root.rotation.set(
       this.recoil * 1.6 + Math.sin(p * Math.PI) * 0.25,

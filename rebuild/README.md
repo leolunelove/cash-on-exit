@@ -1,4 +1,4 @@
-# CASH ON EXIT — Field Build / 02
+# CASH ON EXIT — Field Build / 03
 
 A new bodycam game built around a short private-contract loop. This is an independent implementation alongside the preserved Build 17 adaptation.
 
@@ -15,3 +15,6 @@ Dependencies resolve from the parent project's pinned Node packages. Run the bun
 This first original slice targets desktop mouse and keyboard. The photographed first-person rig and weapon models are independently licensed art with new playback and posing code; they are not custom scans or exclusive assets.
 
 Field Build 02 improves the visual foundation with detailed CC0 furniture, correctly scaled full-resolution surface maps, contact occlusion, improved practical lighting and a less destructive sensor effect. It restores DJMaesen’s separately licensed animated pistol and photographed arms with a new controller, and retargets those arms to long-gun grip sockets. Characters remain the existing CC0 human models; this is a realism pass, not a claim that they are bespoke photogrammetric people. Full credits and provenance are included.
+
+
+Field Build 03 restores the earlier bodycam direction with a new equidistant wide lens, asynchronous exposure metering, restrained highlight bloom, desaturated sensor colour, shadow noise and a short motion shutter. Weapon placement is computed in the final lens image so the wider source camera does not lower the gun off screen. First-person material shading prevents the mounted torch from bleaching the nearby gun and gloves. The safehouse and contract side windows now have physical wall openings, glass, recessed reveals, exterior depth and directional daylight. The recorder HUD is quieter and pause retains the camera feed. Existing saves, contracts and training access remain compatible.

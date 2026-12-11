@@ -768,3 +768,29 @@ body[data-menu="station"]:before {
 #wipe {
   display: none;
 }
+
+/* Field feed: recorder typography floats over the image; no dashboard cards. */
+#sensor { border-color: transparent; }
+.camera-top, .camera-bottom { font-size: 11px; letter-spacing: .075em; color: #e2e4d8; opacity: .84; }
+#objective { background: none; box-shadow: none; border: none; padding: 0; top: 88px; max-width: 330px; font-size: 14px; text-shadow: 0 1px 3px #000, 0 0 9px #000b; }
+#objective small { color: #cbd2c6; font-size: 10px; opacity: .72; }
+#objective em { font-size: 10px; color: #c2c7bc; opacity: .75; }
+#vitals { font-size: 11px; color: #cbd2c6; text-shadow: 0 1px 4px #000; }
+#vitals b { font-size: 21px; }
+#ammo { font-size: 10px; text-shadow: 0 1px 4px #000; }
+#ammo strong { font-size: 27px; }
+#crosshair { opacity: .22; }
+#crosshair.hit { opacity: .9; }
+#toast { font-size: 12px; padding: 9px 13px; background: #101614d9; }
+#prompt { background: #101614b8; font-size: 12px; border-color: #b7c3b222; }
+
+#panel .sheet { background: linear-gradient(130deg, #121813eb, #090e0ceb); border: 1px solid #b7b99e38; border-top: 1px solid #ced1ac; box-shadow: 0 15px 70px #0005; padding: 30px 32px; }
+#panel .eyebrow { font-size: 10px; color: #c1c2a7; letter-spacing: .15em; }
+#panel h2 { font: 400 30px/1.15 Georgia, serif; letter-spacing: .035em; }
+#panel .description { font-size: 13px; color: #c0c6b7; }
+#panel button { font-size: 12px; background: none; border: 1px solid transparent; border-left-color: #a5ac8f30; }
+#panel button.primary { background: #cbd0b51b; border-color: #bbc3a573; color: #e6e8d7; }
+#panel button:hover:not(:disabled), #panel button:focus-visible { background: #cbd0b523; border-color: #bbc3a5aa; }
+#panel .subtle, #panel dl { font-size: 11px; }
+body[data-menu='pause']:after { content: 'II  /  PLAYBACK SUSPENDED'; position: fixed; left: 6vw; top: 48%; color: #d2c394; font: 12px ui-monospace, monospace; letter-spacing: .13em; pointer-events: none; z-index: 22; }
+@media(max-width: 760px) { body[data-menu='pause']:after { display: none; } #panel .sheet { padding: 22px; } }

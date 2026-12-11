@@ -4,7 +4,9 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { ExposureMeter, createBodycam } from "./bodycam.js";
+import { lensHalf, sourceFov } from "./optics.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { World } from "./world.js";
 import { Library } from "./library.js";
@@ -25,17 +27,17 @@ const canvas = document.querySelector("#game"),
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.NoToneMapping;
 renderer.toneMappingExposure = 1.05;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color("#687780");
 scene.fog = new THREE.FogExp2("#687780", 0.008);
-scene.add(new THREE.HemisphereLight("#b9c9dc", "#625548", 0.24));
-const moon = new THREE.DirectionalLight("#d6dde2", 1.25);
+scene.add(new THREE.HemisphereLight("#b9c9dc", "#625548", 0.09));
+const moon = new THREE.DirectionalLight("#d6e4f2", 1.8);
 moon.position.set(-7, 10, 8);
 moon.castShadow = true;
-moon.shadow.mapSize.set(1024, 1024);
+moon.shadow.mapSize.set(2048, 2048);
 Object.assign(moon.shadow.camera, {
   left: -12,
   right: 12,
@@ -50,9 +52,9 @@ scene.add(moon);
 const pmrem = new THREE.PMREMGenerator(renderer),
   environment = pmrem.fromScene(new RoomEnvironment(), 0.06);
 scene.environment = environment.texture;
-scene.environmentIntensity = 0.38;
+scene.environmentIntensity = 0.15;
 pmrem.dispose();
-const camera = new THREE.PerspectiveCamera(74, 1, 0.04, 80);
+const camera = new THREE.PerspectiveCamera(sourceFov(1), 1, 0.04, 80);
 scene.add(camera);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
@@ -68,24 +70,12 @@ const contactAO = new GTAOPass(
 );
 contactAO.blendIntensity = 0.8;
 composer.addPass(contactAO);
-const sensor = new ShaderPass({
-  uniforms: {
-    tDiffuse: { value: null },
-    uTime: { value: 0 },
-    uAspect: { value: 1 },
-    uGrain: {
-      value: matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? 0.002
-        : 0.0035,
-    },
-    uHurt: { value: 0 },
-  },
-  vertexShader:
-    "varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-  fragmentShader: `uniform sampler2D tDiffuse;uniform float uTime,uAspect,uGrain,uHurt;varying vec2 vUv;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}void main(){vec2 q=vUv-.5;vec2 p=q*(1.+.1*dot(q,q))+.5;float edge=smoothstep(.53,.25,max(abs(p.x-.5),abs(p.y-.5)));vec2 ca=q*.00065;vec3 c=vec3(texture2D(tDiffuse,p+ca).r,texture2D(tDiffuse,p).g,texture2D(tDiffuse,p-ca).b);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,.97);c*=1.-dot(q,q)*.38;c+=(hash(gl_FragCoord.xy+floor(uTime*23.))*2.-1.)*uGrain;c+=vec3(.025,.008,0.)*uHurt*(1.-edge);if(p.x<0.||p.x>1.||p.y<0.||p.y>1.)c*=0.;gl_FragColor=vec4(c,1.);}`,
-});
+const meter = new ExposureMeter();
+composer.addPass(meter);
+const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.085, 0.3, 1.9);
+composer.addPass(bloom);
+const sensor = createBodycam();
 composer.addPass(sensor);
-composer.addPass(new OutputPass());
 const antialias = new ShaderPass(FXAAShader);
 composer.addPass(antialias);
 const library = new Library(),
@@ -140,8 +130,10 @@ function resize() {
     1 / (h * renderer.getPixelRatio()),
   );
   camera.aspect = w / h;
+  camera.fov = sourceFov(camera.aspect);
   camera.updateProjectionMatrix();
   sensor.uniforms.uAspect.value = w / h;
+  sensor.uniforms.uResolution.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
 }
 addEventListener("resize", resize);
 resize();
@@ -873,6 +865,7 @@ function tick(now) {
   if (!game) return;
   const s = game.session,
     paused = ui.paused || transitioning || document.hidden;
+  player.aiming = aim && weapon.drawn;
   player.update(dt, keys, paused || s.dead);
   if (!paused) {
     world.update(dt, player.pos);
@@ -967,13 +960,17 @@ function tick(now) {
   if (hitTime <= 0)
     document.querySelector("#crosshair").classList.remove("hit");
   sensor.uniforms.uTime.value = elapsed;
+  sensor.uniforms.uHalf.value = lensHalf(camera.aspect, player.focus);
+  sensor.uniforms.uSourceTan.value = Math.tan(camera.fov * Math.PI / 360) * camera.aspect;
+  sensor.uniforms.uExposure.value = meter.exposure;
+  sensor.uniforms.uVelocity.value.set(player.shutterYaw, player.shutterPitch);
   sensor.uniforms.uHurt.value *= Math.exp(-dt * 4);
   hudTime += dt;
   if (hudTime > 0.09) {
     ui.update(hudTime, game);
     hudTime = 0;
   }
-  composer.render();
+  composer.render(dt);
 }
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("click", () => {

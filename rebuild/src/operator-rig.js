@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { firstPersonSurface } from "./weapon-surface.js";
 
 const point = () => new THREE.Vector3();
 // DJMaesen's CC BY pistol/arm art, driven here by a separate animation controller.
@@ -29,7 +30,7 @@ export class OperatorRig {
       node.frustumCulled = false;
       node.castShadow = false;
       node.receiveShadow = true;
-      node.material = node.material.clone();
+      node.material = firstPersonSurface(node.material.clone());
       if (arms) {
         node.material.metalness = 0;
         node.material.metalnessMap = null;

@@ -1,3 +1,9 @@
+# Field Build 03 — bodycam presentation / 11 December 2026
+
+Restores the earlier wide-lens footage direction in the independent runtime. New checks cover screen-space weapon framing across five aspect ratios, source-view coverage, bounded exposure recovery and physical window aperture geometry. Runtime changes do not import previous game modules. The standard suite also covers reload accounting, contracts, collision and assets.
+
+Native browser review: safehouse and material detail; contract acceptance; van pickup and rear-door exit; workbench access and Kill House. Final production rendering and deployment checks are recorded in the sibling Field 03 deployment report. This pass does not claim custom photogrammetric people or a complete manual replay of every mode.
+
 # Field Build 02 / realism pass — 10 December 2026
 
 New asset and rendering pass: nine credited CC0 PBR furniture/light/clutter models; full-resolution photographic surfaces with metre-based UVs; correctly assigned AO/roughness/metal maps; contact occlusion; practical lights and directional shadows; less grain/chromatic smearing; original authored architecture, upper-storey courtyard dressing, glazing, radiators, conduit, outlets and localized damp decals. The service van has paired, collision-tested rear doors.
