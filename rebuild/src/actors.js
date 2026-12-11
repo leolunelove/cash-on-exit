@@ -1,7 +1,14 @@
 import * as THREE from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { Hands } from "./hands.js";
-import { angleDelta, clamp, route } from "./math.js";
+import { angleDelta, clamp, route, damp } from "./math.js";
+import {
+  facialPerformance,
+  lookAtPlayer,
+  reactionPose,
+  beginCollapse,
+  collapsePose,
+} from "./character-performance.js";
 export class Actors {
   constructor(scene, library, world, sound) {
     this.scene = scene;
@@ -13,39 +20,74 @@ export class Actors {
     this.nextId = 1;
   }
   clear() {
-    this.list.forEach((a) => this.scene.remove(a.root));
+    this.list.forEach((a) => this.dispose(a));
     this.list = [];
   }
+  dispose(a) {
+    a.root.removeFromParent();
+    const owned = new Set();
+    a.root.traverse((n) => {
+      if (n.isMesh)
+        for (const m of [].concat(n.material))
+          if (m.userData.actorOwned) owned.add(m);
+    });
+    owned.forEach((m) => m.dispose());
+  }
   add(kind, pos, name = "", variant = "resident") {
-    const source = this.library.models[variant],
-      root = clone(source.scene),
-      box = new THREE.Box3().setFromObject(root),
+    const source = this.library.models[variant] ?? this.library.models.resident;
+    const visual = clone(source.scene),
+      root = new THREE.Group();
+    visual.updateMatrixWorld(true);
+    visual.traverse((n) => {
+      if (n.isSkinnedMesh) n.computeBoundingBox();
+    });
+    const box = new THREE.Box3().setFromObject(visual),
       height = box.max.y - box.min.y;
-    root.scale.multiplyScalar(1.77 / height);
+    const stature =
+      variant === "female"
+        ? 1.69
+        : variant === "worker"
+          ? 1.83
+          : variant === "contact"
+            ? 1.8
+            : 1.76;
+    visual.scale.multiplyScalar(stature / height);
+    visual.position.y -= box.min.y * (stature / height);
+    root.add(visual);
     root.position.copy(pos);
-    root.position.y -= box.min.y * (1.77 / height);
     this.scene.add(root);
-    const mixer = new THREE.AnimationMixer(root),
-      clips = Object.fromEntries(
-        source.animations.map((c) => [c.name, mixer.clipAction(c)]),
-      );
-    clips.idle?.play();
+    const mixer = new THREE.AnimationMixer(visual);
+    const bank = this.library.models.motion?.animations ?? source.animations;
+    const clips = Object.fromEntries(
+      bank.map((c) => [c.name, mixer.clipAction(c)]),
+    );
+    const initial =
+      variant === "female" && clips.femaleIdle ? "femaleIdle" : "idle";
+    clips[initial]?.play();
     const actor = {
       id: this.nextId++,
       kind,
       name,
       root,
+      visual,
+      variant,
+      stature,
+      fear: 0,
+      lookYaw: 0,
+      lookPitch: 0,
+      swing: null,
       pos: root.position,
       hp: kind === "infected" ? 100 : 120,
       dead: false,
       mixer,
       clips,
-      action: "idle",
+      action: initial,
       head: null,
       neck: null,
       stagger: 0,
       attack: 1.3,
       phase: Math.random() * 10,
+      shuffle: Math.random() * 6,
       bones: new Map(),
       faces: [],
       path: [],
@@ -57,22 +99,33 @@ export class Actors {
       if (n.morphTargetDictionary) actor.faces.push(n);
       if (n.isBone && n.name === "head") actor.head = n;
       if (n.isBone && n.name === "neck_01") actor.neck = n;
-      if (n.isMesh && kind === "infected") {
+      if (n.isMesh) {
+        n.frustumCulled = false;
         n.material = [].concat(n.material).map((m) => {
           const copy = m.clone();
-          copy.color.multiply(
-            new THREE.Color(m.name === "Skin" ? "#aaa398" : "#b6b6ab"),
-          );
-          copy.roughness = m.name === "Skin" ? 0.58 : 0.9;
-          if (m.name === "Skin") {
-            copy.envMapIntensity = 0.3;
-            copy.normalScale?.set(0.6, 0.6);
+          copy.userData.actorOwned = true;
+          if (kind === "infected") {
+            const maps =
+              this.library.infected?.[variant] ??
+              this.library.infected?.resident;
+            if (m.name === "Face" && maps) copy.map = maps.head;
+            if (m.name === "Fabric" && maps) copy.map = maps.body;
+            if (m.name === "Face") copy.roughness = 0.88;
           }
           return copy;
         });
         if (n.material.length === 1) n.material = n.material[0];
       }
     });
+    root.updateMatrixWorld(true);
+    if (actor.head)
+      actor.lookAxis = new THREE.Vector3(0, 0, 1).applyQuaternion(
+        actor.head.getWorldQuaternion(new THREE.Quaternion()).invert(),
+      );
+    // Offset clip clocks: crowds do not breathe, gesture or step in unison.
+    if (clips[initial])
+      clips[initial].time = actor.phase % clips[initial].getClip().duration;
+
     if (kind === "bot") {
       const gun =
           this.library.models[this.practiceWeapon ?? "marker"].scene.clone(
@@ -120,7 +173,7 @@ export class Actors {
     return actor;
   }
   action(a, name) {
-    if (a.action === name || !a.clips[name]) return;
+    if (a.action === name || !a.clips?.[name]) return;
     a.clips[a.action]?.fadeOut(0.18);
     a.clips[name].reset().fadeIn(0.18).play();
     a.action = name;
@@ -132,11 +185,30 @@ export class Actors {
   hit(a, damage, point, direction) {
     if (a.dead) return false;
     a.hp -= damage;
-    a.stagger = 0.4;
-    a.root.position.addScaledVector(direction, 0.04);
+    const headHit = point && point.y - a.pos.y > 1.4;
+    a.stagger = headHit ? 0.45 : 0.34;
+    const forward = new THREE.Vector3(
+      Math.sin(a.root.rotation.y),
+      0,
+      Math.cos(a.root.rotation.y),
+    );
+    const right = new THREE.Vector3(
+      Math.cos(a.root.rotation.y),
+      0,
+      -Math.sin(a.root.rotation.y),
+    );
+    a.impact = {
+      time: 0,
+      head: headHit,
+      forward: direction.dot(forward),
+      side: direction.dot(right),
+    };
+    this.world.move(a.pos, direction.x * 0.055, direction.z * 0.055, 0.22);
+    a.swing = null;
     if (a.hp <= 0) {
       a.dead = true;
-      this.action(a, "fall");
+      beginCollapse(a, direction);
+      if (!a.collapse) this.action(a, "fall");
     }
     return true;
   }
@@ -179,36 +251,53 @@ export class Actors {
     for (const a of this.list) {
       a.mixer.update(dt);
       a.phase += dt;
-      for (const face of a.faces) {
-        const morph = face.morphTargetDictionary;
-        for (const key of ["blink_left", "blink_right"])
-          if (morph[key] !== undefined)
-            face.morphTargetInfluences[morph[key]] =
-              a.phase % 4.8 < 0.12 ? 1 : 0;
-        if (morph.speech !== undefined)
-          face.morphTargetInfluences[morph.speech] = a.speaking
-            ? 0.22 + Math.sin(a.phase * 11) * 0.12
-            : 0;
+      facialPerformance(a, dt);
+      if (a.dead) {
+        collapsePose(a, dt);
+        continue;
       }
-      if (a.dead) continue;
       a.stagger = Math.max(0, a.stagger - dt);
       a.attack -= dt;
       const delta = player.clone().sub(a.pos),
-        distance = Math.hypot(delta.x, delta.z),
-        hostile = a.kind === "infected" || a.kind === "bot";
-      let moved = false;
+        distance = Math.hypot(delta.x, delta.z);
+      const hostile = a.kind === "infected" || a.kind === "bot";
+      const before = a.pos.clone();
+      let retreating = false,
+        facing = Math.atan2(delta.x, delta.z);
+      a.fear = damp(
+        a.fear ?? 0,
+        !hostile && drawn && distance < 3.2 ? 1 : 0,
+        3,
+        dt,
+      );
       if (hostile && active) {
-        if (distance < 1.15 && a.kind === "infected") {
-          if (a.attack <= 0) {
-            a.attack = 1.5;
-            onAttack(a, 15);
-            this.sound.infected();
+        if (a.kind === "infected" && a.swing) {
+          a.swing.time += dt;
+          if (!a.swing.struck && a.swing.time >= 0.34) {
+            a.swing.struck = true;
+            if (
+              distance < 1.45 &&
+              this.lineOfSight(a, player.clone().setY(1.25))
+            ) {
+              onAttack(a, 15);
+              this.sound.infected?.();
+            }
           }
+          if (a.swing.time > 0.78) {
+            a.swing = null;
+            a.attack = 1.05;
+          }
+        } else if (
+          distance < 1.12 &&
+          a.kind === "infected" &&
+          this.lineOfSight(a, player.clone().setY(1.25))
+        ) {
+          if (a.attack <= 0 && !a.stagger) a.swing = { time: 0, struck: false };
         } else if (
           a.kind === "bot" &&
           distance < 7 &&
           a.attack <= 0 &&
-          this.lineOfSight(a, player.clone().add(new THREE.Vector3(0, 1.2, 0)))
+          this.lineOfSight(a, player.clone().setY(1.2))
         ) {
           a.attack = 0.9 + Math.random() * 0.7;
           onAttack(a, mode === "paintball" ? 14 : 11);
@@ -216,7 +305,7 @@ export class Actors {
         } else if (!a.stagger) {
           a.repath -= dt;
           if (a.repath <= 0) {
-            a.repath = 0.9 + Math.random() * 0.4;
+            a.repath = 0.8 + Math.random() * 0.4;
             a.path = this.pathTo(a, player);
           }
           const goal = a.path[0] ?? player,
@@ -224,69 +313,139 @@ export class Actors {
           if (v.length() < 0.23) a.path.shift();
           if (v.length() > 0.1) {
             v.normalize();
-            const before = a.pos.clone();
+            const irregular =
+              a.kind === "infected"
+                ? 0.86 + 0.14 * Math.sin(a.phase * 4.6 + a.id)
+                : 1;
             this.world.move(
               a.pos,
-              v.x * a.speed * dt,
-              v.z * a.speed * dt,
+              v.x * a.speed * irregular * dt,
+              v.z * a.speed * irregular * dt,
               0.22,
             );
-            moved = before.distanceTo(a.pos) > 0.002;
+            facing = Math.atan2(v.x, v.z);
           }
-          if (!moved) {
+          if (before.distanceToSquared(a.pos) < 0.000004) {
             const door = this.world.doors.find(
               (d) => !d.open && Math.hypot(d.x - a.pos.x, d.z - a.pos.z) < 1.5,
             );
             if (door) this.world.toggle(door, a.pos);
           }
         }
-      } else if (drawn && distance < 2.3 && a.kind !== "contact") {
+      } else if (
+        !hostile &&
+        a.fear > 0.3 &&
+        distance < 2.6 &&
+        distance > 0.05
+      ) {
         const away = delta
-            .clone()
-            .setY(0)
-            .normalize()
-            .multiplyScalar(-0.48 * dt),
-          before = a.pos.clone();
+          .clone()
+          .setY(0)
+          .normalize()
+          .multiplyScalar(-(a.kind === "contact" ? 0.35 : 0.56) * dt);
         this.world.move(a.pos, away.x, away.z, 0.22);
-        moved = before.distanceTo(a.pos) > 0.001;
+        retreating = true;
       }
-      const yaw = Math.atan2(delta.x, delta.z);
+      const actualSpeed = before.distanceTo(a.pos) / Math.max(0.001, dt),
+        moved = actualSpeed > 0.025;
       a.root.rotation.y +=
-        angleDelta(a.root.rotation.y, yaw) * Math.min(1, dt * 5);
-      this.action(a, moved ? "walk" : "idle");
-      if (a.head && distance < 5) {
-        a.head.rotation.y +=
-          clamp(angleDelta(a.root.rotation.y, yaw), -0.5, 0.5) * 0.4;
-        a.head.rotation.x += Math.sin(a.phase * 0.8) * 0.025;
+        angleDelta(a.root.rotation.y, facing) *
+        (1 - Math.exp(-dt * (moved ? 6 : 2.2)));
+      let action = moved
+        ? retreating
+          ? "back"
+          : a.kind === "infected"
+            ? (a.id ?? 0) % 3 === 0
+              ? "stumble"
+              : "infected"
+            : a.variant === "female"
+              ? "femaleWalk"
+              : "walk"
+        : a.speaking
+          ? "talk"
+          : a.kind === "infected"
+            ? "cough"
+            : a.fear > 0.3
+              ? "nervous"
+              : a.variant === "female"
+                ? "femaleIdle"
+                : "idle";
+      if (a.kind === "bot" && moved) action = "walk";
+      if (!a.clips?.[action]) action = moved ? "walk" : "idle";
+      this.action(a, action);
+      const clip = a.clips?.[action];
+      if (clip) {
+        const reference =
+          this.library.motionInfo?.find((m) => m.name === action)?.speed ??
+          (a.kind === "infected" ? 0.8 : 1.15);
+        clip.setEffectiveTimeScale(
+          moved
+            ? clamp(actualSpeed / Math.max(0.3, reference), 0.35, 1.6) *
+                (retreating ? -1 : 1)
+            : a.kind === "infected"
+              ? 0.65
+              : 1,
+        );
       }
-      if (a.kind === "bot" && a.bones) {
+      reactionPose(a, dt);
+      lookAtPlayer(a, player, distance, dt);
+      if ((a.kind === "bot" || a.swing) && a.bones?.size) {
         a.root.updateMatrixWorld(true);
         const rig = { root: a.root, bones: a.bones, aim: Hands.prototype.aim };
-        Hands.prototype.solve.call(
-          rig,
-          "r",
-          a.root.localToWorld(new THREE.Vector3(-0.12, 1.13, 0.34)),
-        );
-        Hands.prototype.solve.call(
-          rig,
-          "l",
-          a.root.localToWorld(new THREE.Vector3(0.12, 1.17, 0.56)),
-        );
-      }
-      if (a.kind === "infected") {
-        a.root.rotation.z =
-          Math.sin(a.phase * 2.3) * 0.035 + (a.stagger ? 0.13 : 0);
-        a.root.position.y = Math.sin(a.phase * 2.3) * 0.009;
+        const reach = a.swing
+          ? Math.sin(Math.min(1, a.swing.time / 0.72) * Math.PI)
+          : 0;
+        for (const [side, x, y, z] of [
+          ["r", -0.12, 1.13, 0.34],
+          ["l", 0.12, 1.17, 0.56],
+        ])
+          Hands.prototype.solve.call(
+            rig,
+            side,
+            a.root.localToWorld(
+              new THREE.Vector3(x, y + reach * 0.22, z + reach * 0.24),
+            ),
+          );
       }
     }
+    // Bodies occupy space, so a group cannot stack several faces in one place.
+    for (let i = 0; i < this.list.length; i++)
+      for (let j = i + 1; j < this.list.length; j++) {
+        const a = this.list[i],
+          b = this.list[j];
+        if (a.dead || b.dead) continue;
+        const dx = a.pos.x - b.pos.x,
+          dz = a.pos.z - b.pos.z,
+          d = Math.hypot(dx, dz);
+        if (d >= 0.48 || d < 0.001) continue;
+        const push = Math.min(0.09, (0.48 - d) * 0.5);
+        this.world.move(a.pos, (dx / d) * push, (dz / d) * push, 0.22);
+        this.world.move(b.pos, (-dx / d) * push, (-dz / d) * push, 0.22);
+      }
+    // Crowd separation must never squeeze the front row inside the wearer.
+    for (const a of this.list) {
+      if (a.dead) continue;
+      const dx = a.pos.x - player.x,
+        dz = a.pos.z - player.z;
+      const d = Math.hypot(dx, dz);
+      const minimum = a.kind === "infected" ? 0.98 : 0.62;
+      if (d < minimum && d > 0.001)
+        this.world.move(
+          a.pos,
+          (dx / d) * (minimum - d),
+          (dz / d) * (minimum - d),
+          0.22,
+        );
+    }
   }
+
   rayHit(origin, direction) {
     let best = null;
     for (const a of this.list) {
       if (a.dead) continue;
       for (const [height, radius, multiplier] of [
-        [1.55, 0.22, 1.65],
-        [1.05, 0.37, 1],
+        [a.stature ? a.stature - 0.17 : 1.55, 0.19, 1.65],
+        [a.stature ? a.stature * 0.58 : 1.05, 0.34, 1],
       ]) {
         const center = a.pos.clone().add(new THREE.Vector3(0, height, 0)),
           to = center.sub(origin),

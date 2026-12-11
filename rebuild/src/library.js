@@ -16,6 +16,8 @@ export class Library {
       "resident",
       "female",
       "contact",
+      "worker",
+      "motion",
       "shotgun",
       "carbine",
       "marker",
@@ -34,10 +36,14 @@ export class Library {
             n.receiveShadow = true;
             if (n.material) {
               for (const m of [].concat(n.material)) {
-                m.envMapIntensity = m.name === "Skin" ? 0.35 : 0.8;
-                if (m.name === "Skin") {
-                  m.roughness = 0.6;
-                  m.normalScale?.set(0.6, 0.6);
+                const face = m.name === "Face";
+                m.envMapIntensity = face ? 0.35 : 0.65;
+                if (face) m.normalScale?.set(0.65, 0.65);
+                if (m.name === "Hair") {
+                  m.alphaTest = 0.42;
+                  m.transparent = false;
+                  m.depthWrite = true;
+                  m.side = THREE.DoubleSide;
                 }
                 if (m.roughness !== undefined)
                   m.roughness = Math.max(0.12, m.roughness);
@@ -49,6 +55,46 @@ export class Library {
         this.progress(++count / names.length);
       }),
     );
+    this.infected = {};
+    const textureLoader = new THREE.TextureLoader();
+    await Promise.all(
+      ["resident", "worker", "female"].map(async (role) => {
+        this.infected[role] = {};
+        for (const part of ["head", "body"]) {
+          const map = await textureLoader.loadAsync(
+            new URL(
+              `assets/people/${role}-${part}-infected.jpg`,
+              document.baseURI,
+            ).href,
+          );
+          map.colorSpace = THREE.SRGBColorSpace;
+          map.flipY = false;
+          // Meshoptimizer quantizes UVs and restores them with a texture transform.
+          // Replacement maps must retain that transform as well as the UV channel.
+          let original;
+          this.models[role].scene.traverse((n) => {
+            if (n.isMesh)
+              for (const m of [].concat(n.material))
+                if (m.name === (part === "head" ? "Face" : "Fabric"))
+                  original = m.map;
+          });
+          if (original) {
+            map.offset.copy(original.offset);
+            map.repeat.copy(original.repeat);
+            map.center.copy(original.center);
+            map.rotation = original.rotation;
+            map.channel = original.channel;
+            map.matrix.copy(original.matrix);
+            map.matrixAutoUpdate = original.matrixAutoUpdate;
+          }
+          map.anisotropy = 8;
+          this.infected[role][part] = map;
+        }
+      }),
+    );
+    this.motionInfo = await fetch(
+      new URL("assets/people/motion-info.json", document.baseURI),
+    ).then((r) => r.json());
   }
   async surfaces() {
     const loader = new THREE.TextureLoader();

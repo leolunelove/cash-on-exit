@@ -1,3 +1,11 @@
+# Field Build 04 — people and infected / 11 December 2026
+
+Replaces the NPC and infected art with four separately licensed human characters, source facial shapes and retargeted body motion. New asset checks exercise fresh compressed-model bounds, face/fabric material separation, facial controls, gait/conversation pose integrity on every body, attack anticipation and obstruction, collision-safe hit response and settled collapse height. A source-only character review page supports close-up, gait, expression, hit and collapse inspection; it is excluded from the production build.
+
+Native browser review covered the on-site security conversation, weapon-threat retreat and holstering, the entrance/corridor, and production Kill House. A carbine burst registered two eliminations at 24/90 ammunition with the player at 100 percent health; settled bodies and the remaining human infected were visually checked. Close-up review covered civilian and infected materials, conversation gestures, walking, and the female face conversion.
+
+The final deployment report beside the packaged build records the native browser checks and limitations for this pass. Earlier playtest records below are historical.
+
 # Field Build 03 — bodycam presentation / 11 December 2026
 
 Restores the earlier wide-lens footage direction in the independent runtime. New checks cover screen-space weapon framing across five aspect ratios, source-view coverage, bounded exposure recovery and physical window aperture geometry. Runtime changes do not import previous game modules. The standard suite also covers reload accounting, contracts, collision and assets.

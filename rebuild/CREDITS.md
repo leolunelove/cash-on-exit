@@ -4,14 +4,17 @@ The runtime, state and ammunition systems, movement, bodycam shader, collision, 
 
 The following independently licensed assets are reused from the earlier prototype. These remain third-party art, not exclusive Cash on Exit assets. Their existing preparation/normalization is retained; the new runtime handles loading, animation and presentation independently.
 
-## Characters — CC0 1.0
+## Characters and source motion — MIT
 
-MakeHuman system assets and CharacterCreator generated output by Kasper Olesen / kblood. Generated data has separate CC0 terms from the CharacterCreator application's GPL code. No application source is bundled. Skin photographs: MakeHuman assets distributed in Humanforge's CC0 skin collection. Packaged models: resident-male, resident-female and worker-male. Previous fitting, clothing and GLB preparation are retained.
+**Microsoft Rocketbox Avatar Library**, Microsoft / Rocketbox / Havok and the contributors credited in its upstream repository. Field Build 04 replaces the previous MakeHuman-derived people with Male_Adult_02 (resident), Male_Adult_08 (caretaker), Male_Adult_04 (worker) and Female_Adult_01. Original 2K head photographs, clothing maps, normal and specular maps, skeletal art and selected facial blendshapes are retained through a new FBX-to-GLB conversion. These are licensed third-party characters, not custom scans or exclusive game assets.
 
-- https://github.com/kblood/CharacterCreator/tree/master/output
-- https://github.com/kblood/CharacterCreator/blob/master/LICENSE-NOTES.md
-- https://github.com/abdulrehman043/humanforge/blob/main/LICENSE.ASSETS.md
-- https://creativecommons.org/publicdomain/zero/1.0/
+- Source: https://github.com/microsoft/Microsoft-Rocketbox
+- Pinned revision: `0943055db6ec570bcef9f2c8b41c9e5467c808f9`
+- License: https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md
+- Upstream MIT copyright and permission notice: `assets/people/LICENSE-Microsoft.md`
+- Source file URLs, Git blob IDs, SHA-256 checksums and modifications: `assets/people/SOURCES.json`
+
+Eleven compatible source motions are retargeted to a shared canonical skeleton: neutral and female idle/walk, breathing/listening, talking, nervous idle, cough, slow walk, bruised walk and unsteady walk. Horizontal root motion is removed; the new runtime drives collision-safe movement and matches playback to travel speed. Body proportions remain those of each character. The game's facial performance, gaze, personal space, weapon-threat response, attack wind-up, hit reactions and grounded collapse logic are newly authored. The collapse is a procedural animation, not a physics ragdoll. Infected faces and fabric maps are modified versions of the same human art, with localized bruising, dried marks, desaturation and soiling.
 
 ## Weapons — CC BY 4.0
 

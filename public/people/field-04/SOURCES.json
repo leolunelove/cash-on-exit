@@ -1,0 +1,435 @@
+{
+  "revision": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
+  "models": [
+    "Male_Adult_02",
+    "Male_Adult_04",
+    "Male_Adult_08",
+    "Female_Adult_01"
+  ],
+  "clips": {
+    "idle": "static/m_idle_neutral_01",
+    "talk": "static/m_gestic_talk_neutral_01",
+    "listen": "static/m_idle_breathe_01",
+    "nervous": "static/m_idle_nervous_03",
+    "cough": "static/m_idle_cough_01",
+    "walk": "xy/m_walk_neutral_01",
+    "back": "xy/m_walk_slow_01",
+    "infected": "xy/m_walk_bruised",
+    "stumble": "xy/m_walk_drunk",
+    "femaleWalk": "xy/f_walk_neutral_01",
+    "femaleIdle": "static/f_idle_neutral_01"
+  },
+  "files": [
+    {
+      "path": "LICENSE.md",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/LICENSE.md",
+      "git_sha": "9bcfb3ece5301a55d3a41bbd00a029ab27d61d13",
+      "sha256": "17474e386e0b9e1a700cc3d06b2b0882a2c376d9c6b49c7f8274409b8f8d2352",
+      "bytes": 1066
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_02/Export/Male_Adult_02_facial.fbx",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_02/Export/Male_Adult_02_facial.fbx",
+      "git_sha": "2e4c124a69285383700e6cf82cb096cdff096817",
+      "sha256": "0f8dea5317896e16a4490ca76f7273cdaf513cc50eb855d228826ed874a15186",
+      "bytes": 1981328
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_02/Textures/m003_body_color.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_02/Textures/m003_body_color.tga",
+      "git_sha": "23e54f1b4e06ca411aa166a016d77f7536316151",
+      "sha256": "52ef8bad71600de972eabeab2845019cf8ce6e274f11b9c7fbd315566c51e232",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_02/Textures/m003_body_normal.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_02/Textures/m003_body_normal.tga",
+      "git_sha": "41ca68e957b5b17bb9a95221aebe686c2a3265ef",
+      "sha256": "531408d53eb369c8b546af69dac123ac8fb88e3238abb8e4cd7dd923580275eb",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_02/Textures/m003_body_specular.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_02/Textures/m003_body_specular.tga",
+      "git_sha": "e7d176ff8a58324015ce39f807f272ea13478d1c",
+      "sha256": "cba40ba56cb546ad28db07098583ed455b105d42c28b49db457880c90ef8b871",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_02/Textures/m003_head_color.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_02/Textures/m003_head_color.tga",
+      "git_sha": "ec68799915ff8aa26cd18a85c09b1e86c51b17a4",
+      "sha256": "f7d7d06bc9e3bee73bb037a0c55ca2915593fa5ef7b08da3f6a59409ed5cfc8f",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_02/Textures/m003_head_normal - wr.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_02/Textures/m003_head_normal%20-%20wr.tga",
+      "git_sha": "8aa92659559a4453b303805a0e5c536b763a8c41",
+      "sha256": "92c0dc60b1df8eec91a7528a5bde296ccc8f278c8c92945620c6d87435d67764",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_02/Textures/m003_head_normal.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_02/Textures/m003_head_normal.tga",
+      "git_sha": "8aa92659559a4453b303805a0e5c536b763a8c41",
+      "sha256": "92c0dc60b1df8eec91a7528a5bde296ccc8f278c8c92945620c6d87435d67764",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_02/Textures/m003_head_specular.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_02/Textures/m003_head_specular.tga",
+      "git_sha": "182059682eb22600c98001fd85a667d024a6759f",
+      "sha256": "57456d659b7d8caf79bcbdf49389fc2699d514eb72b73c7beddbba4635537f19",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_02/Textures/m003_opacity_color.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_02/Textures/m003_opacity_color.tga",
+      "git_sha": "8860d347a396261f06cbb2f620a28efffe11c334",
+      "sha256": "2c0751e05d78587d3898ce60bbea8b3f23e78150b7e497b7e97fe8c66e91ee1e",
+      "bytes": 16777260
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_04/Export/Male_Adult_04_facial.fbx",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_04/Export/Male_Adult_04_facial.fbx",
+      "git_sha": "b7ae8752928b9491ea63ead62e0bd4d9b2bc519a",
+      "sha256": "04bf2ad65a5a8b8c377b29df1ae2b9c6a97d87376ed647ded0abb4e91d57665d",
+      "bytes": 2173840
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_04/Textures/m006_body_color.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_04/Textures/m006_body_color.tga",
+      "git_sha": "eb98a1056b856d117f54145abef183c93721b8a7",
+      "sha256": "8dd7a0a1de383bd295f9f6f42b4ab484b2afa4ab920521a161bd18b18c3aae0f",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_04/Textures/m006_body_normal.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_04/Textures/m006_body_normal.tga",
+      "git_sha": "4b9f8db2edbbf6ebb61d3b88b49085ecd1cd0aa7",
+      "sha256": "1d5062e2c5012bca62c2090cf064c8e2d335daafb0ab62b431e47c628ad781a7",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_04/Textures/m006_body_specular.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_04/Textures/m006_body_specular.tga",
+      "git_sha": "172d970935d72dabce9071961f7890b37f50a044",
+      "sha256": "f3b693a9e7a6090f01a6e6f199eb9d53ba0b3f236ca596074fcb915d5bcfbc1f",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_04/Textures/m006_head_color.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_04/Textures/m006_head_color.tga",
+      "git_sha": "b8d9af1e5337c9a5ed8969395e73f8fdd6abdda6",
+      "sha256": "e889edd96192a396efec0bf0baed370fdff4a8d3b2efdc3809722eb19cd21941",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_04/Textures/m006_head_normal.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_04/Textures/m006_head_normal.tga",
+      "git_sha": "ea4f35b0aa2f2326d4a82eff022627f50ce1ff4a",
+      "sha256": "ca51b8fd271751dd5b58493038c0ac4496c3c51a986d69541723a680ccbcf91b",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_04/Textures/m006_head_specular.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_04/Textures/m006_head_specular.tga",
+      "git_sha": "2e08c0dcc2f80cc0ad0f6684f846b0e68eb7059c",
+      "sha256": "dd4ca495955bab36c599030b880f78e8bb6f20d4112353298cdd8800d15a50ff",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_04/Textures/m006_opacity_color.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_04/Textures/m006_opacity_color.tga",
+      "git_sha": "dca7411aadf0ba5b62ab314981591fad88dbf1b0",
+      "sha256": "3c5656dbad4872676c9469f6da09690c0e891148394165dda11b265cb2b014c0",
+      "bytes": 16777260
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_08/Export/Male_Adult_08_facial.fbx",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_08/Export/Male_Adult_08_facial.fbx",
+      "git_sha": "ca8c7532386a1a9585f3a42a4db89fda71d37cd3",
+      "sha256": "a736f359d8adb61436de72fd59ba0acac4b42d18751b22ac4d3e2b574d7a71e0",
+      "bytes": 1913408
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_08/Textures/m014_body_color.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_08/Textures/m014_body_color.tga",
+      "git_sha": "c6162d348435623eb44fa0f2114dc9109a0e0a8d",
+      "sha256": "9b6cef05b86497ffca6f131842950341302fa170e5ce3de1c2446501be774b91",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_08/Textures/m014_body_normal.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_08/Textures/m014_body_normal.tga",
+      "git_sha": "f2d9f6ea9e075fbd8dba9bbae1a01f57224d4765",
+      "sha256": "e77af685914352cf75755d45254cdab57d3af3c6fa848a1f2f871250eb87d3ab",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_08/Textures/m014_body_specular.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_08/Textures/m014_body_specular.tga",
+      "git_sha": "32e0fac7dd354d0aec2794fb3ccfa8854861d788",
+      "sha256": "16afa1e387ff944626e2399d00de4fb0428ed25d01a1b1288723b41fe807a8d2",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_08/Textures/m014_head_color.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_08/Textures/m014_head_color.tga",
+      "git_sha": "66e3ac3c72cfdbd661e36dd9fd98ac611f21a6e4",
+      "sha256": "5d3723b8d6f6175b26adb1f2d46ade55b19630c2cee1bd2e43dbd293c6fa7d38",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_08/Textures/m014_head_normal.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_08/Textures/m014_head_normal.tga",
+      "git_sha": "02be43d9b025eee79fd53de048d335ccd97be6be",
+      "sha256": "0a43fbc692b1cf9237f21c869eb2192e16057aa62e34117e569f9b0c0a2b9796",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_08/Textures/m014_head_specular.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_08/Textures/m014_head_specular.tga",
+      "git_sha": "0d7fbed1d18aa408a1fcd50fb2aa2babe4da40a1",
+      "sha256": "74506bb81943954c6923108a80c82bd647de5bbb3c834d14847471e9b5e89afa",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Male_Adult_08/Textures/m014_opacity_color.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_08/Textures/m014_opacity_color.tga",
+      "git_sha": "e008b9abf4901a2f23f32cb9d1e2bc7ef5a60587",
+      "sha256": "282684b09dd7e3b7b521387240855773f419a90c67ba58ff9ad478a7ec01cc93",
+      "bytes": 16777260
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_01/Export/Female_Adult_01_facial.fbx",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_01/Export/Female_Adult_01_facial.fbx",
+      "git_sha": "90c4e00089c5193cb96b9da5db9e043bcae9b019",
+      "sha256": "2e6ba71fb83a6899e3d4dd35da07fb5b078eef0c4d593f73d70cfc05dc4644cb",
+      "bytes": 2226864
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_01/Textures/f001_body_color.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_01/Textures/f001_body_color.tga",
+      "git_sha": "25852db0db1f44a0de0643ce1e09c88aef587e6f",
+      "sha256": "c038b01c5d05831c3f4e8c6daa18394e8a4851372acd3fcbdf30e7ee53c56cae",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_01/Textures/f001_body_normal.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_01/Textures/f001_body_normal.tga",
+      "git_sha": "345ba24adc6d429a1e0967c0010588b88892be46",
+      "sha256": "86b9b5a5aa73bd97244b35f97f3799c31b3db70426d7d607cbdc2dd271ace346",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_01/Textures/f001_body_specular.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_01/Textures/f001_body_specular.tga",
+      "git_sha": "4cb0a66433aac02a3899c2ceeceb4e11880e6395",
+      "sha256": "9b813e68b243074f74c4bbfb26d41cce2a70361efa09fcabe1962b4267bedb90",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_01/Textures/f001_head_color.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_01/Textures/f001_head_color.tga",
+      "git_sha": "0cdc62ab47da3dca01aff0bb179159865a559c63",
+      "sha256": "0d3153c59c54908d5f5194ffe3a7d882351f0dd74f9ef44ab3a2f164a3bf9d8e",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_01/Textures/f001_head_normal.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_01/Textures/f001_head_normal.tga",
+      "git_sha": "6de1fb458c746154713e8c34039add24f4ba9f6d",
+      "sha256": "522f3372283ea4161ed56d85471be15e02628df73a966447e4456bc169d310b2",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_01/Textures/f001_head_normal_wrinkle.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_01/Textures/f001_head_normal_wrinkle.tga",
+      "git_sha": "3e45bb8665b06c0feb6ffe7e765315059dc75bed",
+      "sha256": "a61ff1f6e6b9b4723561152ebfa8509a8153138ee86f79643efc1feaf2bf0235",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_01/Textures/f001_head_specular.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_01/Textures/f001_head_specular.tga",
+      "git_sha": "47a70e2ff5ed71ff3152019bc46845ef7ff3fbf8",
+      "sha256": "302c56927d1d032084fb4faca784591dd8ab42e8bafb1029db157f73608eb251",
+      "bytes": 12582956
+    },
+    {
+      "path": "Assets/Avatars/Adults/Female_Adult_01/Textures/f001_opacity_color.tga",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_01/Textures/f001_opacity_color.tga",
+      "git_sha": "de21a9e69c88e539da6a5050eaceadd026e99b62",
+      "sha256": "12c9c366814e665687fe64056421213686b50a972a5ad47295f247d6a8ff7369",
+      "bytes": 16777260
+    },
+    {
+      "path": "Assets/Animations/all_animations_max_motextr_static/m_idle_neutral_01.max.fbx",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_idle_neutral_01.max.fbx",
+      "git_sha": "a2d92c3326a9c503af677c9fa6082387f060d6c4",
+      "sha256": "818cc185af21390575f7fbfdeb3012ba2ce5969fbcb220ea725a2617b339a6e2",
+      "bytes": 2418544
+    },
+    {
+      "path": "Assets/Animations/all_animations_max_motextr_static/m_gestic_talk_neutral_01.max.fbx",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_gestic_talk_neutral_01.max.fbx",
+      "git_sha": "23d4a2b0eeed609e9dd61757c4104cef1a648083",
+      "sha256": "4c2b9ff481a9538dafbbe7f6aa6ffd6b948b5d34bb16a1e2052e943bbbbd3cd8",
+      "bytes": 5977648
+    },
+    {
+      "path": "Assets/Animations/all_animations_max_motextr_static/m_idle_breathe_01.max.fbx",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_idle_breathe_01.max.fbx",
+      "git_sha": "735b406c2f19cf233f042bfe0424c2a15c053c95",
+      "sha256": "281735704260d96e882d13e3c77d0ede00ed5d2e40805cd305000b3e5cbb1090",
+      "bytes": 1397280
+    },
+    {
+      "path": "Assets/Animations/all_animations_max_motextr_static/m_idle_nervous_03.max.fbx",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_idle_nervous_03.max.fbx",
+      "git_sha": "8c85d1a8009decd2877d59b2dc90b0a6350393e0",
+      "sha256": "695e41308170c077d8d1af72181003e2902e16d80cf7cbcf574856bf3698ec6d",
+      "bytes": 2780736
+    },
+    {
+      "path": "Assets/Animations/all_animations_max_motextr_static/m_idle_cough_01.max.fbx",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_idle_cough_01.max.fbx",
+      "git_sha": "3abdbed154faa1bf185c898caba9da76cd8978ea",
+      "sha256": "273b3e91a1c57ab53f1b517216010601fbfb33c649525f7960045fdc5f05e738",
+      "bytes": 1646352
+    },
+    {
+      "path": "Assets/Animations/all_animations_max_motextr_xy/m_walk_neutral_01.max.fbx",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xy/m_walk_neutral_01.max.fbx",
+      "git_sha": "33955a38a7db608935477e7a0fd605dee5230c0c",
+      "sha256": "e6805ae6b6b49fe10f06c1b17b14ddde90d09b9fea689ac34793df252f44dcd0",
+      "bytes": 994336
+    },
+    {
+      "path": "Assets/Animations/all_animations_max_motextr_xy/m_walk_slow_01.max.fbx",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xy/m_walk_slow_01.max.fbx",
+      "git_sha": "45e516056396f2be70a533689c45ce8b144209a4",
+      "sha256": "8c5e5ed18be9e1062a26d230677d2801a679c70fd67f8aa8de14ff37f6d20577",
+      "bytes": 1066224
+    },
+    {
+      "path": "Assets/Animations/all_animations_max_motextr_xy/m_walk_bruised.max.fbx",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xy/m_walk_bruised.max.fbx",
+      "git_sha": "99f82beffb35af7ddc3633e0870fb596e3f298fc",
+      "sha256": "36e135e6a4d8688d38ac929da8cddab956d8e1bda44a980e5db38f1d33e32179",
+      "bytes": 1352016
+    },
+    {
+      "path": "Assets/Animations/all_animations_max_motextr_xy/m_walk_drunk.max.fbx",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xy/m_walk_drunk.max.fbx",
+      "git_sha": "c4076fe32f13f0b96eccdf2a52f60fc635cf4794",
+      "sha256": "0233cd6c99aff830494ec4f1d95b79c6335ff5cc9b8397df1239e3a3f097180d",
+      "bytes": 1342864
+    },
+    {
+      "path": "Assets/Animations/all_animations_max_motextr_xy/f_walk_neutral_01.max.fbx",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xy/f_walk_neutral_01.max.fbx",
+      "git_sha": "c4e604bcbcf46b032533707f2b10a7c4d0b4811c",
+      "sha256": "20238709c689d46f5864aebaa58918cc1233cb9045b24aa4d58cf2752786a73b",
+      "bytes": 993792
+    },
+    {
+      "path": "Assets/Animations/all_animations_max_motextr_static/f_idle_neutral_01.max.fbx",
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/f_idle_neutral_01.max.fbx",
+      "git_sha": "aecf1d0089ccfc0c381d5395294bb1c8fe0e63ae",
+      "sha256": "fd68b33ea9e290dc734ca8c3a71ef5842bb2dfe719853ff84f6336d06d39fdcb",
+      "bytes": 2959360
+    }
+  ],
+  "library": "Microsoft Rocketbox",
+  "license": "MIT",
+  "modifications": [
+    "FBX-to-GLB conversion and canonical bone names",
+    "Retargeted in-place motions retaining source gait and body weight shifts",
+    "PBR roughness conversion and tangent normal preparation",
+    "Selected facial blendshapes retained",
+    "Localized infected skin and clothing maps derived from the same civilian art"
+  ],
+  "packed_files": [
+    {
+      "path": "LICENSE-Microsoft.md",
+      "bytes": 1066,
+      "sha256": "17474e386e0b9e1a700cc3d06b2b0882a2c376d9c6b49c7f8274409b8f8d2352",
+      "git_sha": "9bcfb3ece5301a55d3a41bbd00a029ab27d61d13"
+    },
+    {
+      "path": "contact.glb",
+      "bytes": 5260716,
+      "sha256": "6f32ef9252f09cd14b64f642c02ca9faea7fdc7faffd82bc6fe536cfae99a4a5",
+      "git_sha": "c65e25cc8120267cc97d876e4bbd7beea652e79f"
+    },
+    {
+      "path": "female-body-infected.jpg",
+      "bytes": 261266,
+      "sha256": "ccb7d5e8be864155edcc50629c12acb8af613dfd29c0c640ef45d73441331650",
+      "git_sha": "abb507a01095767cd04509e210295c1c8518db2d"
+    },
+    {
+      "path": "female-head-infected.jpg",
+      "bytes": 996174,
+      "sha256": "8027a28b144e6816321d2a9e46beac68460ea21fa29785b54947e01e7f7a4af2",
+      "git_sha": "9eb1644efac4de6ab4de47ec5aec479f5c94e69e"
+    },
+    {
+      "path": "female.glb",
+      "bytes": 5346308,
+      "sha256": "564573ff1e25dab2b354a4073682b5a5b2ee1012f02e1b87583b78146adef422",
+      "git_sha": "b1c00451ddf916e7b8d413b185114655a4f1247b"
+    },
+    {
+      "path": "motion-info.json",
+      "bytes": 1157,
+      "sha256": "f253a7cef8e7db9478e4d7799789a1fe3a2f9fd708429c260474811517b10d31",
+      "git_sha": "b3e959e112add13a7aeba0f0102ebbd9bfe21ba8"
+    },
+    {
+      "path": "motion.glb",
+      "bytes": 381552,
+      "sha256": "52a8f4e05527cd12c6f120545cfbecfeffb878e354163925e1cb743372b87d70",
+      "git_sha": "575e38dc69436ba043c803ed96ba707970cf3e53"
+    },
+    {
+      "path": "resident-body-infected.jpg",
+      "bytes": 221555,
+      "sha256": "8eb2d21a03663bb688f3bc3a7ca873dc17be3cee3f292a847f4ae5b68de39506",
+      "git_sha": "e5f38b22196485f986b565a96151a7f4b7026f65"
+    },
+    {
+      "path": "resident-head-infected.jpg",
+      "bytes": 800213,
+      "sha256": "d9aa16157130faf39a4df125f04c7234845854af7d417986a5e041095c898f4f",
+      "git_sha": "5346112eb9c2bbd0fb0ee6291045533316acbe62"
+    },
+    {
+      "path": "resident.glb",
+      "bytes": 4781908,
+      "sha256": "ecdebc97f32ea226cc8465a95561bfd6af30f936139c0d1b0bdcc380f3baf315",
+      "git_sha": "dbbfb09d67da37717f1cfbff03b73515cac8004c"
+    },
+    {
+      "path": "worker-body-infected.jpg",
+      "bytes": 235974,
+      "sha256": "b33855752fc21775df62bfbd54089b95c82878d3bf84878f6ff41a4095502416",
+      "git_sha": "b08879e1512d9c05edf10f9eaa96692a566b5f04"
+    },
+    {
+      "path": "worker-head-infected.jpg",
+      "bytes": 971640,
+      "sha256": "ddebb4fd581a15ce2b51d0f7ebb224520cc2ae81b5c45fd510987a64dbfe0a6a",
+      "git_sha": "0a1991b8253643547f154a7b14400854b534c39c"
+    },
+    {
+      "path": "worker.glb",
+      "bytes": 4991212,
+      "sha256": "1ae282e408c48734b07912da92fc8199a46b7debbb5372f6c597d68c9dbd272f",
+      "git_sha": "73bb6e5155305c90dd443d598e7639b1213d8dbc"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-# CASH ON EXIT — Field Build / 03
+# CASH ON EXIT — Field Build / 04
 
 A new bodycam game built around a short private-contract loop. This is an independent implementation alongside the preserved Build 17 adaptation.
 
@@ -18,3 +18,6 @@ Field Build 02 improves the visual foundation with detailed CC0 furniture, corre
 
 
 Field Build 03 restores the earlier bodycam direction with a new equidistant wide lens, asynchronous exposure metering, restrained highlight bloom, desaturated sensor colour, shadow noise and a short motion shutter. Weapon placement is computed in the final lens image so the wider source camera does not lower the gun off screen. First-person material shading prevents the mounted torch from bleaching the nearby gun and gloves. The safehouse and contract side windows now have physical wall openings, glass, recessed reveals, exterior depth and directional daylight. The recorder HUD is quieter and pause retains the camera feed. Existing saves, contracts and training access remain compatible.
+
+
+Field Build 04 replaces the three former human models with four detailed Microsoft Rocketbox civilians and human infected variants. Skin, clothing and normal maps, a shared retargeted motion bank and twenty facial blendshapes support conversations, independent blinks, gaze and varied walking. Infected use injured and unsteady walks with attack anticipation, directional flinches and a grounded procedural collapse. Civilians respond to a drawn weapon with nervous posture and backward steps. Body spacing prevents overlapping crowds. Character art and motion remain credited third-party MIT assets; this pass does not claim bespoke scans or physics ragdolls.

@@ -242,7 +242,7 @@ function depart() {
           "infected",
           new THREE.Vector3(...p),
           "Infected worker",
-          i % 2 ? "female" : "resident",
+          ["worker", "female", "resident"][i % 3],
         );
     }
     ui.toast("Engine off. Your equipment case is in the van.", 4);
@@ -761,7 +761,7 @@ function training(dt) {
           "bot",
           p.clone(),
           "Trainee " + (i + 1),
-          i % 2 ? "female" : "resident",
+          ["worker", "female", "resident"][i % 3],
         ),
       );
     }
@@ -775,7 +775,7 @@ function training(dt) {
               ].clone(),
             index = actors.list.indexOf(a);
           actors.list.splice(index, 1);
-          a.root.removeFromParent();
+          actors.dispose(a);
           actors.add(
             "bot",
             at,
@@ -799,7 +799,7 @@ function training(dt) {
       game.repairsThisWave = 0;
       game.nextWave = 5;
       const n = Math.min(3 + game.wave, 9);
-      for (const a of actors.list) a.root.removeFromParent();
+      for (const a of actors.list) actors.dispose(a);
       actors.list = [];
       if (s.mode === "zombies") {
         game.spawnPending = n;
@@ -814,7 +814,7 @@ function training(dt) {
                 new THREE.Vector3((i % 2) * 0.3, 0, Math.floor(i / 3) * 0.3),
               ),
             "Infected",
-            i % 2 ? "female" : "resident",
+            ["worker", "female", "resident"][i % 3],
           );
       ui.toast("RELEASE " + game.wave + " / " + n + " CONTACTS", 3);
     }
@@ -834,7 +834,7 @@ function training(dt) {
           "infected",
           new THREE.Vector3(w.x, 0, -5.7),
           "Infected worker",
-          game.spawnPending % 2 ? "female" : "resident",
+          ["worker", "female", "resident"][game.spawnPending % 3],
         );
       }
       game.nextWave = 5;

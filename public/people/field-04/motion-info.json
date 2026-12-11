@@ -1,0 +1,73 @@
+[
+  {
+    "name": "idle",
+    "frames": 351,
+    "fps": 30,
+    "duration": 11.666666666666666
+  },
+  {
+    "name": "talk",
+    "frames": 1068,
+    "fps": 30,
+    "duration": 35.56666666666667
+  },
+  {
+    "name": "listen",
+    "frames": 83,
+    "fps": 30,
+    "duration": 2.7333333333333334
+  },
+  {
+    "name": "nervous",
+    "frames": 429,
+    "fps": 30,
+    "duration": 14.266666666666667
+  },
+  {
+    "name": "cough",
+    "frames": 111,
+    "fps": 30,
+    "duration": 3.6666666666666665
+  },
+  {
+    "name": "walk",
+    "frames": 37,
+    "fps": 30,
+    "duration": 1.2,
+    "speed": 1.0117
+  },
+  {
+    "name": "back",
+    "frames": 45,
+    "fps": 30,
+    "duration": 1.4666666666666666,
+    "speed": 0.821
+  },
+  {
+    "name": "infected",
+    "frames": 77,
+    "fps": 30,
+    "duration": 2.533333333333333,
+    "speed": 0.713
+  },
+  {
+    "name": "stumble",
+    "frames": 76,
+    "fps": 30,
+    "duration": 2.5,
+    "speed": 0.8162
+  },
+  {
+    "name": "femaleWalk",
+    "frames": 37,
+    "fps": 30,
+    "duration": 1.2,
+    "speed": 1.2138
+  },
+  {
+    "name": "femaleIdle",
+    "frames": 467,
+    "fps": 30,
+    "duration": 15.533333333333333
+  }
+]

@@ -72,7 +72,7 @@ export class UI {
     if (page === "start") {
       eyebrow = "PRIVATE CONTRACT SERVICES";
       content = `<h1 id="panel-title">CASH<br>ON EXIT.</h1><p class="description">Finish the job. Leave alive. Get paid.</p><div class="actions">${button("Enter safehouse", "enter", true, "Read the brief. Prepare your kit. Head out.")}${button("Controls", "controls")}</div>`;
-      foot = "FIELD BUILD / 03<br>Private contracts. Payment on extraction.";
+      foot = "FIELD BUILD / 04<br>Private contracts. Payment on extraction.";
     }
     if (page === "brief") {
       title = offer.name;

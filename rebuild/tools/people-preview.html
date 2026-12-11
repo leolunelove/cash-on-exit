@@ -1,0 +1,216 @@
+<!doctype html>
+<html>
+  <head>
+    <base href="/" />
+    <meta charset="UTF-8" />
+    <title>Cash on Exit — character review</title>
+    <style>
+      body {
+        margin: 0;
+        background: #131715;
+        color: #e4e5dc;
+        font: 12px monospace;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+      aside {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        max-width: 95vw;
+        background: #0d1410e8;
+        padding: 12px;
+      }
+      button,
+      select {
+        font: inherit;
+        background: #222c24;
+        border: 1px solid #74816b;
+        color: inherit;
+        padding: 7px;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      #status {
+        position: fixed;
+        bottom: 18px;
+        left: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <aside>
+      <select id="person" aria-label="Person">
+        <option value="contact">Caretaker</option>
+        <option value="resident">Resident</option>
+        <option value="worker">Worker</option>
+        <option value="female">Woman</option></select
+      ><select id="motion" aria-label="Motion">
+        <option>idle</option>
+        <option>talk</option>
+        <option>walk</option>
+        <option>infected</option>
+        <option>stumble</option>
+        <option>nervous</option>
+        <option>cough</option></select
+      ><label><input type="checkbox" id="infected" />Infected</label
+      ><label><input type="checkbox" id="threat" />Weapon drawn</label
+      ><button id="closeup">Face close-up</button
+      ><button id="full">Full body</button><button id="hit">Hit reaction</button
+      ><button id="fall">Collapse</button
+      ><button id="reset">Reset person</button>
+    </aside>
+    <div id="status">Loading licensed character art…</div>
+    <script type="module">
+      import * as THREE from "three";
+      import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+      import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+      import { Library } from "/src/library.js";
+      import { Actors } from "/src/actors.js";
+      import {
+        facialPerformance,
+        lookAtPlayer,
+        reactionPose,
+        collapsePose,
+      } from "/src/character-performance.js";
+      const canvas = document.querySelector("canvas"),
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(1);
+      renderer.shadowMap.enabled = true;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.9;
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color("#454c49");
+      scene.add(new THREE.HemisphereLight("#c7d8e2", "#514737", 0.8));
+      const sun = new THREE.DirectionalLight("#e1e4d9", 2.2);
+      sun.position.set(-2, 4, 3);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      scene.add(sun);
+      const rim = new THREE.DirectionalLight("#a9bacd", 1);
+      rim.position.set(2, 2, -2);
+      scene.add(rim);
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.06).texture;
+      scene.environmentIntensity = 0.15;
+      pmrem.dispose();
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(20, 20),
+        new THREE.MeshStandardMaterial({ color: "#555b51", roughness: 0.9 }),
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+      const camera = new THREE.PerspectiveCamera(45, 1, 0.04, 40);
+      camera.position.set(0, 1.45, 2.7);
+      const controls = new OrbitControls(camera, canvas);
+      controls.target.set(0, 1.1, 0);
+      controls.update();
+      const resize = () => {
+        renderer.setSize(innerWidth, innerHeight);
+        camera.aspect = innerWidth / innerHeight;
+        camera.updateProjectionMatrix();
+      };
+      addEventListener("resize", resize);
+      resize();
+      const lib = new Library();
+      await lib.load();
+      const world = {
+        root: new THREE.Group(),
+        doors: [],
+        blocked: () => false,
+        move: (p, x, z) => {
+          p.x += x;
+          p.z += z;
+        },
+      };
+      const actors = new Actors(scene, lib, world, {
+        infected() {},
+        noise() {},
+      });
+      let a,
+        mode = "idle";
+      const $ = (id) => document.getElementById(id);
+      function reset() {
+        actors.clear();
+        a = actors.add(
+          $("infected").checked ? "infected" : "civilian",
+          new THREE.Vector3(),
+          "",
+          $("person").value,
+        );
+        actors.action(a, mode);
+        $("status").textContent =
+          "Actual game assets / shared motion bank / drag to orbit";
+      }
+      $("person").onchange = reset;
+      $("infected").onchange = reset;
+      $("reset").onclick = reset;
+      $("motion").onchange = () => {
+        mode = $("motion").value;
+        a.speaking = mode === "talk";
+        actors.action(a, mode);
+      };
+      $("closeup").onclick = () => {
+        camera.position.set(0.12, 1.64, 0.66);
+        controls.target.set(0, 1.6, 0);
+        controls.update();
+      };
+      $("full").onclick = () => {
+        camera.position.set(0, 1.45, 2.7);
+        controls.target.set(0, 1.1, 0);
+        controls.update();
+      };
+      $("hit").onclick = () =>
+        actors.hit(
+          a,
+          20,
+          new THREE.Vector3(0, 1.5, 0),
+          new THREE.Vector3(0.3, 0, -1).normalize(),
+        );
+      $("fall").onclick = () =>
+        actors.hit(
+          a,
+          200,
+          new THREE.Vector3(0, 1, 0),
+          new THREE.Vector3(0.5, 0, -1).normalize(),
+        );
+      reset();
+      let last = performance.now();
+      function frame(t) {
+        requestAnimationFrame(frame);
+        const dt = Math.min(0.05, (t - last) / 1000);
+        last = t;
+        if ($("threat").checked && !a.dead)
+          actors.update(dt, camera.position, { active: false, drawn: true });
+        else {
+          a.mixer.update(dt);
+          a.phase += dt;
+          facialPerformance(a, dt);
+          if (a.dead) collapsePose(a, dt);
+          else {
+            a.stagger = Math.max(0, a.stagger - dt);
+            reactionPose(a, dt);
+            lookAtPlayer(a, camera.position, 2, dt);
+          }
+        }
+        a.root.updateMatrixWorld(true);
+        const bb = new THREE.Box3().setFromObject(a.root);
+        $("status").textContent =
+          `${a.variant} / ${a.action} / bounds ${bb.min.toArray().map((v) => v.toFixed(2))} → ${bb.max.toArray().map((v) => v.toFixed(2))} / scale ${a.visual.scale.x.toFixed(3)}`;
+        renderer.render(scene, camera);
+      }
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

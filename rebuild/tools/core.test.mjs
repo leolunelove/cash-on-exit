@@ -290,6 +290,11 @@ test("inactive infected remain harmless during the arrival briefing", async () =
       hits++;
     },
   });
+  assert.equal(hits, 0, "an attack must visibly wind up before contact");
+  actors.update(0.35, new THREE.Vector3(0, 0, 0.6), {
+    active: true,
+    onAttack() { hits++; },
+  });
   assert.equal(hits, 1);
 });
 
