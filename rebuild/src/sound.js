@@ -1,4 +1,9 @@
-import { syllablePCM, infectedPCM, spatialMix } from "./sound-design.js";
+import {
+  syllablePCM,
+  infectedPCM,
+  spatialMix,
+  impactPCM,
+} from "./sound-design.js";
 export class Sound {
   constructor() {
     this.ctx = null;
@@ -105,6 +110,18 @@ export class Sound {
         volume: 0.4,
       },
     );
+  }
+  distraction(kind, speed, origin, material = "concrete", blocked = false) {
+    if (!this.ctx || this.muted || this.characterPaused) return;
+    const seed = Math.abs(
+      Math.round(origin.x * 37 + origin.z * 83 + speed * 13),
+    );
+    this.character(impactPCM(kind, speed, material, seed), {
+      origin: origin.clone(),
+      blocked,
+      volume: kind === "bottle" ? 0.8 : 0.68,
+      group: "objects",
+    });
   }
   creature(kind, actor, blocked = false) {
     if (!this.ctx || this.muted || this.characterPaused) return;

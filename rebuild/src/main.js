@@ -15,6 +15,8 @@ import { Actors } from "./actors.js";
 import { Weapon } from "./weapon.js";
 import { Sound } from "./sound.js";
 import { Utterance } from "./utterance.js";
+import { Distractions } from "./distractions.js";
+import { THROWABLES } from "./throw-physics.js";
 import { Session, JOBS, WEAPONS, loadProfile, saveProfile } from "./state.js";
 import { UI, money } from "./ui.js";
 import { clamp, angleDelta } from "./math.js";
@@ -86,6 +88,7 @@ const library = new Library(),
   keys = new Set();
 let weapon,
   actors,
+  distractions,
   game,
   ui,
   trigger = false,
@@ -191,6 +194,7 @@ function fade(action) {
 }
 function reset() {
   sound.stopCharacters();
+  distractions.clear();
   actors.clear();
   world.clear();
   impacts.length = 0;
@@ -213,6 +217,7 @@ function safehouse(title = false) {
   game.accepted = null;
   game.offer = JOBS[game.profile.jobs % JOBS.length];
   player.place(world.safehouse());
+  distractions.stock("safehouse");
   weapon.equip(game.profile.weapon);
   weapon.drawn = false;
   game.session.phase = "safehouse";
@@ -232,6 +237,7 @@ function depart() {
     reset();
     game.session.begin(game.accepted);
     player.place(world.site(game.accepted));
+    distractions.stock("site");
     light.visible = false;
     weapon.equip(game.profile.weapon);
     weapon.drawn = false;
@@ -278,6 +284,7 @@ function startTraining(mode) {
     game.platform = 0;
     game.trainingTime = 0;
     player.place(world.arena(mode));
+    distractions.stock("arena");
     game.exerciseEntry = player.pos.clone();
     light.visible = true;
     weapon.equip(mode === "paintball" ? "marker" : "pistol");
@@ -478,6 +485,7 @@ function offer() {
       );
     };
   if (s.dead || ui.paused || transitioning) return null;
+  if (distractions.busy) return null;
   if (s.phase === "safehouse") {
     for (const [id, x, z, label] of [
       ["brief", 0, -3.3, "Read contract"],
@@ -574,6 +582,16 @@ function offer() {
         window,
       };
   }
+  const loose = distractions.candidate(p);
+  if (loose)
+    return {
+      label: "Pick up " + THROWABLES[loose.kind].name.toLowerCase(),
+      at: loose.mesh.position,
+      use: () => {
+        trigger = aim = false;
+        distractions.pick(loose, p);
+      },
+    };
   const d = world.nearestDoor(p, front);
   if (d) {
     if (d.door.id === "van" && !s.ready)
@@ -612,6 +630,7 @@ function reach(commit) {
   pending = { remaining: 0.3, commit, origin: player.pos.clone() };
 }
 function use() {
+  if (distractions.busy) return;
   if (ui.page === "dialogue") {
     action("talk-next");
     return;
@@ -634,7 +653,13 @@ function splat() {
   while (parent.children.length > 8) parent.firstChild.remove();
 }
 function wipe() {
-  if (game.session.mode !== "paintball" || paintWiping || ui.open) return;
+  if (
+    game.session.mode !== "paintball" ||
+    paintWiping ||
+    ui.open ||
+    distractions.occupied
+  )
+    return;
   paintWiping = true;
   weapon.interact("wipe");
   document.querySelector("#wipe").classList.add("active");
@@ -652,6 +677,11 @@ function wipe() {
 }
 function shoot(held = false) {
   const s = game.session;
+  if (distractions.occupied) {
+    trigger = aim = false;
+    if (!ui.open && !transitioning && !s.dead && !held) distractions.throw();
+    return;
+  }
   if (
     ui.open ||
     transitioning ||
@@ -907,7 +937,8 @@ function tick(now) {
   const s = game.session,
     paused = ui.paused || transitioning || document.hidden;
   player.aiming = aim && weapon.drawn;
-  player.update(dt, keys, paused || s.dead);
+  player.update(dt, keys, paused || s.dead || !!distractions.bending);
+  distractions.update(paused ? 0 : dt, player.pos, { paused });
   sound.listen(player.pos, player.viewYaw, paused);
   if (!paused) {
     world.update(dt, player.pos);
@@ -1007,6 +1038,7 @@ function tick(now) {
       sound.noise(0.25, 0.025, 220);
     }
   }
+  weapon.root.visible = !distractions.occupied;
   weapon.update(paused ? 0 : dt, {
     aim,
     speed: player.speed,
@@ -1097,14 +1129,27 @@ addEventListener("keydown", (e) => {
   if (ui.paused) return;
   keys.add(e.code);
   if (e.code === "Home") player.pitch = 0;
-  if (e.code === "KeyR" && !e.repeat) weapon.reload();
-  if (e.code === "KeyB" && !e.repeat && game.session.ready)
-    weapon.drawn = !weapon.drawn;
+  if (e.code === "KeyR" && !e.repeat && !distractions.occupied) weapon.reload();
+  if (!ui.open && e.code === "KeyG" && !e.repeat) {
+    trigger = aim = false;
+    distractions.throw();
+  }
+  if (!ui.open && e.code === "KeyX" && !e.repeat) {
+    trigger = aim = false;
+    distractions.place(player.pos);
+  }
+  if (e.code === "KeyB" && !e.repeat && game.session.ready) {
+    if (distractions.held) {
+      distractions.restoreDrawn = true;
+      distractions.place(player.pos);
+    } else if (!distractions.busy) weapon.drawn = !weapon.drawn;
+  }
   if (e.code === "KeyF" && !e.repeat) light.visible = !light.visible;
   if (e.code === "KeyV" && !e.repeat) wipe();
   if (
     /^Digit[1-3]$/.test(e.code) &&
     !e.repeat &&
+    !distractions.occupied &&
     ["killhouse", "zombies"].includes(game.session.mode)
   ) {
     weapon.equip(
@@ -1135,6 +1180,14 @@ document.addEventListener("visibilitychange", () => {
     await Promise.all([library.load(), library.surfaces()]);
     weapon = new Weapon(camera, library, sound);
     actors = new Actors(scene, library, world, sound);
+    distractions = new Distractions(
+      world,
+      camera,
+      library,
+      weapon,
+      sound,
+      (kind, at) => actors.noise(kind, at),
+    );
     ui = new UI(action);
     game = {
       profile: loadProfile(),
@@ -1142,6 +1195,7 @@ document.addEventListener("visibilitychange", () => {
       accepted: null,
       offer: JOBS[0],
       weapon,
+      distractions,
       objective,
       heading: () => player.yaw,
       interaction: null,

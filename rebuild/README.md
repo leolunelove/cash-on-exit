@@ -1,4 +1,4 @@
-# CASH ON EXIT — Field Build / 06
+# CASH ON EXIT — Field Build / 07
 
 A new bodycam game built around a short private-contract loop. This is an independent implementation alongside the preserved Build 17 adaptation.
 
@@ -8,7 +8,7 @@ Two original contracts: a quiet debt collection at Ash Court and infected contai
 
 In the standalone download, unzip the folder and double-click **Play Cash on Exit.command**. Keep its Terminal window open while playing. The launcher uses Python 3 and a stable loopback address so browser progress survives restarts.
 
-Controls: WASD move, Shift sprint, hold Ctrl for quiet walking, mouse look, right mouse aim/focus, left mouse fire, R reload, E use/talk/open, hold E extract/rebuild, B holster, F torch, Q/C lean, V wipe paint, Esc pause. When mouse capture fails, right-drag or use left/right and Page Up/Down; Home levels the camera. Kill House and Zombies allow 1/2/3 weapon selection. Shotgun reloads commit one shell at a time and can be interrupted to fire.
+Controls: WASD move, Shift sprint, hold Ctrl for quiet walking, mouse look, right mouse aim/focus, left mouse fire, R reload, E use/talk/open/pick up, left mouse or G throw a held object, X set it down, hold E extract/rebuild, B holster, F torch, Q/C lean, V wipe paint, Esc pause. When mouse capture fails, right-drag or use left/right and Page Up/Down; Home levels the camera. Kill House and Zombies allow 1/2/3 weapon selection. Shotgun reloads commit one shell at a time and can be interrupted to fire.
 
 Dependencies resolve from the parent project's pinned Node packages. Run the bundled Node with the parent Vite CLI and this directory's vite.config.js for local preview. `node rebuild/build.mjs` produces a self-contained rebuild/dist using only the art declared in assets.mjs. The parent build integrates it under /rebuild/ while preserving the previous public build.
 
@@ -27,3 +27,6 @@ Field Build 05 gives conversations original wordless, formant-shaped syllables w
 
 
 Field Build 06 replaces infected omniscient pursuit with sight, hearing, last-known positions and search. Gunshots carry furthest; sprinting, normal walking, quiet steps, doors and barrier repairs each have a different reach. Walls and rotating door leaves reduce hearing range and block sight. Hold Ctrl to move slowly with quieter steps, break sight, and leave them searching a noise location while you reposition. Hearing is independent of M mute. Once the contact briefing is complete, infected can react before you cross the entrance and you can fire from the approach. They can route through doors, pause at a shut leaf and open it without passing through walls. Kill House and Zombies use a fixed entrance release buzzer rather than a live player coordinate. Containment no longer displays an infected direction/range hint.
+
+
+Field Build 07 adds physical glass bottles, empty tins and steel fittings as distractions. Pick up one with E; left mouse or G winds up and releases it from the photographed hand. X bends down and carefully places it. A previous drawn weapon returns after a throw or placement, and picking up cancels a reload without discarding seated shells. Bottles shatter on hard hits; metal bounces, settles and can be recovered. Continuous swept collision tests cover walls, furniture, doors, floor and ceiling, including the eye-to-hand release path so a close wall cannot be bypassed. Impact sounds are original energy-sensitive procedural glass, hollow tin and metal resonances with spatial direction and obstruction. Hearing receives the landing/bounce positions independently of mute. Small props use original authored geometry, fictional worn labels and the existing credited surface maps. They distract rather than inflict damage.

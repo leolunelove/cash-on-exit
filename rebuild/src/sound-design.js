@@ -115,3 +115,55 @@ export function spatialMix(origin, listener, yaw = 0, blocked = false) {
     cutoff: blocked ? 520 : Math.max(1100, 3600 - distance * 130),
   };
 }
+export function impactPCM(
+  kind,
+  speed,
+  material = "concrete",
+  seed = 1,
+  rate = 22050,
+) {
+  const glass = kind === "bottle",
+    heavy = speed > 2.5;
+  const duration = glass && heavy ? 1.05 : kind === "can" ? 0.55 : 0.32;
+  const out = new Float32Array(Math.ceil(duration * rate)),
+    noise = random(seed + 103);
+  const modes = glass
+    ? [1673, 2521, 3417, 4933, 6127]
+    : kind === "can"
+      ? [217, 481, 913, 1523, 2389]
+      : [1427, 2347, 3833, 5219];
+  const damp = material === "wood" ? 0.64 : 1,
+    strength = Math.min(0.85, 0.14 + speed * 0.075);
+  let low = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate,
+      n = noise() * 2 - 1;
+    low += (n - low) * 0.22;
+    let value = (n - low) * Math.exp(-t * (glass ? 65 : 100)) * 0.35;
+    for (let m = 0; m < modes.length; m++) {
+      const onset = glass && heavy && m > 1 ? 0.045 + m * 0.027 : 0;
+      const age = t - onset;
+      if (age >= 0)
+        value +=
+          Math.sin(age * TAU * modes[m] * (1 + (seed % 9) * 0.003)) *
+          Math.exp(
+            -age *
+              (glass ? 10 + m * 2 : kind === "can" ? 12 + m * 5 : 24 + m * 6),
+          ) *
+          (0.22 / (1 + m * 0.45)) *
+          Math.min(1, age / 0.0015);
+    }
+    if (glass && heavy) {
+      const rattle =
+        Math.max(0, Math.sin(t * 143 + seed)) * Math.max(0, Math.sin(t * 71));
+      value += (n - low) * rattle * Math.exp(-t * 4) * 0.18;
+    }
+    out[i] =
+      Math.tanh(value * 2) *
+      strength *
+      damp *
+      Math.min(1, t / 0.0015) *
+      Math.min(1, (duration - t) / 0.025);
+  }
+  return out;
+}

@@ -63,3 +63,8 @@ License: https://polyhaven.com/license and https://creativecommons.org/publicdom
 ## Field Build 05 sound design
 
 The wordless character syllables and infected sound palette are original procedural PCM synthesis in `src/sound-design.js`. They use no recorded voices, speech synthesis services or samples from Animal Crossing, Undertale or another game. Text, facial shapes and sound share the `Utterance` timeline.
+
+
+## Field Build 07 throwable distractions
+
+Bottle, tin, steel fitting and shard geometry and fictional label artwork are original code-authored assets in `distraction-art.js`. The metal normal map is the existing credited Poly Haven surface. Pick-up, hold, throw and placement are new procedural animation over the separately licensed, credited DJMaesen photographed operator rig. Glass, hollow-metal and fitting impacts use original procedural PCM in `sound-design.js`; no new third-party sound recordings are included.

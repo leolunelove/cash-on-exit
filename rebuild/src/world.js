@@ -932,6 +932,7 @@ export class World {
   }
   safehouse() {
     this.clear();
+    this.floorSound = "concrete";
     this.mode = "safehouse";
     this.floor(0, 0, 7, 9, "concrete");
     this.ceiling(0, 0, 7, 9);
@@ -1028,6 +1029,7 @@ export class World {
     this.clear();
     this.mode = "site";
     const industrial = job.id === "clear";
+    this.floorSound = industrial ? "concrete" : "wood";
     this.floor(0, -5, 9, 10, industrial ? "concrete" : "wood");
     this.ceiling(0, -5, 9, 10);
     this.floor(0, 4.7, 11, 9.4, "damagedFloor");
@@ -1330,6 +1332,7 @@ export class World {
   }
   arena(kind) {
     this.clear();
+    this.floorSound = "concrete";
     this.mode = "arena";
     this.floor(0, 0, 12, 14, "damagedFloor");
     this.ceiling(0, 0, 12, 14, 3.45);

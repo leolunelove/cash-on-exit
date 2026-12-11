@@ -1,3 +1,15 @@
+# Field Build 07 — throwable distractions / 11 December 2026
+
+Adds authored glass bottles, tins and steel fittings to the safehouse, job sites and exercises. E picks up one physical object, left mouse or G throws, and X carefully sets it down. The photographed operator rig bends/reaches, closes the fingers, holds the object, draws back, releases and follows through. Prior weapon state returns after completion. Reload cancellation retains ammunition already loaded.
+
+Thrown bodies use sub-stepped swept collisions against solid boxes, rotated door leaves, ground and ceilings. Release is also swept from the eye to the hand so it cannot originate beyond an adjacent wall. Glass shatters on a hard impact; metal bounces, settles and is recoverable. Impact hearing events use copied landing/bounce positions and separate glass/tin/metal ranges. Original spatial impact synthesis combines short transients and damped inharmonic resonances; wood contacts are softer. X placement makes only a nearby quiet sound. Objects do not inflict combat damage.
+
+Native browser review: floor bottle pickup and hand grip, keyboard throw, tin pickup from a table, X placement, recovery, mouse throw, walking to the landed tin and picking it up again, reset while holding, and a Kill House tin throw followed by quiet movement without firing. Production review covered bottle pickup, placement, recovery and throw with no captured console errors or warnings. The mouth/voice, contract and other mode changes from earlier builds remain covered by regression checks. No full manual extraction or full-wave run is claimed.
+
+Validation: 368 retained checks and 55 rebuild checks. New checks exercise high-speed thin-wall impacts, actual rotated door collision, metal bounces/settling, distinct finite impact samples, hearing the landing point, photographed-rig limb lengths and independent state, single pickup/release commit, near-wall release, pause/reset, placement and recovery. One full interaction test follows a real released bottle through impact and verifies that the resulting hearing target is the remote landing point rather than the thrower.
+
+---
+
 # Field Build 06 — hearing and searching / 11 December 2026
 
 Infected acquire targets through an unobstructed vision cone or discrete sound events. Quiet steps, walking, sprinting, doors, firearm reports and barrier repair have separate hearing ranges. Sound origins are copied when emitted; unseen player movement does not move the target. Losing sight leads to investigation and a bounded search. Structural walls and physically rotated door leaves muffle hearing and block vision. Route planning can include a closed doorway while movement still obeys its collision; infected wait at the leaf before opening. Heard targets get enough travel time for narrow corridors and doors.

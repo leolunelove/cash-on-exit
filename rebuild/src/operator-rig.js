@@ -12,6 +12,11 @@ export class OperatorRig {
     parent.add(this.root);
     if (armsOnly) this.root.position.z = -0.4;
     this.model = clone(source.scene);
+    this.fingerRest = new Map();
+    this.model.traverse((n) => {
+      if (n.isBone && /^[LR]_(point|middle|ring|pink|thumb)/.test(n.name))
+        this.fingerRest.set(n.name, n.quaternion.clone());
+    });
     this.holder = new THREE.Group();
     this.holder.add(this.model);
     this.root.add(this.holder);
@@ -75,6 +80,15 @@ export class OperatorRig {
   }
   timeline(time) {
     this.mixer.setTime(time);
+    this.root.updateMatrixWorld(true);
+  }
+  fingerGrip(side, amount) {
+    const prefix = side.toUpperCase() + "_";
+    for (const [name, rest] of this.fingerRest)
+      if (name.startsWith(prefix))
+        this.bones
+          .get(name)
+          .quaternion.slerp(rest, 1 - THREE.MathUtils.clamp(amount, 0, 1));
     this.root.updateMatrixWorld(true);
   }
   updatePistol(reload, shotAge, empty, emptyReload = false) {

@@ -9,6 +9,9 @@ export const NOISES = Object.freeze({
   carbine: { radius: 27, weight: 2.5 },
   shotgun: { radius: 30, weight: 2.8 },
   release: { radius: 28, weight: 1.8 },
+  glass: { radius: 14, weight: 1.9 },
+  clatter: { radius: 10, weight: 1.45 },
+  metal: { radius: 7, weight: 1.15 },
 });
 const point = (p) => ({ x: p.x, z: p.z });
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
