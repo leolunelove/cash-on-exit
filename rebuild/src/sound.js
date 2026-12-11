@@ -179,9 +179,13 @@ export class Sound {
     this.tone(kind === "shotgun" ? 100 : 145, 0.15, 0.32, "triangle", 35);
     setTimeout(() => this.noise(0.18, 0.12, 900), 75);
   }
-  step(material = "floor", run = false) {
-    this.noise(0.09, run ? 0.15 : 0.085, material === "outside" ? 800 : 450);
-    this.tone(90, 0.055, 0.07, "sine", 45);
+  step(material = "floor", run = false, quiet = false) {
+    this.noise(
+      0.09,
+      quiet ? 0.025 : run ? 0.15 : 0.085,
+      material === "outside" ? 800 : 450,
+    );
+    this.tone(90, 0.055, quiet ? 0.018 : 0.07, "sine", 45);
   }
   latch() {
     this.noise(0.13, 0.2, 1700);

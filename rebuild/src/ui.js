@@ -74,7 +74,7 @@ export class UI {
     if (page === "start") {
       eyebrow = "PRIVATE CONTRACT SERVICES";
       content = `<h1 id="panel-title">CASH<br>ON EXIT.</h1><p class="description">Finish the job. Leave alive. Get paid.</p><div class="actions">${button("Enter safehouse", "enter", true, "Read the brief. Prepare your kit. Head out.")}${button("Controls", "controls")}</div>`;
-      foot = "FIELD BUILD / 05<br>Private contracts. Payment on extraction.";
+      foot = "FIELD BUILD / 06<br>Private contracts. Payment on extraction.";
     }
     if (page === "brief") {
       title = offer.name;
@@ -109,7 +109,7 @@ export class UI {
     if (page === "controls") {
       title = "Know your kit";
       eyebrow = "OPERATOR CONTROLS";
-      content = `<dl><dt>Move / sprint</dt><dd>WASD / Shift</dd><dt>Look / aim</dt><dd>Mouse / right mouse</dd><dt>Fire / reload</dt><dd>Left mouse / R</dd><dt>Use / talk / open</dt><dd>E</dd><dt>Draw / holster</dt><dd>B</dd><dt>Extract / rebuild</dt><dd>Hold E</dd><dt>Lean</dt><dd>Q / C</dd><dt>Torch / wipe visor</dt><dd>F / V</dd><dt>Pause / mute</dt><dd>Esc / M</dd></dl><p class="subtle">If mouse capture is unavailable: hold right mouse to look, use left/right to turn, Page Up/Down to look vertically and Home to level your view.<br><br>Shotguns load one shell at a time. Fire interrupts the reload and keeps every shell already loaded.</p><div class="actions">${button("Back", "back", true)}</div>`;
+      content = `<dl><dt>Move / sprint</dt><dd>WASD / Shift</dd><dt>Quiet walk</dt><dd>Hold Ctrl while moving</dd><dt>Look / aim</dt><dd>Mouse / right mouse</dd><dt>Fire / reload</dt><dd>Left mouse / R</dd><dt>Use / talk / open</dt><dd>E</dd><dt>Draw / holster</dt><dd>B</dd><dt>Extract / rebuild</dt><dd>Hold E</dd><dt>Lean</dt><dd>Q / C</dd><dt>Torch / wipe visor</dt><dd>F / V</dd><dt>Pause / mute</dt><dd>Esc / M</dd></dl><p class="subtle">If mouse capture is unavailable: hold right mouse to look, use left/right to turn, Page Up/Down to look vertically and Home to level your view.<br><br>Infected investigate gunshots, doors and footsteps. Ctrl slows and quietens your steps. Break sight and move quietly to leave them searching the last noise. Closed doors muffle sound and delay pursuit.<br><br>Shotguns load one shell at a time. Fire interrupts the reload and keeps every shell already loaded.</p><div class="actions">${button("Back", "back", true)}</div>`;
     }
     if (page === "dialogue") {
       eyebrow = "ON SITE / LOCAL TRANSCRIPT";

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { architecturalBox } from "./surfaces.js";
 import { circleBox, circleDoor, damp } from "./math.js";
+import { crossesBox, crossesDoor } from "./awareness.js";
 const boxGeometry = new THREE.BoxGeometry(1, 1, 1),
   cylinderGeometry = new THREE.CylinderGeometry(1, 1, 1, 12),
   softBox = new RoundedBoxGeometry(1, 1, 1, 2, 0.035);
@@ -162,9 +163,11 @@ export class World {
     let cursor = start;
     const material = this.library.materials.plaster;
     for (const z of openings) {
-      const left = z - width / 2, right = z + width / 2;
+      const left = z - width / 2,
+        right = z + width / 2;
       if (left > cursor) this.wall(x, (cursor + left) / 2, 0.18, left - cursor);
-      const bottom = y - height / 2, top = y + height / 2;
+      const bottom = y - height / 2,
+        top = y + height / 2;
       this.box(x, bottom / 2, z, 0.18, bottom, width, material, true);
       this.box(x, (top + 2.7) / 2, z, 0.18, 2.7 - top, width, material, true);
       cursor = right;
@@ -327,6 +330,32 @@ export class World {
       return true;
     return this.doors.some((d) => d !== ignoreDoor && circleDoor(x, z, r, d));
   }
+  navigationBlocked(x, z, r = 0.23) {
+    // Closed doors are routes that can be forced, never permission to cross walls.
+    return (
+      this.boxes.some(
+        (b) => b.minY < 1.7 && b.maxY > 0.2 && circleBox(x, z, r, b),
+      ) || this.doors.some((d) => d.open && circleDoor(x, z, r, d))
+    );
+  }
+  soundTransmission(from, to) {
+    const walls = this.boxes.filter(
+      (b) =>
+        b.minY < 1.35 &&
+        b.maxY > 1.35 &&
+        b.maxY - b.minY > 1.5 &&
+        crossesBox(from, to, b),
+    ).length;
+    const doors = this.doors.filter((d) => crossesDoor(from, to, d)).length;
+    return Math.max(0.08, 0.56 ** walls * 0.65 ** doors);
+  }
+  sightClear(from, to) {
+    return (
+      !this.boxes.some(
+        (b) => b.minY < 1.35 && b.maxY > 1.35 && crossesBox(from, to, b),
+      ) && !this.doors.some((d) => crossesDoor(from, to, d))
+    );
+  }
   move(pos, dx, dz, r = 0.25) {
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.09));
     for (let i = 0; i < steps; i++) {
@@ -358,7 +387,11 @@ export class World {
       )
       .slice(0, 2);
     for (const light of this.lights) light.castShadow = lit.includes(light);
-    const daylight = [...this.daylights].sort((a, b) => a.position.distanceToSquared(player) - b.position.distanceToSquared(player))[0];
+    const daylight = [...this.daylights].sort(
+      (a, b) =>
+        a.position.distanceToSquared(player) -
+        b.position.distanceToSquared(player),
+    )[0];
     for (const light of this.daylights) light.castShadow = light === daylight;
     for (const item of this.items)
       if (item.lid)
@@ -540,7 +573,16 @@ export class World {
     this.cylinder(0.58, 0.4, 0, 0.016, 0.8, this.mat("#938375", 0.4, 0.55), g);
     this.cylinder(0.58, 0.8, 0, 0.04, 0.05, "#bbb5a7", g);
   }
-  window(x, y, z, width = 1.65, height = 1.2, rotation = 0, blinds = true, opening = false) {
+  window(
+    x,
+    y,
+    z,
+    width = 1.65,
+    height = 1.2,
+    rotation = 0,
+    blinds = true,
+    opening = false,
+  ) {
     const g = new THREE.Group();
     g.position.set(x, y, z);
     g.rotation.y = rotation;
@@ -568,11 +610,30 @@ export class World {
     );
     glass.castShadow = !opening;
     // An exterior wall beyond the opening gives depth and parallax through it.
-    if (opening) this.box(0, 0.15, -2.4, width + 1.4, height + 1.6, 0.16,
-      this.library.materials.brick, false, g);
+    if (opening)
+      this.box(
+        0,
+        0.15,
+        -2.4,
+        width + 1.4,
+        height + 1.6,
+        0.16,
+        this.library.materials.brick,
+        false,
+        g,
+      );
     for (const side of [-1, 1])
-      this.box(side * (width / 2 + 0.04), 0, -0.05, 0.08, height + 0.16, 0.3,
-        this.library.materials.plaster, false, g);
+      this.box(
+        side * (width / 2 + 0.04),
+        0,
+        -0.05,
+        0.08,
+        height + 0.16,
+        0.3,
+        this.library.materials.plaster,
+        false,
+        g,
+      );
     for (const a of [-1, 1]) {
       this.box(
         a * (width / 2 + 0.025),
@@ -1210,7 +1271,14 @@ export class World {
     }
     for (const side of [-1, 1])
       for (const z of [-3.4, -7.8])
-        this.windowLight(side * 5.0, 2.3, z, side * 1.3, z + 1.1, industrial ? 13 : 24);
+        this.windowLight(
+          side * 5.0,
+          2.3,
+          z,
+          side * 1.3,
+          z + 1.1,
+          industrial ? 13 : 24,
+        );
     for (const z of [-1.1, -5.2, -9])
       this.light(0, 2.57, z, industrial ? "#c8d8d2" : "#e7d6b4", 9, 0.7);
     this.light(-2.7, 2.57, -3.2, "#e4d0ad", 13);

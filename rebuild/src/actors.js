@@ -3,6 +3,12 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { Hands } from "./hands.js";
 import { angleDelta, clamp, route, damp } from "./math.js";
 import {
+  NoiseField,
+  newAwareness,
+  seesPlayer,
+  updateAwareness,
+} from "./awareness.js";
+import {
   facialPerformance,
   lookAtPlayer,
   reactionPose,
@@ -18,10 +24,15 @@ export class Actors {
     this.list = [];
     this.ray = new THREE.Raycaster();
     this.nextId = 1;
+    this.hearing = new NoiseField();
   }
   clear() {
     this.list.forEach((a) => this.dispose(a));
     this.list = [];
+    this.hearing.clear();
+  }
+  noise(kind, origin, owner = null) {
+    return this.hearing.emit(kind, origin, owner);
   }
   dispose(a) {
     a.root.removeFromParent();
@@ -97,6 +108,8 @@ export class Actors {
       ticTimer: 2.8 + (this.nextId % 4) * 1.1,
       tic: 0,
       stepDistance: 0,
+      awareness: kind === "infected" ? newAwareness(pos) : null,
+      doorWait: 0,
     };
     root.traverse((n) => {
       if (n.isBone) actor.bones.set(n.name, n);
@@ -215,6 +228,17 @@ export class Actors {
       a.vocal = { time: 0, duration: kind === "death" ? 0.85 : 0.34 };
       a.voiceTimer = 2.5;
       a.tic = 0;
+      // Being struck alerts this person to the incoming direction, not an unseen live position.
+      if (a.awareness) {
+        a.awareness.state = "investigate";
+        a.awareness.target = {
+          x: a.pos.x - direction.x * 3,
+          z: a.pos.z - direction.z * 3,
+        };
+        a.awareness.remaining = 10;
+        a.awareness.reaction = 0;
+        a.repath = 0;
+      }
     }
     if (a.hp <= 0) {
       a.dead = true;
@@ -241,8 +265,20 @@ export class Actors {
         Math.abs(x * cell) < 5.4 &&
         z * cell > -9.7 &&
         z * cell < 9 &&
-        !this.world.blocked(x * cell, z * cell, 0.23);
-    const points = route(grid, toGrid(a.pos), toGrid(goal));
+        !(
+          this.world.navigationBlocked?.(x * cell, z * cell, 0.23) ??
+          this.world.blocked(x * cell, z * cell, 0.23)
+        );
+    const nearest = (p) => {
+      const at = toGrid(p);
+      if (grid(at.x, at.z)) return at;
+      for (let r = 1; r <= 3; r++)
+        for (let x = -r; x <= r; x++)
+          for (let z = -r; z <= r; z++)
+            if (grid(at.x + x, at.z + z)) return { x: at.x + x, z: at.z + z };
+      return at;
+    };
+    const points = route(grid, nearest(a.pos), nearest(goal));
     return points
       .slice(1)
       .map((p) => new THREE.Vector3(p.x * cell, 0, p.z * cell));
@@ -259,6 +295,7 @@ export class Actors {
     } = {},
   ) {
     if (paused) return;
+    this.hearing.update(dt);
     for (const a of this.list) {
       a.mixer.update(dt);
       a.phase += dt;
@@ -276,6 +313,57 @@ export class Actors {
       const delta = player.clone().sub(a.pos),
         distance = Math.hypot(delta.x, delta.z);
       const hostile = a.kind === "infected" || a.kind === "bot";
+      let target = player,
+        pursuit = hostile && active;
+      if (a.awareness) {
+        const brain = a.awareness;
+        const previous = brain.state;
+        if (active) {
+          const clear =
+            this.world.sightClear?.(a.pos, player) ??
+            this.lineOfSight(a, player.clone().setY(1.4));
+          updateAwareness(brain, dt, {
+            position: a.pos,
+            heading: a.root.rotation.y,
+            player,
+            visible: seesPlayer(
+              a.pos,
+              a.root.rotation.y,
+              player,
+              clear,
+              brain.state === "chase",
+            ),
+            events: this.hearing.events,
+            owner: a.id,
+            transmission: (from, to) =>
+              this.world.soundTransmission?.(from, to) ?? 1,
+          });
+        }
+        if (brain.state !== previous) {
+          a.repath = 0;
+          a.path = [];
+          if (previous === "idle" && brain.state !== "idle") {
+            this.sound.creature?.(
+              "call",
+              a,
+              !(
+                this.world.sightClear?.(a.pos, player) ??
+                this.lineOfSight(a, player.clone().setY(1.4))
+              ),
+            );
+            a.vocal = { time: 0, duration: 1.22 };
+            a.voiceTimer = 4.5;
+          }
+        }
+        target = brain.target
+          ? new THREE.Vector3(brain.target.x, 0, brain.target.z)
+          : null;
+        pursuit =
+          active &&
+          !!target &&
+          ["chase", "investigate"].includes(brain.state) &&
+          brain.reaction <= 0;
+      }
       if (a.kind === "infected") {
         a.tic = Math.max(0, a.tic - dt);
         a.ticTimer -= dt;
@@ -301,7 +389,14 @@ export class Actors {
       }
       const before = a.pos.clone();
       let retreating = false,
-        facing = Math.atan2(delta.x, delta.z);
+        facing = a.awareness
+          ? target
+            ? Math.atan2(target.x - a.pos.x, target.z - a.pos.z)
+            : a.awareness.heading + Math.sin(a.phase * 0.32 + a.id) * 0.16
+          : Math.atan2(delta.x, delta.z);
+      if (a.awareness?.state === "search")
+        facing =
+          a.awareness.heading + Math.sin(a.awareness.searchTime * 1.2) * 0.95;
       a.fear = damp(
         a.fear ?? 0,
         !hostile && drawn && distance < 3.2 ? 1 : 0,
@@ -327,6 +422,7 @@ export class Actors {
         } else if (
           distance < 1.12 &&
           a.kind === "infected" &&
+          (!a.awareness || a.awareness.visible) &&
           this.lineOfSight(a, player.clone().setY(1.25))
         ) {
           if (a.attack <= 0 && !a.stagger) {
@@ -344,13 +440,14 @@ export class Actors {
           a.attack = 0.9 + Math.random() * 0.7;
           onAttack(a, mode === "paintball" ? 14 : 11);
           this.sound.noise(0.12, 0.13, 1800);
-        } else if (!a.stagger) {
+        } else if (!a.stagger && pursuit) {
           a.repath -= dt;
           if (a.repath <= 0) {
             a.repath = 0.8 + Math.random() * 0.4;
-            a.path = this.pathTo(a, player);
+            a.path = this.pathTo(a, target);
           }
-          const goal = a.path[0] ?? player,
+          const goal =
+              a.path[0] ?? (a.pos.distanceTo(target) < 0.65 ? target : a.pos),
             v = goal.clone().sub(a.pos).setY(0);
           if (v.length() < 0.23) a.path.shift();
           if (v.length() > 0.1) {
@@ -369,12 +466,37 @@ export class Actors {
             );
             facing = Math.atan2(v.x, v.z);
           }
-          if (before.distanceToSquared(a.pos) < 0.000004) {
+          if (
+            v.length() > 0.1 &&
+            before.distanceToSquared(a.pos) < 0.000004 &&
+            !a.tic
+          ) {
             const door = this.world.doors.find(
-              (d) => !d.open && Math.hypot(d.x - a.pos.x, d.z - a.pos.z) < 1.5,
+              (d) =>
+                !d.open &&
+                Math.hypot(
+                  d.x + Math.cos(d.base) * d.width * 0.5 - a.pos.x,
+                  d.z - Math.sin(d.base) * d.width * 0.5 - a.pos.z,
+                ) < 0.95,
             );
-            if (door) this.world.toggle(door, a.pos);
-          }
+            if (door && a.kind === "infected") {
+              a.doorWait += dt;
+              if (a.doorWait > 1.15) {
+                this.world.toggle(door, a.pos);
+                this.noise(
+                  "door",
+                  {
+                    x: door.x + Math.cos(door.base) * door.width * 0.5,
+                    z: door.z - Math.sin(door.base) * door.width * 0.5,
+                  },
+                  a.id,
+                );
+                this.sound.creature?.("attack", a);
+                a.doorWait = 0;
+                a.repath = 0;
+              }
+            } else if (door) this.world.toggle(door, a.pos);
+          } else a.doorWait = 0;
         }
       } else if (
         !hostile &&
@@ -443,7 +565,9 @@ export class Actors {
         );
       }
       reactionPose(a, dt);
-      lookAtPlayer(a, player, distance, dt);
+      if (!a.awareness || a.awareness.visible)
+        lookAtPlayer(a, player, distance, dt);
+      else if (target) lookAtPlayer(a, target, a.pos.distanceTo(target), dt);
       if ((a.kind === "bot" || a.swing) && a.bones?.size) {
         a.root.updateMatrixWorld(true);
         const rig = { root: a.root, bones: a.bones, aim: Hands.prototype.aim };

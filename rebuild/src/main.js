@@ -278,6 +278,7 @@ function startTraining(mode) {
     game.platform = 0;
     game.trainingTime = 0;
     player.place(world.arena(mode));
+    game.exerciseEntry = player.pos.clone();
     light.visible = true;
     weapon.equip(mode === "paintball" ? "marker" : "pistol");
     weapon.drawn = true;
@@ -418,8 +419,10 @@ function objective() {
           ? new THREE.Vector3(-2.65, 0, -7.7)
           : game.debtor.pos
         : s.kills < 4
-          ? actors.list.find((a) => a.kind === "infected" && !a.dead)?.pos
+          ? null
           : new THREE.Vector3(2.9, 0, -8.9);
+    if (!goal && s.job.id === "clear")
+      hint = "CTRL QUIET WALK · LISTEN BEFORE ENTERING";
     if (goal) {
       const delta = goal.clone().sub(player.pos),
         angle = angleDelta(player.yaw, Math.atan2(-delta.x, -delta.z));
@@ -592,8 +595,12 @@ function offer() {
       at: d.at,
       use: () =>
         reach(() => {
+          const wasOpen = d.door.open;
           world.toggle(d.door, p);
-          sound.door();
+          if (d.door.open !== wasOpen) {
+            sound.door();
+            actors.noise("door", d.at);
+          }
         }),
     };
   }
@@ -649,12 +656,14 @@ function shoot(held = false) {
     ui.open ||
     transitioning ||
     s.dead ||
-    !["inside", "training"].includes(s.phase) ||
+    (!["inside", "training"].includes(s.phase) &&
+      !(s.phase === "entry" && game.briefed)) ||
     paintWiping ||
     (held && !weapon.mag.weapon.auto)
   )
     return;
   if (!weapon.fire()) return;
+  actors.noise(weapon.id, player.pos);
   camera.getWorldDirection(player.forward);
   for (let i = 0; i < (weapon.mag.weapon.pellets ?? 1); i++) {
     const direction = player.forward.clone(),
@@ -841,6 +850,11 @@ function training(dt) {
             ["worker", "female", "resident"][i % 3],
           );
       ui.toast("RELEASE " + game.wave + " / " + n + " CONTACTS", 3);
+      if (s.mode === "killhouse") {
+        // A fixed entry buzzer draws the release into the arena, never to live player coordinates.
+        actors.noise("release", game.exerciseEntry);
+        sound.tone(160, 0.32, 0.1, "triangle", 95);
+      }
     }
   }
   if (s.mode === "zombies" && game.spawnPending > 0) {
@@ -860,6 +874,8 @@ function training(dt) {
           "Infected worker",
           ["worker", "female", "resident"][game.spawnPending % 3],
         );
+        actors.noise("release", game.exerciseEntry);
+        sound.tone(160, 0.14, 0.035, "triangle", 95);
       }
       game.nextWave = 5;
     }
@@ -877,6 +893,7 @@ function training(dt) {
           game.repairsThisWave++;
         }
         sound.latch();
+        actors.noise("repair", { x: w.x, z: w.z });
       }
     }
   } else for (const w of world.windows) w.progress = 0;
@@ -911,7 +928,7 @@ function tick(now) {
       ui.toast(
         s.job.id === "debt"
           ? "Keep this civil. Find Daniel Voss."
-          : "Containment live. Four infected workers remain.",
+          : "Containment live. Sound carries. Hold Ctrl to move quietly.",
         4,
       );
     }
@@ -946,7 +963,7 @@ function tick(now) {
       a.speaking = a.engaged && !weapon.drawn && !game.utterance?.finished;
     }
     actors.update(dt, player.pos, {
-      active: ["inside", "training"].includes(s.phase),
+      active: ["entry", "inside", "training"].includes(s.phase),
       drawn: weapon.drawn,
       mode: s.mode,
       onAttack,
@@ -972,10 +989,15 @@ function tick(now) {
     if (player.speed > 0.4) {
       stepTime -= dt;
       if (stepTime <= 0) {
-        stepTime = player.speed > 2.3 ? 0.32 : 0.48;
+        stepTime = player.quiet ? 0.72 : player.speed > 2.3 ? 0.32 : 0.48;
         sound.step(
           s.phase === "contact" ? "outside" : "floor",
           player.speed > 2.3,
+          player.quiet,
+        );
+        actors.noise(
+          player.quiet ? "quiet" : player.speed > 2.3 ? "sprint" : "walk",
+          player.pos,
         );
       }
     } else stepTime = 0.15;

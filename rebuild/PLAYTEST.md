@@ -1,3 +1,15 @@
+# Field Build 06 — hearing and searching / 11 December 2026
+
+Infected acquire targets through an unobstructed vision cone or discrete sound events. Quiet steps, walking, sprinting, doors, firearm reports and barrier repair have separate hearing ranges. Sound origins are copied when emitted; unseen player movement does not move the target. Losing sight leads to investigation and a bounded search. Structural walls and physically rotated door leaves muffle hearing and block vision. Route planning can include a closed doorway while movement still obeys its collision; infected wait at the leaf before opening. Heard targets get enough travel time for narrow corridors and doors.
+
+Hold Ctrl for quiet walking. Speed and step events use actual travelled distance, so pushing into a wall does not generate phantom footsteps. Sound events remain active when audio is muted. Pre-briefing arrival remains safe; after the briefing, hearing and firearm use are active on the entrance approach. Training uses a fixed release-buzzer location. The exact infected direction/range hint was removed from containment.
+
+Native browser checks: safehouse/workbench access, Kill House release, concealment behind the left cover through 17 seconds, production Ctrl+W input, loud carbine fire followed by an infected approach around cover, pause and resume. Production was left at four contacts, 14/90 carbine ammunition and 100 percent player health; this pass does not claim a confirmed elimination, complete extraction or every-mode run. No captured production console errors or warnings.
+
+Validation: 368 retained checks plus 47 rebuild checks. New tests exercise concealed idle behavior, sound origin snapshots, different step ranges, wall/door occlusion, sight loss, timed search, lures, stimulus priority, event expiry, quiet movement, blocked movement, actual animated infected investigating gunfire, and door waiting/opening with real collision. Deployment and archive checks are recorded beside the Field 06 downloadable package.
+
+---
+
 # Field Build 05 — uncanny conversations / 11 December 2026
 
 Original procedural wordless speech replaces silent dialogue: stable character timbres, text-paced syllables, punctuation rests and mouth shapes share game time. Conversations use a compact lower transcript. Speech stops when threatened, when walking away or leaving the dialogue. Paused or hidden gameplay gates character audio. Infected use spatial breathing, broken calls, shuffling, attack, hurt and death sounds; closed geometry reduces level and high frequencies. Their movement adds brief hesitations and asymmetric neck/torso tics without moving the collider artificially.

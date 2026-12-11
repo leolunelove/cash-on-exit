@@ -42,6 +42,7 @@ export class Player {
         : Number(keys.has("KeyW")) - Number(keys.has("KeyS")),
       side = paused ? 0 : Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
       run = keys.has("ShiftLeft") || keys.has("ShiftRight");
+    this.quiet = keys.has("ControlLeft") || keys.has("ControlRight");
     if (!paused) {
       this.yaw +=
         dt *
@@ -57,7 +58,7 @@ export class Player {
       );
     }
     const normal = Math.max(1, Math.hypot(forward, side)),
-      pace = run ? 3.2 : 1.8,
+      pace = this.quiet ? 0.78 : run ? 3.2 : 1.8,
       dx =
         ((Math.cos(this.yaw) * side - Math.sin(this.yaw) * forward) / normal) *
         pace,
@@ -67,8 +68,9 @@ export class Player {
     this.vel.x = damp(this.vel.x, dx, 13, dt);
     this.vel.y = damp(this.vel.y, dz, 13, dt);
     if (paused) this.vel.set(0, 0);
+    const before = this.pos.clone();
     this.world.move(this.pos, this.vel.x * dt, this.vel.y * dt);
-    this.speed = this.vel.length();
+    this.speed = this.pos.distanceTo(before) / Math.max(0.001, dt);
     this.phase += this.speed * dt * 4.8;
     const intensity = this.reduced ? 0 : Math.min(1, this.speed / 1.8);
     this.lean = damp(
@@ -85,8 +87,14 @@ export class Player {
       -5,
       5,
     );
-    this.shutterYaw = this.reduced || paused ? 0 : clamp(angleDelta(this.lastYaw, this.yaw) * 0.32, -0.017, 0.017);
-    this.shutterPitch = this.reduced || paused ? 0 : clamp((this.pitch - this.lastPitch) * 0.32, -0.012, 0.012);
+    this.shutterYaw =
+      this.reduced || paused
+        ? 0
+        : clamp(angleDelta(this.lastYaw, this.yaw) * 0.32, -0.017, 0.017);
+    this.shutterPitch =
+      this.reduced || paused
+        ? 0
+        : clamp((this.pitch - this.lastPitch) * 0.32, -0.012, 0.012);
     this.lastYaw = this.yaw;
     this.lastPitch = this.pitch;
     this.focus = damp(this.focus, this.aiming ? 1 : 0, 10, dt);

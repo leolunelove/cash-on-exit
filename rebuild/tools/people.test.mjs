@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { Actors } from "../src/actors.js";
+import { World } from "../src/world.js";
 import { collapsePose } from "../src/character-performance.js";
 // Asset-only validation: image pixels are irrelevant to skeleton math.
 globalThis.self = globalThis;
@@ -210,6 +211,7 @@ test("infected sounds use the actual actor and wall obstruction, with brief grou
   a.voiceTimer = 0;
   a.ticTimer = 0;
   const player = new THREE.Vector3(0, 0, 4);
+  system.noise("door", player);
   system.update(0.05, player);
   assert.equal(sounds.length, 1);
   assert.equal(sounds[0].source, a);
@@ -229,4 +231,53 @@ test("infected sounds use the actual actor and wall obstruction, with brief grou
     1,
     "no per-frame sound spam",
   );
+});
+
+test("a real infected rig holds when concealed, investigates a recorded gunshot and never follows an unseen moving player", async () => {
+  const { system, a } = await actor("worker", "infected");
+  system.lineOfSight = () => false;
+  const player = new THREE.Vector3(-3, 0, 3);
+  for (let i = 0; i < 30; i++) system.update(0.05, player);
+  assert.equal(a.awareness.state, "idle");
+  assert.ok(a.pos.length() < 0.001);
+  system.noise("pistol", new THREE.Vector3(3, 0, 0));
+  for (let i = 0; i < 30; i++) {
+    player.x -= 0.03;
+    system.update(0.05, player);
+  }
+  assert.equal(a.awareness.state, "investigate");
+  assert.deepEqual(a.awareness.target, { x: 3, z: 0 });
+  assert.ok(a.pos.x > 0.15 && Math.abs(a.pos.z) < 0.3);
+});
+
+test("an investigating infected routes through the doorway, waits at the closed leaf and opens it without crossing the wall", async () => {
+  const { system, a } = await actor("worker", "infected");
+  const w = new World(new THREE.Scene(), {
+    materials: { plaster: new THREE.MeshStandardMaterial() },
+  });
+  w.mode = "site";
+  w.wall(-1.5, 0, 3, 0.15);
+  w.wall(2.62, 0, 3, 0.15);
+  const door = w.doorway(0, 0, "z", 1.12);
+  w.sightClear = () => false;
+  system.world = w;
+  a.pos.set(0.5, 0, -2);
+  a.awareness.home = { x: 0.5, z: -2 };
+  a.ticTimer = 100;
+  const player = new THREE.Vector3(4, 0, 2);
+  system.noise("pistol", new THREE.Vector3(0.5, 0, 2));
+  let waited = false;
+  for (let i = 0; i < 180; i++) {
+    w.update(0.05, player);
+    system.update(0.05, player);
+    if (!door.open && a.doorWait > 0.25) waited = true;
+    if (!door.open) assert.ok(a.pos.z < -0.2, "closed leaf cannot be crossed");
+    assert.ok(
+      a.pos.x > 0.1 && a.pos.x < 1.02,
+      "use the aperture, not the wall",
+    );
+  }
+  assert.ok(waited, "pursuit should hesitate and work the door");
+  assert.equal(door.open, true);
+  assert.ok(a.pos.z > 0.2, "the infected must actually enter after opening");
 });
