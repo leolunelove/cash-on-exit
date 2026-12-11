@@ -200,3 +200,33 @@ test("crowd separation cannot squeeze the front infected inside the player", asy
   for (const person of system.list)
     assert.ok(Math.hypot(person.pos.x, person.pos.z) >= 0.97);
 });
+
+test("infected sounds use the actual actor and wall obstruction, with brief grounded hesitation", async () => {
+  const { system, a } = await actor("worker", "infected");
+  const sounds = [];
+  system.sound.creature = (kind, source, blocked) =>
+    sounds.push({ kind, source, blocked });
+  system.lineOfSight = () => false;
+  a.voiceTimer = 0;
+  a.ticTimer = 0;
+  const player = new THREE.Vector3(0, 0, 4);
+  system.update(0.05, player);
+  assert.equal(sounds.length, 1);
+  assert.equal(sounds[0].source, a);
+  assert.equal(sounds[0].blocked, true);
+  assert.ok(["call", "breath"].includes(sounds[0].kind));
+  assert.equal(a.tic, 0.42);
+  assert.ok(a.pos.length() < 0.001, "hesitation must not move the collider");
+  for (let i = 0; i < 15; i++) system.update(0.05, player);
+  assert.ok(
+    a.pos.z > 0.1 && a.pos.z < 0.8,
+    "approach resumes without a teleport or lunge",
+  );
+  const b = bounds(a.root);
+  assert.ok(b.min.y > -0.2 && b.max.y < 2.2);
+  assert.equal(
+    sounds.filter((s) => s.kind !== "step").length,
+    1,
+    "no per-frame sound spam",
+  );
+});

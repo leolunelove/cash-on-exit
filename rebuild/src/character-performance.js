@@ -23,12 +23,15 @@ export function facialPerformance(a, dt) {
   const blink = a.dead
     ? 0.45
     : Math.max(0, Math.sin(Math.min(1, cycle / 0.17) * Math.PI)) ** 2;
-  const syllable = Math.max(
-    0,
-    Math.sin(a.phase * 9.7) * Math.sin(a.phase * 3.1),
-  );
+  const syllable = a.speech?.open ?? 0;
   const talking = a.speaking && !a.dead ? 1 : 0;
-  const phoneme = Math.floor(a.phase * 5.4 + (a.id ?? 0)) % 5;
+  const phoneme = a.speech?.phoneme ?? 0;
+  const vocal = a.vocal
+    ? Math.max(
+        0,
+        Math.sin(Math.PI * Math.min(1, a.vocal.time / a.vocal.duration)),
+      )
+    : 0;
   const values = {
     blink_left: Math.max(blink, hurt * 0.75),
     blink_right: Math.max(blink * 0.97, hurt * 0.68),
@@ -40,9 +43,9 @@ export function facialPerformance(a, dt) {
     jaw_open: a.dead
       ? 0.13
       : a.kind === "infected"
-        ? 0.15 + 0.025 * Math.sin(a.phase * 2)
-        : talking * (0.06 + syllable * 0.2),
-    mouth_close: talking && phoneme === 0 ? 0.18 : 0,
+        ? 0.1 + vocal * 0.2 + 0.018 * Math.sin(a.phase * 2)
+        : talking * syllable * 0.28,
+    mouth_close: talking && phoneme === 0 ? syllable * 0.18 : 0,
     mouth_funnel: talking && phoneme === 4 ? syllable * 0.2 : 0,
     smile_left: talking && !fear ? 0.035 : 0,
     smile_right: talking && !fear ? 0.025 : 0,
@@ -57,7 +60,7 @@ export function facialPerformance(a, dt) {
     "viseme_e",
     "viseme_o",
   ].entries())
-    values[name] = talking && i === phoneme ? 0.09 + syllable * 0.23 : 0;
+    values[name] = talking && i === phoneme ? syllable * 0.32 : 0;
   for (const face of a.faces ?? [])
     for (const [name, value] of Object.entries(values)) {
       const index = face.morphTargetDictionary[name];
@@ -78,7 +81,18 @@ export function lookAtPlayer(a, player, distance, dt) {
   const target = player.clone().setY(1.57).sub(at);
   const yaw = Math.atan2(target.x, target.z);
   const relative = clamp(angleDelta(a.root.rotation.y, yaw), -0.65, 0.65);
-  a.lookYaw = damp(a.lookYaw ?? 0, relative, a.speaking ? 10 : 6, dt);
+  const glance =
+    a.kind === "infected"
+      ? Math.sin(a.phase * 0.91 + a.id) * 0.075
+      : a.engaged && !a.speaking
+        ? Math.sin(a.phase * 1.6) * 0.045
+        : 0;
+  a.lookYaw = damp(
+    a.lookYaw ?? 0,
+    relative + glance,
+    a.speaking ? 10 : a.kind === "infected" ? 3.5 : 6,
+    dt,
+  );
   a.lookPitch = damp(
     a.lookPitch ?? 0,
     clamp(Math.atan2(target.y, Math.hypot(target.x, target.z)), -0.22, 0.22),
@@ -126,6 +140,31 @@ export function reactionPose(a, dt) {
       Math.sin(a.phase * 2.15 + a.id) * 0.025,
     );
     rotateBoneWorld(a.bones.get("spine_01"), right, 0.055);
+    const tic = a.tic > 0 ? Math.sin(Math.PI * Math.min(1, a.tic / 0.42)) : 0;
+    rotateBoneWorld(
+      a.bones.get("neck_01"),
+      forward,
+      (Math.sin(a.phase * 0.7 + a.id) * 0.045 + tic * 0.13) *
+        (a.id % 2 ? 1 : -1),
+    );
+    rotateBoneWorld(a.bones.get("spine_03"), right, tic * -0.055);
+    if (a.vocal)
+      rotateBoneWorld(
+        a.bones.get("spine_02"),
+        right,
+        Math.sin(Math.PI * Math.min(1, a.vocal.time / a.vocal.duration)) *
+          0.045,
+      );
+  } else {
+    a.response = Math.max(0, (a.response ?? 0) - dt * 1.5);
+    const nod = Math.sin((1 - a.response) * Math.PI * 2) * a.response * 0.065;
+    if (a.response > 0) rotateBoneWorld(a.bones.get("neck_01"), right, nod);
+    if (a.speaking && a.speech)
+      rotateBoneWorld(
+        a.bones.get("spine_03"),
+        forward,
+        Math.sin(a.phase * 1.8) * a.speech.accent * 0.018,
+      );
   }
   if (a.impact) {
     a.impact.time += dt;

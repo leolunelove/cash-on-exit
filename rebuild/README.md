@@ -1,4 +1,4 @@
-# CASH ON EXIT — Field Build / 04
+# CASH ON EXIT — Field Build / 05
 
 A new bodycam game built around a short private-contract loop. This is an independent implementation alongside the preserved Build 17 adaptation.
 
@@ -21,3 +21,6 @@ Field Build 03 restores the earlier bodycam direction with a new equidistant wid
 
 
 Field Build 04 replaces the three former human models with four detailed Microsoft Rocketbox civilians and human infected variants. Skin, clothing and normal maps, a shared retargeted motion bank and twenty facial blendshapes support conversations, independent blinks, gaze and varied walking. Infected use injured and unsteady walks with attack anticipation, directional flinches and a grounded procedural collapse. Civilians respond to a drawn weapon with nervous posture and backward steps. Body spacing prevents overlapping crowds. Character art and motion remain credited third-party MIT assets; this pass does not claim bespoke scans or physics ragdolls.
+
+
+Field Build 05 gives conversations original wordless, formant-shaped syllables with stable character tones, punctuation pauses and a shared text/audio/facial clock. Acknowledge once to reveal a line and again to continue. A drawn weapon interrupts speech until holstered; walking away cancels it. The lower transcript leaves faces visible. Listening glances, small nods and accent-driven movement accompany the existing gestures. Infected now breathe, choke, drag their feet and make broken calls from their own positions, with distance, stereo direction and door obstruction. Attack, injury and death sounds accompany the action; brief gait hesitations and asymmetric neck movements retain human proportions and collision. No recorded or intelligible generated voices are used. M mutes the game.

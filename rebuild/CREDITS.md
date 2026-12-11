@@ -58,3 +58,8 @@ The following Poly Haven source models are packed with Meshoptimizer gltfpack 1.
 | School Chair 01 | Ethan Place | https://polyhaven.com/a/SchoolChair_01 |
 
 License: https://polyhaven.com/license and https://creativecommons.org/publicdomain/zero/1.0/.
+
+
+## Field Build 05 sound design
+
+The wordless character syllables and infected sound palette are original procedural PCM synthesis in `src/sound-design.js`. They use no recorded voices, speech synthesis services or samples from Animal Crossing, Undertale or another game. Text, facial shapes and sound share the `Utterance` timeline.

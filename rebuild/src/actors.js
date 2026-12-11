@@ -93,6 +93,10 @@ export class Actors {
       path: [],
       repath: 0,
       speed: kind === "infected" ? 0.85 : 1.35,
+      voiceTimer: 1.2 + (this.nextId % 5) * 0.71,
+      ticTimer: 2.8 + (this.nextId % 4) * 1.1,
+      tic: 0,
+      stepDistance: 0,
     };
     root.traverse((n) => {
       if (n.isBone) actor.bones.set(n.name, n);
@@ -205,6 +209,13 @@ export class Actors {
     };
     this.world.move(a.pos, direction.x * 0.055, direction.z * 0.055, 0.22);
     a.swing = null;
+    if (a.kind === "infected") {
+      const kind = a.hp <= 0 ? "death" : "hurt";
+      this.sound.creature?.(kind, a);
+      a.vocal = { time: 0, duration: kind === "death" ? 0.85 : 0.34 };
+      a.voiceTimer = 2.5;
+      a.tic = 0;
+    }
     if (a.hp <= 0) {
       a.dead = true;
       beginCollapse(a, direction);
@@ -251,6 +262,10 @@ export class Actors {
     for (const a of this.list) {
       a.mixer.update(dt);
       a.phase += dt;
+      if (a.vocal) {
+        a.vocal.time += dt;
+        if (a.vocal.time >= a.vocal.duration) a.vocal = null;
+      }
       facialPerformance(a, dt);
       if (a.dead) {
         collapsePose(a, dt);
@@ -261,6 +276,29 @@ export class Actors {
       const delta = player.clone().sub(a.pos),
         distance = Math.hypot(delta.x, delta.z);
       const hostile = a.kind === "infected" || a.kind === "bot";
+      if (a.kind === "infected") {
+        a.tic = Math.max(0, a.tic - dt);
+        a.ticTimer -= dt;
+        if (
+          active &&
+          a.ticTimer <= 0 &&
+          distance > 1.6 &&
+          !a.stagger &&
+          !a.swing
+        ) {
+          a.tic = 0.42;
+          a.ticTimer = 3.5 + ((a.id * 1.73 + a.phase) % 3.7);
+        }
+        a.voiceTimer -= dt;
+        if (distance < 11 && a.voiceTimer <= 0 && !a.swing && !a.stagger) {
+          const blocked = !this.lineOfSight(a, player.clone().setY(1.4));
+          const kind =
+            (a.id + Math.floor(a.phase)) % 3 === 0 ? "call" : "breath";
+          this.sound.creature?.(kind, a, blocked);
+          a.vocal = { time: 0, duration: kind === "call" ? 1.22 : 0.92 };
+          a.voiceTimer = 3.8 + ((a.id * 1.37 + a.phase) % 4.3);
+        }
+      }
       const before = a.pos.clone();
       let retreating = false,
         facing = Math.atan2(delta.x, delta.z);
@@ -280,7 +318,6 @@ export class Actors {
               this.lineOfSight(a, player.clone().setY(1.25))
             ) {
               onAttack(a, 15);
-              this.sound.infected?.();
             }
           }
           if (a.swing.time > 0.78) {
@@ -292,7 +329,12 @@ export class Actors {
           a.kind === "infected" &&
           this.lineOfSight(a, player.clone().setY(1.25))
         ) {
-          if (a.attack <= 0 && !a.stagger) a.swing = { time: 0, struck: false };
+          if (a.attack <= 0 && !a.stagger) {
+            a.swing = { time: 0, struck: false };
+            this.sound.creature?.("attack", a);
+            a.vocal = { time: 0, duration: 0.47 };
+            a.voiceTimer = 2.8;
+          }
         } else if (
           a.kind === "bot" &&
           distance < 7 &&
@@ -315,7 +357,9 @@ export class Actors {
             v.normalize();
             const irregular =
               a.kind === "infected"
-                ? 0.86 + 0.14 * Math.sin(a.phase * 4.6 + a.id)
+                ? a.tic > 0.19
+                  ? 0
+                  : 0.75 + 0.25 * Math.sin(a.phase * 4.6 + a.id)
                 : 1;
             this.world.move(
               a.pos,
@@ -348,6 +392,17 @@ export class Actors {
       }
       const actualSpeed = before.distanceTo(a.pos) / Math.max(0.001, dt),
         moved = actualSpeed > 0.025;
+      if (a.kind === "infected" && moved && distance < 9) {
+        a.stepDistance += before.distanceTo(a.pos);
+        if (a.stepDistance > 0.68) {
+          a.stepDistance %= 0.68;
+          this.sound.creature?.(
+            "step",
+            a,
+            !this.lineOfSight(a, player.clone().setY(1.4)),
+          );
+        }
+      }
       a.root.rotation.y +=
         angleDelta(a.root.rotation.y, facing) *
         (1 - Math.exp(-dt * (moved ? 6 : 2.2)));
@@ -361,7 +416,7 @@ export class Actors {
             : a.variant === "female"
               ? "femaleWalk"
               : "walk"
-        : a.speaking
+        : a.speaking && a.fear < 0.3
           ? "talk"
           : a.kind === "infected"
             ? "cough"

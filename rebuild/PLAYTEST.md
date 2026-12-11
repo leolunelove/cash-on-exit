@@ -1,3 +1,13 @@
+# Field Build 05 — uncanny conversations / 11 December 2026
+
+Original procedural wordless speech replaces silent dialogue: stable character timbres, text-paced syllables, punctuation rests and mouth shapes share game time. Conversations use a compact lower transcript. Speech stops when threatened, when walking away or leaving the dialogue. Paused or hidden gameplay gates character audio. Infected use spatial breathing, broken calls, shuffling, attack, hurt and death sounds; closed geometry reduces level and high frequencies. Their movement adds brief hesitations and asymmetric neck/torso tics without moving the collider artificially.
+
+Native browser checks covered accepting the containment contract, van weapon pickup and exit, approaching security, partial text reveal and facial/hand gestures, drawing the pistol to interrupt the line, holstering to resume, E-to-reveal/continue, and walking away to cancel. The production build was exercised from workbench to Kill House: four contacts became three after a carbine elimination with the player at 100 percent health. No captured console errors or warnings in either session. This pass does not claim a complete contract extraction or all-mode run.
+
+Validation: 368 retained checks and 37 independent rebuild checks, including text/audio/face timing, punctuation rests, reveal cancellation, slow-frame sound queue behavior, procedural sample bounds, spatial obstruction, facial settling, and infected sound origin and collision-safe hesitation. The live deployment record beside the ZIP records file hash verification.
+
+---
+
 # Field Build 04 — people and infected / 11 December 2026
 
 Replaces the NPC and infected art with four separately licensed human characters, source facial shapes and retargeted body motion. New asset checks exercise fresh compressed-model bounds, face/fabric material separation, facial controls, gait/conversation pose integrity on every body, attack anticipation and obstruction, collision-safe hit response and settled collapse height. A source-only character review page supports close-up, gait, expression, hit and collapse inspection; it is excluded from the production build.

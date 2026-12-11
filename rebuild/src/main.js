@@ -14,6 +14,7 @@ import { Player } from "./camera.js";
 import { Actors } from "./actors.js";
 import { Weapon } from "./weapon.js";
 import { Sound } from "./sound.js";
+import { Utterance } from "./utterance.js";
 import { Session, JOBS, WEAPONS, loadProfile, saveProfile } from "./state.js";
 import { UI, money } from "./ui.js";
 import { clamp, angleDelta } from "./math.js";
@@ -133,7 +134,10 @@ function resize() {
   camera.fov = sourceFov(camera.aspect);
   camera.updateProjectionMatrix();
   sensor.uniforms.uAspect.value = w / h;
-  sensor.uniforms.uResolution.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
+  sensor.uniforms.uResolution.value.set(
+    w * renderer.getPixelRatio(),
+    h * renderer.getPixelRatio(),
+  );
 }
 addEventListener("resize", resize);
 resize();
@@ -152,14 +156,24 @@ function lockMouse() {
   canvas.focus({ preventScroll: true });
 }
 function open(page) {
+  if (ui.page === "dialogue" && page !== "dialogue") endConversation();
   keys.clear();
   trigger = aim = false;
   ui.show(page, game);
   if (document.pointerLockElement === canvas) document.exitPointerLock();
 }
 function close(capture = true) {
+  if (ui.page === "dialogue") endConversation();
   ui.close();
   if (capture) lockMouse();
+}
+function endConversation() {
+  sound.stopCharacters("dialogue");
+  if (game.dialogueActor) {
+    game.dialogueActor.speech = null;
+    game.dialogueActor.engaged = game.dialogueActor.speaking = false;
+  }
+  game.utterance = null;
 }
 function fade(action) {
   if (transitioning) return;
@@ -176,6 +190,7 @@ function fade(action) {
   }, 250);
 }
 function reset() {
+  sound.stopCharacters();
   actors.clear();
   world.clear();
   impacts.length = 0;
@@ -190,6 +205,7 @@ function reset() {
   game.debtor = null;
   game.dialogueActor = null;
   game.dialogueFinal = false;
+  game.utterance = null;
 }
 function safehouse(title = false) {
   reset();
@@ -279,11 +295,14 @@ function startTraining(mode) {
   });
 }
 function conversation(actor, line, final, after) {
+  sound.stopCharacters("dialogue");
   game.dialogueActor = actor;
   game.speaker = actor.name;
   game.line = line;
   game.dialogueFinal = final;
   game.afterDialogue = after;
+  game.utterance = new Utterance(line, actor.name + ":" + actor.variant);
+  actor.response = 0.35;
   open("dialogue");
 }
 function contactTalk() {
@@ -333,7 +352,12 @@ function action(a) {
   }
   if (a === "back") open(game.controlsFrom === "start" ? "start" : "pause");
   if (a === "talk-next") {
-    game.afterDialogue?.();
+    if (weapon.drawn) ui.toast("Holster your weapon to continue.", 2);
+    else if (game.utterance && !game.utterance.finished) {
+      game.utterance.finish();
+      sound.stopCharacters("dialogue");
+      if (game.dialogueActor) game.dialogueActor.response = 1;
+    } else game.afterDialogue?.();
   }
   if (a === "retry") {
     if (game.session.mode === "contracts") {
@@ -867,6 +891,7 @@ function tick(now) {
     paused = ui.paused || transitioning || document.hidden;
   player.aiming = aim && weapon.drawn;
   player.update(dt, keys, paused || s.dead);
+  sound.listen(player.pos, player.viewYaw, paused);
   if (!paused) {
     world.update(dt, player.pos);
     if (pending) {
@@ -903,8 +928,23 @@ function tick(now) {
       close(false);
     if (ui.page === "kit" && distance(new THREE.Vector3(-2.5, 0, -0.4)) > 2.7)
       close(false);
-    for (const a of actors.list)
-      a.speaking = ui.page === "dialogue" && game.dialogueActor === a;
+    if (ui.page === "dialogue" && game.utterance) {
+      const line = game.utterance,
+        actor = game.dialogueActor;
+      const wasDone = line.finished;
+      if (!weapon.drawn)
+        line.advance(dt, (cue, tone) =>
+          sound.syllable(cue, tone, actor.pos, actor.fear),
+        );
+      else sound.stopCharacters("dialogue");
+      if (!wasDone && line.finished) actor.response = 1;
+      ui.dialogue(line, weapon.drawn, game.dialogueFinal);
+    }
+    for (const a of actors.list) {
+      a.engaged = ui.page === "dialogue" && game.dialogueActor === a;
+      a.speech = a.engaged && !weapon.drawn ? game.utterance?.pose : null;
+      a.speaking = a.engaged && !weapon.drawn && !game.utterance?.finished;
+    }
     actors.update(dt, player.pos, {
       active: ["inside", "training"].includes(s.phase),
       drawn: weapon.drawn,
@@ -940,10 +980,6 @@ function tick(now) {
       }
     } else stepTime = 0.15;
     ambientTime -= dt;
-    if (s.phase === "inside" && s.job.id === "clear" && ambientTime <= 0) {
-      ambientTime = 5 + Math.random() * 4;
-      sound.infected();
-    }
     if (s.phase === "inside" && s.job.id === "debt" && ambientTime <= 0) {
       ambientTime = 10 + Math.random() * 8;
       sound.noise(0.25, 0.025, 220);
@@ -961,7 +997,8 @@ function tick(now) {
     document.querySelector("#crosshair").classList.remove("hit");
   sensor.uniforms.uTime.value = elapsed;
   sensor.uniforms.uHalf.value = lensHalf(camera.aspect, player.focus);
-  sensor.uniforms.uSourceTan.value = Math.tan(camera.fov * Math.PI / 360) * camera.aspect;
+  sensor.uniforms.uSourceTan.value =
+    Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
   sensor.uniforms.uExposure.value = meter.exposure;
   sensor.uniforms.uVelocity.value.set(player.shutterYaw, player.shutterPitch);
   sensor.uniforms.uHurt.value *= Math.exp(-dt * 4);

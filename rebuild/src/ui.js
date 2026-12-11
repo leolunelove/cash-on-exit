@@ -48,11 +48,13 @@ export class UI {
   close() {
     this.page = null;
     this.panel.hidden = true;
+    delete this.panel.dataset.page;
     delete document.body.dataset.menu;
     document.querySelector("#rec-state").textContent = "REC";
   }
   show(page, game) {
     this.page = page;
+    this.panel.dataset.page = page;
     this.modal = !["brief", "kit", "dialogue"].includes(page);
     document.body.dataset.menu = this.modal ? page : "station";
     this.panel.hidden = false;
@@ -72,7 +74,7 @@ export class UI {
     if (page === "start") {
       eyebrow = "PRIVATE CONTRACT SERVICES";
       content = `<h1 id="panel-title">CASH<br>ON EXIT.</h1><p class="description">Finish the job. Leave alive. Get paid.</p><div class="actions">${button("Enter safehouse", "enter", true, "Read the brief. Prepare your kit. Head out.")}${button("Controls", "controls")}</div>`;
-      foot = "FIELD BUILD / 04<br>Private contracts. Payment on extraction.";
+      foot = "FIELD BUILD / 05<br>Private contracts. Payment on extraction.";
     }
     if (page === "brief") {
       title = offer.name;
@@ -110,10 +112,10 @@ export class UI {
       content = `<dl><dt>Move / sprint</dt><dd>WASD / Shift</dd><dt>Look / aim</dt><dd>Mouse / right mouse</dd><dt>Fire / reload</dt><dd>Left mouse / R</dd><dt>Use / talk / open</dt><dd>E</dd><dt>Draw / holster</dt><dd>B</dd><dt>Extract / rebuild</dt><dd>Hold E</dd><dt>Lean</dt><dd>Q / C</dd><dt>Torch / wipe visor</dt><dd>F / V</dd><dt>Pause / mute</dt><dd>Esc / M</dd></dl><p class="subtle">If mouse capture is unavailable: hold right mouse to look, use left/right to turn, Page Up/Down to look vertically and Home to level your view.<br><br>Shotguns load one shell at a time. Fire interrupts the reload and keeps every shell already loaded.</p><div class="actions">${button("Back", "back", true)}</div>`;
     }
     if (page === "dialogue") {
-      eyebrow = "ON SITE / CONVERSATION";
+      eyebrow = "ON SITE / LOCAL TRANSCRIPT";
       title = game.speaker;
-      content = `<p class="description">${escape(game.line)}</p><div class="actions">${button(game.dialogueFinal ? "Understood" : "Continue", "talk-next", true)}</div>`;
-      foot = "E to acknowledge. Walk away to end the conversation.";
+      content = `<p class="description transcript"><span class="transcript-space" aria-hidden="true">${escape(game.line)}</span><span data-dialogue-copy></span></p><div class="conversation-controls"><span data-dialogue-state>LISTENING</span><button data-action="talk-next">Read line <kbd>E</kbd></button></div>`;
+      foot = "Walk away to end the conversation.";
     }
     if (page === "settled") {
       title = "Contract settled";
@@ -137,6 +139,33 @@ export class UI {
     this.panel.innerHTML = `<section class="sheet" tabindex="-1"><header><div><span class="eyebrow">${escape(eyebrow)}</span>${title ? `<h2 id="panel-title">${escape(title)}</h2>` : ""}</div>${["brief", "kit"].includes(page) ? '<button class="close" data-action="close" aria-label="Close panel">×</button>' : ""}</header>${content}${foot ? `<p class="subtle">${foot}</p>` : ""}</section>`;
     this.panel.querySelector(".sheet").focus({ preventScroll: true });
     this.panel.scrollTop = 0;
+  }
+  dialogue(line, threatened, final) {
+    if (this.page !== "dialogue") return;
+    const copy = this.panel.querySelector("[data-dialogue-copy]");
+    const visible = line.text.slice(0, line.cursor);
+    if (copy.textContent !== visible) copy.textContent = visible;
+    this.panel.dataset.speaking = String(!threatened && !line.finished);
+    const state = this.panel.querySelector("[data-dialogue-state]");
+    const status = threatened
+      ? "LOWER YOUR WEAPON"
+      : line.finished
+        ? "AWAITING RESPONSE"
+        : "LOCAL TRANSCRIPT";
+    if (state.textContent !== status) state.textContent = status;
+    const button = this.panel.querySelector('[data-action="talk-next"]');
+    const label = threatened
+      ? "Holster weapon"
+      : !line.finished
+        ? "Read line"
+        : final
+          ? "Understood"
+          : "Continue";
+    if (button.dataset.label !== label) {
+      button.dataset.label = label;
+      button.innerHTML = `${label} <kbd>${threatened ? "B" : "E"}</kbd>`;
+    }
+    button.disabled = threatened;
   }
   toast(text, duration = 3) {
     document.querySelector("#toast").textContent = text;

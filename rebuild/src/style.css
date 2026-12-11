@@ -794,3 +794,21 @@ body[data-menu="station"]:before {
 #panel .subtle, #panel dl { font-size: 11px; }
 body[data-menu='pause']:after { content: 'II  /  PLAYBACK SUSPENDED'; position: fixed; left: 6vw; top: 48%; color: #d2c394; font: 12px ui-monospace, monospace; letter-spacing: .13em; pointer-events: none; z-index: 22; }
 @media(max-width: 760px) { body[data-menu='pause']:after { display: none; } #panel .sheet { padding: 22px; } }
+
+/* Local conversation: leave faces and body language in view. */
+#panel[data-page="dialogue"] { align-items: flex-end; justify-content: center; inset: 76px 24px 54px; }
+#panel[data-page="dialogue"] .sheet { width: min(660px, 100%); padding: 17px 22px 12px; background: #0a100ee8; border-color: #c2c6ad33; border-top-color: #c2c6ad88; }
+#panel[data-page="dialogue"] header { margin: 0; }
+#panel[data-page="dialogue"] .eyebrow { font-size: 8px; opacity: .65; letter-spacing: .14em; }
+#panel[data-page="dialogue"] h2 { font: 12px/1.3 ui-monospace, monospace; margin: 4px 0 9px; letter-spacing: .08em; }
+#panel .transcript { display: grid; margin: 0 0 9px; line-height: 1.65; color: #e0e2d4; }
+.transcript > span { grid-area: 1/1; }
+.transcript-space { visibility: hidden; }
+[data-dialogue-copy]:after { content: ""; display: inline-block; width: 5px; height: 10px; margin-left: 4px; background: #bdc4aa; opacity: .7; }
+#panel[data-speaking="false"] [data-dialogue-copy]:after { opacity: 0; }
+.conversation-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+[data-dialogue-state] { font: 8px ui-monospace, monospace; letter-spacing: .1em; color: #a7ae98; }
+#panel .conversation-controls button { min-height: 32px; padding: 4px 8px; border: none; font-size: 10px; }
+.conversation-controls kbd { margin-left: 10px; padding: 2px 5px; border: 1px solid #b6bfa54d; font: 9px ui-monospace, monospace; }
+#panel[data-page="dialogue"] .subtle { margin: 3px 0 0; font-size: 8px; opacity: .55; }
+@media(max-width: 600px) { #panel[data-page="dialogue"] { inset: 60px 12px 42px; } #panel[data-page="dialogue"] .sheet { padding: 12px 15px 9px; } }

@@ -1,8 +1,13 @@
+import { syllablePCM, infectedPCM, spatialMix } from "./sound-design.js";
 export class Sound {
   constructor() {
     this.ctx = null;
     this.muted = false;
     this.lastStep = 0;
+    this.characterSources = new Set();
+    this.characterCache = new Map();
+    this.listener = null;
+    this.characterPaused = false;
   }
   start() {
     if (!this.ctx) {
@@ -10,12 +15,120 @@ export class Sound {
       this.master = this.ctx.createGain();
       this.master.gain.value = 0.35;
       this.master.connect(this.ctx.destination);
+      this.characterBus = this.ctx.createGain();
+      this.characterBus.connect(this.master);
     }
     this.ctx.resume();
   }
   mute() {
     this.muted = !this.muted;
     if (this.master) this.master.gain.value = this.muted ? 0 : 0.35;
+  }
+  listen(position, yaw, paused = false) {
+    this.listener = { position, yaw };
+    this.characterPaused = paused;
+    if (this.characterBus)
+      this.characterBus.gain.setTargetAtTime(
+        paused ? 0 : 1,
+        this.ctx.currentTime,
+        0.015,
+      );
+    for (const e of this.characterSources) {
+      const mix = spatialMix(e.origin, position, yaw, e.blocked);
+      e.gain.gain.setTargetAtTime(
+        e.volume * mix.volume,
+        this.ctx.currentTime,
+        0.04,
+      );
+      e.pan.pan.setTargetAtTime(mix.pan, this.ctx.currentTime, 0.04);
+    }
+  }
+  stopCharacters(group) {
+    for (const entry of [...this.characterSources])
+      if (!group || entry.group === group) {
+        entry.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.006);
+        entry.source.stop(this.ctx.currentTime + 0.035);
+        this.characterSources.delete(entry);
+      }
+  }
+  character(
+    pcm,
+    { origin, blocked = false, volume = 0.3, group = "infected" } = {},
+  ) {
+    if (
+      !this.ctx ||
+      this.muted ||
+      this.characterPaused ||
+      this.characterSources.size >= 12
+    )
+      return;
+    const mix = spatialMix(
+      origin,
+      this.listener?.position,
+      this.listener?.yaw,
+      blocked,
+    );
+    if (mix.volume < 0.035) return;
+    const buffer = this.ctx.createBuffer(1, pcm.length, 22050);
+    buffer.copyToChannel(pcm, 0);
+    const source = this.ctx.createBufferSource(),
+      filter = this.ctx.createBiquadFilter(),
+      gain = this.ctx.createGain(),
+      pan = this.ctx.createStereoPanner();
+    source.buffer = buffer;
+    filter.type = "lowpass";
+    filter.frequency.value = mix.cutoff;
+    gain.gain.value = volume * mix.volume;
+    pan.pan.value = mix.pan;
+    source
+      .connect(filter)
+      .connect(gain)
+      .connect(pan)
+      .connect(this.characterBus);
+    const entry = { source, gain, pan, group, origin, blocked, volume };
+    this.characterSources.add(entry);
+    source.onended = () => {
+      this.characterSources.delete(entry);
+      source.disconnect();
+      filter.disconnect();
+      gain.disconnect();
+      pan.disconnect();
+    };
+    source.start();
+  }
+  syllable(cue, tone, origin, fear = 0) {
+    this.character(
+      syllablePCM({ ...cue, pitch: cue.pitch * (1 + fear * 0.07) }, tone),
+      {
+        origin,
+        group: "dialogue",
+        volume: 0.4,
+      },
+    );
+  }
+  creature(kind, actor, blocked = false) {
+    if (!this.ctx || this.muted || this.characterPaused) return;
+    const seed =
+      (actor?.id ?? 1) * 37 + (Math.floor((actor?.phase ?? 0) / 3) % 13);
+    const key = kind + ":" + seed;
+    if (!this.characterCache.has(key)) {
+      if (this.characterCache.size > 64)
+        this.characterCache.delete(this.characterCache.keys().next().value);
+      this.characterCache.set(key, infectedPCM(kind, seed));
+    }
+    this.character(this.characterCache.get(key), {
+      origin: actor?.pos,
+      blocked,
+      volume:
+        {
+          breath: 0.28,
+          call: 0.42,
+          step: 0.28,
+          attack: 0.54,
+          hurt: 0.45,
+          death: 0.4,
+        }[kind] ?? 0.3,
+    });
   }
   tone(
     frequency,
@@ -85,9 +198,5 @@ export class Sound {
   hit() {
     this.noise(0.12, 0.17, 450);
     this.tone(85, 0.15, 0.1, "sine", 30);
-  }
-  infected() {
-    this.noise(0.65, 0.13, 320);
-    this.tone(78, 0.45, 0.028, "sawtooth", 48);
   }
 }
