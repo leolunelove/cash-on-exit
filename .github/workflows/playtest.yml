@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || (github.event.before == 'ef242ae5bd8185dfe3b436e059a8a871120b9aa2' && github.event.head_commit.message == 'Publish Cash on Exit Field 08')
+    if: github.event_name == 'workflow_dispatch' || (github.event.before == '1d33e8e2b4a28e1079b2b259f9659cfdb76b00cc' && github.event.head_commit.message == 'Complete Field 08 release with portable build dependencies')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
