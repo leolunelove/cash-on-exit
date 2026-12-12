@@ -258,7 +258,7 @@ function depart() {
     reset();
     game.session.begin(game.accepted);
     player.place(world.site(game.accepted));
-    distractions.stock("site");
+    distractions.stock(game.accepted.location ?? "site");
     light.visible = false;
     weapon.equip(game.profile.weapon);
     weapon.drawn = false;
@@ -276,12 +276,14 @@ function depart() {
         "Daniel Voss",
       );
     else {
-      for (const [i, p] of [
-        [-2.6, 0, -3.3],
-        [2.7, 0, -3.5],
-        [-2.8, 0, -7.7],
-        [2.7, 0, -8],
-      ].entries())
+      for (const [i, p] of (
+        game.accepted.spawns ?? [
+          [-2.6, 0, -3.3],
+          [2.7, 0, -3.5],
+          [-2.8, 0, -7.7],
+          [2.7, 0, -8],
+        ]
+      ).entries())
         actors.add(
           "infected",
           new THREE.Vector3(...p),
@@ -452,8 +454,10 @@ function objective() {
           ? "Collect the case from the utility room"
           : "Find Daniel Voss in the front room"
         : s.kills < 4
-          ? `Clear the annex · ${s.kills} / 4`
-          : "Recover the rear-office incident file";
+          ? `Clear the ${s.job.location === "market" ? "market" : "annex"} · ${s.kills} / 4`
+          : s.job.location === "market"
+            ? "Collect the file in the stockroom"
+            : "Recover the rear-office incident file";
     const goal = s.complete
       ? new THREE.Vector3(0, 0, -0.4)
       : s.job.id === "debt"
@@ -464,7 +468,10 @@ function objective() {
           ? null
           : new THREE.Vector3(2.9, 0, -8.9);
     if (!goal && s.job.id === "clear")
-      hint = "CTRL QUIET WALK · LISTEN BEFORE ENTERING";
+      hint =
+        s.job.location === "market"
+          ? "F FLASHLIGHT · CTRL QUIET WALK"
+          : "CTRL QUIET WALK · LISTEN BEFORE ENTERING";
     destination = goal;
     if (s.extraction > 0)
       text =
@@ -608,6 +615,7 @@ function offer() {
       item?.active &&
       ((s.job.id === "debt" && s.step === 1) ||
         (s.job.id === "clear" && s.kills >= 4)) &&
+      (s.job.location !== "market" || p.z < -7.85) &&
       near(item.pos, 1.8)
     )
       return {
@@ -1036,12 +1044,14 @@ function tick(now) {
       s.phase = "contact";
     if (s.phase === "entry" && player.pos.z < -0.3) {
       s.phase = "inside";
-      light.visible = true;
+      if (s.job.location !== "market") light.visible = true;
       s.time = 0;
       ui.toast(
         s.job.id === "debt"
           ? "Keep this civil. Find Daniel Voss."
-          : "Containment live. Sound carries. Hold Ctrl to move quietly.",
+          : s.job.location === "market"
+            ? "Cold chain  /  F   Flashlight   ·   Ctrl   Quiet walk"
+            : "Containment live. Sound carries. Hold Ctrl to move quietly.",
         4,
       );
     }

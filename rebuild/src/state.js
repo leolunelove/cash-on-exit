@@ -78,6 +78,27 @@ export const JOBS = [
       "The incident file is in the rear office. Bring it back once the building is clear.",
     ],
   },
+  {
+    id: "clear",
+    location: "market",
+    name: "Cold chain",
+    site: "NORTHWAY MARKET",
+    type: "CONTAINMENT",
+    fee: 1100,
+    brief:
+      "Only the dairy chillers are still running. Clear four infected from the shop, collect the incident file in the stockroom and get out.",
+    contact: "The night manager",
+    lines: [
+      "I locked up when they stopped answering. Four of my staff are still inside.",
+      "The stockroom door is past the freezers on the right. The file is in there.",
+    ],
+    spawns: [
+      [-2.3, 0, -5.98],
+      [2.48, 0, -4.18],
+      [0.14, 0, -6.94],
+      [-1.13, 0, -8.71],
+    ],
+  },
 ];
 export function loadProfile(storage) {
   try {

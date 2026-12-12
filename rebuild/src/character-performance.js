@@ -1,4 +1,5 @@
-import { createBody, settleBody } from "./dynamics.js";
+import { recover } from "./recovery.js";
+import { createBody, settleBody, updateBalance } from "./dynamics.js";
 import * as THREE from "three";
 import { clamp, damp, angleDelta } from "./math.js";
 
@@ -18,7 +19,7 @@ export function rotateBoneWorld(bone, axis, angle) {
 
 export function facialPerformance(a, dt) {
   const fear = a.fear ?? 0,
-    hurt = a.stagger > 0 ? a.stagger / 0.45 : 0;
+    hurt = a.stagger > 0 ? Math.min(1, a.stagger / 0.45) : 0;
   const cycle =
     (a.phase + (a.id ?? 1) * 1.31) % (3.7 + ((a.id ?? 1) % 4) * 0.43);
   const blink = a.dead
@@ -44,15 +45,15 @@ export function facialPerformance(a, dt) {
     jaw_open: a.dead
       ? 0.13
       : a.kind === "infected"
-        ? 0.1 + vocal * 0.2 + 0.018 * Math.sin(a.phase * 2)
+        ? 0.22 + vocal * 0.34 + 0.061 * Math.sin(a.phase * 2)
         : talking * syllable * 0.28,
     mouth_close: talking && phoneme === 0 ? syllable * 0.18 : 0,
     mouth_funnel: talking && phoneme === 4 ? syllable * 0.2 : 0,
     smile_left: talking && !fear ? 0.035 : 0,
     smile_right: talking && !fear ? 0.025 : 0,
-    squint_left: a.kind === "infected" ? 0.16 + hurt * 0.4 : hurt * 0.45,
-    squint_right: a.kind === "infected" ? 0.12 + hurt * 0.35 : hurt * 0.4,
-    sneer_left: a.kind === "infected" ? 0.12 : 0,
+    squint_left: a.kind === "infected" ? 0.28 + hurt * 0.4 : hurt * 0.45,
+    squint_right: a.kind === "infected" ? 0.04 + hurt * 0.35 : hurt * 0.4,
+    sneer_left: a.kind === "infected" ? 0.48 : 0,
   };
   for (const [i, name] of [
     "viseme_p",
@@ -166,7 +167,9 @@ export function reactionPose(a, dt) {
     rotateBoneWorld(
       a.bones.get("neck_01"),
       forward,
-      (Math.sin(a.phase * 0.7 + a.id) * 0.045 + tic * 0.13) *
+      (Math.sin(a.phase * 0.7 + a.id) * 0.075 +
+        Math.sin(a.id * 4) * 0.155 +
+        tic * 0.19) *
         (a.id % 2 ? 1 : -1),
     );
     rotateBoneWorld(a.bones.get("spine_03"), right, tic * -0.055);
@@ -198,11 +201,35 @@ export function reactionPose(a, dt) {
 
 export function beginCollapse(a, direction, world, point, force) {
   if (!a.visual) return;
-  a.collapse = { time: 0, body: createBody(a, world, point, direction, force) };
+  a.collapse = { time: 0, body: null };
+  if (a.recovery) {
+    a.collapse.pending = {
+      world,
+      point: point.clone(),
+      direction: direction.clone(),
+      force,
+    };
+  } else a.collapse.body = createBody(a, world, point, direction, force);
   if (a.gear) a.gear.visible = false;
 }
-export function collapsePose(a, dt) {
-  if (!a.collapse || a.collapse.body.asleep) return;
-  a.collapse.time += dt;
+export function collapsePose(a, dt, sound) {
+  const c = a.collapse;
+  if (!c || c.body?.asleep) return;
+  // Scoring has already committed. Let the final impulse break the stance,
+  // then seed the articulated solver from the last moving pose.
+  if (c.pending) {
+    const { world, point, direction, force } = c.pending;
+    const r = a.recovery;
+    const h = Math.min(dt, r.duration - r.time);
+    for (const [bone, q] of r.previous) bone.quaternion.copy(q);
+    updateBalance(a, h, world, rotateBoneWorld);
+    recover(a, h, world, rotateBoneWorld, sound);
+    if (r.time < r.duration - 1e-6) return;
+    c.body = createBody(a, world, point, direction, force);
+    c.pending = null;
+    a.balance = a.recovery = null;
+    dt -= h;
+  }
+  c.time += dt;
   settleBody(a, dt);
 }

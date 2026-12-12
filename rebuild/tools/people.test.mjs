@@ -338,3 +338,115 @@ test("an articulated fall respects a wall and all four character skeletons settl
     assert.ok(Number.isFinite(b.max.y) && b.min.y > -0.09);
   }
 });
+
+const locationOf = (a, bone) =>
+  a.bones.get(bone).getWorldPosition(new THREE.Vector3());
+async function staggerFixture(height, zone = "shoulder_r") {
+  const { system, a } = await actor("worker", "infected");
+  const player = new THREE.Vector3(0, 0, 3);
+  const hits = [];
+  system.sound.surface = (kind, point) => hits.push({ kind, point });
+  if (height)
+    system.world.boxes = [{ x: 0.98, z: 0, w: 1, d: 2, minY: 0, maxY: height }];
+  const advance = (n, dt = 1 / 60) => {
+    for (let i = 0; i < n; i++) system.update(dt, player, { active: false });
+  };
+  a.phase = 1;
+  a.clips[a.action].time = 0.1;
+  advance(14);
+  const rest = a.visual.position.y;
+  system.hit(
+    a,
+    35,
+    locationOf(a, zone.startsWith("leg") ? "calf_r" : "upperarm_r"),
+    new THREE.Vector3(0.14, 0, -1).normalize(),
+    zone,
+    1,
+  );
+  return { system, a, player, advance, rest, hits };
+}
+for (const height of [2.6, 0.92]) {
+  test(
+    "a stagger braces the free hand on a " +
+      (height > 2 ? "wall" : "counter") +
+      " and releases it after regaining balance",
+    async () => {
+      const { a, advance, hits, rest } = await staggerFixture(height);
+      advance(17);
+      const g = a.recovery.grip;
+      assert.equal(g.side, "l");
+      assert.equal(g.locked, true);
+      assert.equal(g.edge, height < 1.2);
+      const pinned = locationOf(a, "hand_l");
+      assert.ok(pinned.distanceTo(g.target) < 0.026);
+      if (g.edge) assert.ok(Math.abs(pinned.y - height) < 0.065);
+      else assert.ok(Math.abs(pinned.x - 0.48) < 0.065);
+      advance(10);
+      assert.ok(pinned.distanceTo(locationOf(a, "hand_l")) < 0.032);
+      assert.equal(hits.length, 1);
+      advance(48);
+      assert.equal(a.recovery, null);
+      assert.equal(a.visual.position.y, rest);
+      assert.ok(pinned.distanceTo(locationOf(a, "hand_l")) > 0.12);
+    },
+  );
+}
+test("a low obstacle cannot catch a stumble, the injured leg lifts first and the hips buckle", async () => {
+  const { a, advance, rest } = await staggerFixture(0.25, "leg_r");
+  advance(12);
+  assert.ok(locationOf(a, "foot_r").y > locationOf(a, "foot_l").y + 0.075);
+  advance(15);
+  assert.ok(!a.recovery.grip);
+  assert.ok(a.visual.position.y < rest - 0.22);
+  advance(55);
+  assert.equal(a.visual.position.y, rest);
+});
+test("a repeat impact breaks a grip, blocks attacks and hands the moving skeleton off to gravity", async () => {
+  const { system, a, advance, player } = await staggerFixture(2.6);
+  advance(19);
+  assert.ok(a.recovery.grip.locked);
+  const dir = new THREE.Vector3(0, 0, -1);
+  system.hit(a, 26, locationOf(a, "upperarm_l"), dir, "arm_l");
+  assert.equal(a.recovery.grip, null);
+  assert.ok(a.recovery.strain > 1);
+  a.attack = 0;
+  const close = player.clone().setZ(0.72);
+  for (let i = 0; i < 7; i++) system.update(0.02, close);
+  assert.equal(a.swing, null);
+  system.hit(a, 100, locationOf(a, "spine_02"), dir, "abdomen");
+  assert.equal(a.dead, true);
+  const before = locationOf(a, "pelvis");
+  assert.equal(a.collapse.body, null);
+  advance(8);
+  assert.ok(locationOf(a, "pelvis").y < before.y - 0.06);
+  assert.equal(system.rayHit(new THREE.Vector3(0, 1.1, 3), dir), null);
+  advance(58, 0.035);
+  assert.ok(a.collapse.body.asleep);
+  assert.equal(a.recovery, null);
+});
+test("the infection shader stays on infected materials and uses finite rest coordinates on every rig", async () => {
+  for (const role of ["resident", "female", "worker"]) {
+    const { system, a } = await actor(role, "infected");
+    const healthy = system.add(
+      "civilian",
+      new THREE.Vector3(2, 0, 2),
+      "",
+      role,
+    );
+    for (const m of ["Face", "Fabric"]) {
+      const find = (actor) =>
+        actor.visual
+          .getObjectByProperty("isSkinnedMesh", true)
+          .parent.children.find((n) => n.material?.name === m);
+      const sick = find(a),
+        other = find(healthy);
+      assert.notEqual(
+        sick.material.customProgramCacheKey(),
+        other.material.customProgramCacheKey(),
+      );
+      const attr = sick.geometry.getAttribute("neutral");
+      assert.equal(attr.count, sick.geometry.attributes.position.count);
+      assert.ok(attr.array.every(Number.isFinite));
+    }
+  }
+});

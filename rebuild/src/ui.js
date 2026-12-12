@@ -267,7 +267,7 @@ export class UI {
         : `<kbd>↑</kbd><kbd>↓</kbd> Select <kbd>Enter</kbd> Confirm ${back ? "<kbd>Esc</kbd> Back" : ""}`;
     get("location").innerHTML = nav;
     get("meta").innerHTML =
-      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 10</span>`;
+      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 11</span>`;
   }
   show(page, game) {
     const prev = this.page;

@@ -144,15 +144,16 @@ export function updateBalance(a, dt, world, rotate) {
     };
   const drag = Math.exp(-6.9 * dt),
     dist = (1 - drag) / 6.9;
-  world.move(a.pos, m.velocity.x * dist, m.velocity.z * dist, 0.22);
-  m.velocity.multiplyScalar(drag);
+  if (!a.dead)
+    world.move(a.pos, m.velocity.x * dist, m.velocity.z * dist, 0.22);
+  if (!a.dead) m.velocity.multiplyScalar(drag);
   let awake = m.velocity.lengthSq() > 0.0001;
   for (const { name, axis, spring } of m.joints.values()) {
     const angle = spring.step(dt);
     rotate(a.bones.get(name), axes[axis], clamp(angle, -0.78, 0.78));
     if (Math.abs(angle) + Math.abs(spring.v) > 0.001) awake = true;
   }
-  if (!awake) a.balance = null;
+  if (!awake && !a.recovery) a.balance = null;
 }
 
 // A small position-based body. Rigid cross braces keep the shoulders and hips

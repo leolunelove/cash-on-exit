@@ -1,6 +1,6 @@
 # Cash on Exit
 
-[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 10 · Desktop mouse and keyboard · WebGL 2
+[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 11 · Desktop mouse and keyboard · WebGL 2
 
 Take a private contract, meet the contact and get out alive. Payment clears when you extract.
 
@@ -11,7 +11,9 @@ Take a private contract, meet the contact and get out alive. Payment clears when
 
 Move with WASD. Hold Shift to run or Ctrl to walk quietly. Use E to interact, pick up a distraction while looking down or advance a conversation. Hold E to extract or repair a barrier. Throw with G or left click. X sets the object down. Glass breaks and metal can be recovered. The infected investigate impacts, doors, steps and shots.
 
-Field Build 10 adds animated hit volumes, joint reactions, physics-driven falls, swinging doors, breakable lights, loose props and bouncing casings. Material sounds and room ambience are synthesized locally. The system reduced-motion preference softens camera movement.
+Field Build 11 adds **Cold chain**. Use **Next contract** at the desk until Northway Market appears. Follow the lit dairy case or cut through the dark aisles. Press F for the flashlight. The stockroom is past the freezers on the right.
+
+Infected now stumble, brace against reachable surfaces and lose their grip when struck again. The animation hands off to the simulated fall from the current pose. Material sounds and room ambience are synthesized locally. The system reduced-motion preference softens camera movement.
 
 Saves stay in this browser under `cash-on-exit.original.v1`. The previous /rebuild/ URL forwards to the same game at the root. The older prototype is archived in Git history.
 

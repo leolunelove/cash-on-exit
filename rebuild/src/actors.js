@@ -1,3 +1,5 @@
+import { infection } from "./infection.js";
+import { loseBalance, recover } from "./recovery.js";
 import { findOpponent } from "./match.js";
 import {
   traceActor,
@@ -150,6 +152,7 @@ export class Actors {
       }
     });
     root.updateMatrixWorld(true);
+    if (kind === "infected") infection(actor);
     if (actor.head)
       actor.lookAxis = new THREE.Vector3(0, 0, 1).applyQuaternion(
         actor.head.getWorldQuaternion(new THREE.Quaternion()).invert(),
@@ -214,6 +217,7 @@ export class Actors {
     impulseActor(a, point ?? a.pos, direction, zone, force, this.world);
     a.swing = null;
     if (a.kind === "infected") {
+      loseBalance(a, zone, force);
       const kind = a.hp <= 0 ? "death" : "hurt";
       this.sound.creature?.(kind, a);
       a.vocal = { time: 0, duration: kind === "death" ? 0.85 : 0.34 };
@@ -302,7 +306,7 @@ export class Actors {
       }
       facialPerformance(a, dt);
       if (a.dead) {
-        collapsePose(a, dt);
+        collapsePose(a, dt, this.sound);
         const body = a.collapse?.body;
         if (body?.thud && !body.sounded) {
           body.sounded = true;
@@ -598,9 +602,10 @@ export class Actors {
           );
         }
       }
-      a.root.rotation.y +=
-        angleDelta(a.root.rotation.y, facing) *
-        (1 - Math.exp(-dt * (moved ? 6 : 2.2)));
+      if (!a.recovery)
+        a.root.rotation.y +=
+          angleDelta(a.root.rotation.y, facing) *
+          (1 - Math.exp(-dt * (moved ? 6 : 2.2)));
       let action = moved
         ? retreating
           ? "back"
@@ -710,6 +715,7 @@ export class Actors {
           (dz / d) * (minimum - d),
           0.22,
         );
+      if (a.recovery) recover(a, dt, this.world, rotateBoneWorld, this.sound);
     }
   }
 

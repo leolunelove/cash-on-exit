@@ -80,3 +80,7 @@ Updated procedural animation and retargeting use the credited DJMaesen glove pos
 ## Field Build 10
 
 Hit volumes, gesture response, the constrained body simulation, door dynamics, debris, synthesized ambience and local bot matches are original game code. All character and equipment artwork retains the licenses above.
+
+## Field Build 11
+
+Northway Market, the fictional packaging designs, the infection material effects and the procedural balance and bracing animations were created for Cash on Exit. The store uses the shared architectural materials and props credited above. The infection effects use the existing licensed human rigs and textures.

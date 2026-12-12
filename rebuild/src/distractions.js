@@ -69,6 +69,11 @@ export class Distractions {
     if (mode === "safehouse") {
       this.add("bottle", 0.65, 0.13, 1.7);
       this.add("can", 2.75, 0.55, 2.7);
+    } else if (mode === "market") {
+      this.add("bottle", 1.92, 1.063, -0.58);
+      this.add("can", -1.73, 0.065, -2.7);
+      this.add("bottle", 3.64, 1.094, -3.17);
+      this.add("can", 0.51, 0.065, -5.49);
     } else if (mode === "site") {
       this.add("bottle", 1.35, 0.13, 1.1);
       this.add("can", 0.3, 0.065, -0.95);
