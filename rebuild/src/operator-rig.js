@@ -10,7 +10,7 @@ export class OperatorRig {
   constructor(parent, source, armsOnly = false) {
     this.root = new THREE.Group();
     parent.add(this.root);
-    if (armsOnly) this.root.position.z = -0.4;
+    if (armsOnly) this.root.position.z = -0.605;
     this.model = clone(source.scene);
     this.fingerRest = new Map();
     this.model.traverse((n) => {
@@ -55,6 +55,28 @@ export class OperatorRig {
       center.z * unit,
     );
     this.root.updateMatrixWorld(true);
+    // Sample the artist's open and closed fingers once. Repeated IK solves must
+    // start from fresh local transforms, even when the mixer time is unchanged.
+    if (armsOnly) {
+      const sample = (time) => {
+        this.mixer.setTime(time);
+        return new Map(
+          [...this.fingerRest.keys()].map((name) => [
+            name,
+            this.bones.get(name).quaternion.clone(),
+          ]),
+        );
+      };
+      this.openFingers = sample(104 / 30);
+      this.closedFingers = sample(32 / 30);
+      this.mixer.setTime(0.4);
+      this.home = [...this.bones.values()].map((b) => [
+        b,
+        b.position.clone(),
+        b.quaternion.clone(),
+      ]);
+      this.root.updateMatrixWorld(true);
+    }
     this.limbs = [];
     for (const [side, upper, elbow, wrist] of [
       ["l", "L_arm_00", "L_elbow_01", "L_wrist_03"],
@@ -83,13 +105,25 @@ export class OperatorRig {
     this.root.updateMatrixWorld(true);
   }
   fingerGrip(side, amount) {
-    const prefix = side.toUpperCase() + "_";
-    for (const [name, rest] of this.fingerRest)
-      if (name.startsWith(prefix))
-        this.bones
-          .get(name)
-          .quaternion.slerp(rest, 1 - THREE.MathUtils.clamp(amount, 0, 1));
-    this.root.updateMatrixWorld(true);
+    const left = side === "l";
+    for (const [name, rest] of this.fingerRest) {
+      if (name[0] !== side.toUpperCase()) continue;
+      const finger = this.bones.get(name);
+      const delay = /pink|ring/.test(name)
+        ? 0.11
+        : /thumb/.test(name)
+          ? 0.07
+          : 0;
+      const amountHere = THREE.MathUtils.smoothstep(amount, delay, 1);
+      if (left && this.openFingers)
+        finger.quaternion.slerpQuaternions(
+          this.openFingers.get(name),
+          this.closedFingers.get(name),
+          amountHere,
+        );
+      else finger.quaternion.slerp(rest, 1 - amountHere);
+    }
+    this.limbs[left ? 0 : 1].wrist.updateMatrixWorld(true);
   }
   updatePistol(reload, shotAge, empty, emptyReload = false) {
     const time = reload
@@ -116,10 +150,14 @@ export class OperatorRig {
         .invert()
         .multiply(rotation),
     );
-    this.root.updateMatrixWorld(true);
+    joint.updateMatrixWorld(true);
   }
   pose(targets) {
-    this.timeline(0.4);
+    for (const [bone, pos, rot] of this.home) {
+      bone.position.copy(pos);
+      bone.quaternion.copy(rot);
+    }
+    this.root.updateWorldMatrix(true, true);
     const space = this.root.getWorldQuaternion(new THREE.Quaternion());
     for (let i = 0; i < 2; i++) {
       const limb = this.limbs[i],
@@ -132,6 +170,12 @@ export class OperatorRig {
             -0.8,
           ),
         );
+      // Targets carry wrist offsets in chest space. Rotating about the palm
+      // keeps the contact point fixed even during a twist or a handoff.
+      const local = targets[i].quaternion;
+      orientation.premultiply(
+        space.clone().multiply(local).multiply(space.clone().invert()),
+      );
       // The grip is inside the palm, rather than at the wrist joint.
       const offset = limb.anchor.position
         .clone()
@@ -140,6 +184,30 @@ export class OperatorRig {
       const wrist = target.clone().sub(offset),
         shoulder = limb.upper.getWorldPosition(point()),
         direction = wrist.clone().sub(shoulder);
+      // Scapular travel brings the shoulder forward on a long reach.
+      // Move the entire chain at its root, never scale the skinned bones.
+      shoulder.add(
+        new THREE.Vector3(
+          i === 0 ? -0.065 : 0.07,
+          i === 0 ? -0.135 : -0.115,
+          0,
+        ).applyQuaternion(space),
+      );
+      direction.copy(wrist).sub(shoulder);
+      const travel = THREE.MathUtils.clamp(
+        direction.length() - (limb.a + limb.b - 0.04),
+        0,
+        0.16,
+      );
+      shoulder.addScaledVector(
+        direction,
+        travel / Math.max(0.001, direction.length()),
+      );
+      limb.upper.position.copy(
+        limb.upper.parent.worldToLocal(shoulder.clone()),
+      );
+      limb.upper.updateMatrixWorld(true);
+      direction.copy(wrist).sub(shoulder);
       const distance = THREE.MathUtils.clamp(
         direction.length(),
         0.04,
@@ -168,12 +236,8 @@ export class OperatorRig {
           .invert()
           .multiply(orientation),
       );
-      if (i === 0) {
-        for (const [name, bone] of this.bones)
-          if (/^L_(point|middle|ring|pink)[123]_/.test(name))
-            bone.rotateX(-0.45);
-      }
-      this.root.updateMatrixWorld(true);
+      limb.wrist.updateMatrixWorld(true);
     }
+    this.fingerGrip("l", 0.8);
   }
 }

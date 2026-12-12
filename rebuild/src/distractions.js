@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { envelope } from "./motion.js";
 import { OperatorRig } from "./operator-rig.js";
 import { DistractionArt } from "./distraction-art.js";
 import {
@@ -16,6 +17,7 @@ export class Distractions {
     this.shards = [];
     this.held = null;
     this.action = null;
+    this.time = 0;
     this.handRoot = new THREE.Group();
     camera.add(this.handRoot);
     this.rig = new OperatorRig(this.handRoot, library.operator, true);
@@ -31,6 +33,16 @@ export class Distractions {
   }
   get bending() {
     return this.action && ["pickup", "place"].includes(this.action.kind);
+  }
+  clearHeld() {
+    const item = this.held ?? this.action?.item;
+    if (item?.state === "picking") item.state = "loose";
+    if (item?.state === "held") {
+      item.mesh.removeFromParent();
+      this.items = this.items.filter((i) => i !== item);
+    }
+    this.action = this.held = null;
+    this.handRoot.visible = false;
   }
   clear() {
     this.items.forEach((i) => i.mesh.removeFromParent());
@@ -196,6 +208,7 @@ export class Distractions {
   update(dt, player, { paused = false } = {}) {
     const a = this.action;
     if (a && !paused) a.time += dt;
+    if (!paused) this.time += dt;
     // Bending to grasp/place is part of the filmed motion; gameplay position stays collision-safe.
     if (a && ["pickup", "place"].includes(a.kind)) {
       const down =
@@ -243,6 +256,28 @@ export class Distractions {
       const left = this.targets[0],
         right = this.targets[1];
       left.position.set(-0.22, -0.47, -0.22);
+      left.rotation.set(0, 0, 0);
+      const gesture = this.weapon.reach;
+      if (gesture?.target) {
+        const goal =
+          typeof gesture.target === "function"
+            ? gesture.target()
+            : gesture.target;
+        const mix = envelope(
+          gesture.time,
+          0.04,
+          gesture.contact,
+          gesture.hold,
+          gesture.end,
+        );
+        left.position.lerp(
+          this.camera.worldToLocal(goal.clone()).clampLength(0, 0.51),
+          mix,
+        );
+        left.rotation.set(-0.3 * mix, -0.3 * mix, -0.46 * mix);
+      }
+      right.rotation.set(-0.08, 0.08, -0.08);
+      if (!a) right.rotation.x += Math.sin(this.time * 1.6) * 0.02;
       right.position.set(0.17, -0.17, -0.48);
       if ((a?.kind === "pickup" && a.time < 0.44) || a?.kind === "place") {
         const target = a.point.clone();
@@ -262,6 +297,10 @@ export class Distractions {
       }
       if (a?.kind === "throw") {
         const t = a.time;
+        right.rotation.x +=
+          0.63 * envelope(t, 0, 0.24, 0.255, 0.37) -
+          0.42 * envelope(t, 0.26, 0.39, 0.42, 0.68);
+        right.rotation.z -= 0.32 * envelope(t, 0, 0.23, 0.26, 0.49);
         if (t < 0.25)
           right.position.lerp(
             new THREE.Vector3(0.3, -0.02, -0.22),
@@ -283,22 +322,38 @@ export class Distractions {
             );
       }
       this.camera.updateMatrixWorld(true);
+      if (a && a.kind !== "throw") {
+        const amount = envelope(a.time, 0, 0.31, 0.45, 0.77);
+        right.rotation.set(
+          -0.08 - 0.46 * amount,
+          0.08 - 0.1 * amount,
+          -0.08 + 0.32 * amount,
+        );
+        if (a.kind === "place")
+          right.position.lerp(
+            new THREE.Vector3(0.23, -0.47, -0.21),
+            smooth((a.time - 0.42) / 0.35),
+          );
+      }
       this.rig.pose(this.targets);
       this.rig.fingerGrip(
         "r",
-        (a?.kind === "throw" && a.time > 0.32) ||
-          (a?.kind === "place" && a.time > 0.4)
-          ? 0
-          : a?.kind === "pickup"
-            ? smooth((a.time - 0.26) / 0.12)
-            : 1,
+        a?.kind === "throw"
+          ? 1 - smooth((a.time - 0.29) / 0.08)
+          : a?.kind === "place"
+            ? 1 - smooth((a.time - 0.37) / 0.1)
+            : a?.kind === "pickup"
+              ? smooth((a.time - 0.26) / 0.12)
+              : 1,
       );
       this.rig.fingerGrip("l", 0.15);
       if (this.held) {
         const grip = this.rig.limbs[1].anchor.getWorldPosition(
           new THREE.Vector3(),
         );
-        const q = this.camera.getWorldQuaternion(new THREE.Quaternion());
+        const q = this.camera
+          .getWorldQuaternion(new THREE.Quaternion())
+          .multiply(right.quaternion);
         this.held.mesh.quaternion.copy(q);
         this.held.mesh.position
           .copy(grip)

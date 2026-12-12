@@ -19,6 +19,7 @@ import { Distractions } from "./distractions.js";
 import { THROWABLES } from "./throw-physics.js";
 import { Session, JOBS, WEAPONS, loadProfile, saveProfile } from "./state.js";
 
+import { sweepObject } from "./throw-physics.js";
 import { clamp, angleDelta } from "./math.js";
 
 const canvas = document.querySelector("#game"),
@@ -98,10 +99,9 @@ let weapon,
   elapsed = 0,
   last = performance.now(),
   hudTime = 0,
-  stepTime = 0,
+  buffered = 0,
   ambientTime = 0,
   hitTime = 0,
-  pending = null,
   paintWiping = false,
   respawnTime = 0;
 let captureWarned = false;
@@ -175,6 +175,7 @@ function open(page) {
   if (ui.page === "dialogue" && page !== "dialogue") endConversation();
   keys.clear();
   trigger = aim = false;
+  buffered = 0;
   ui.show(page, game);
   if (ui.paused) sound.listen(player.pos, player.viewYaw, true);
   if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -201,6 +202,7 @@ function fade(action) {
   document.querySelector("#curtain").classList.add("on");
   setTimeout(() => {
     action();
+    ui.update(0, game);
     setTimeout(() => {
       document.querySelector("#curtain").classList.remove("on");
       transitioning = false;
@@ -217,9 +219,13 @@ function reset() {
     impact.material.dispose();
   }
   impacts.length = 0;
-  pending = null;
+  buffered = 0;
+  paintWiping = false;
+  sensor.uniforms.uPulse.value = sensor.uniforms.uHurt.value = 0;
+  document.querySelector("#paint").classList.remove("smear");
   respawnTime = 0;
   document.querySelector("#paint").innerHTML = "";
+  game.recordTime = 0;
   game.failure = null;
   game.spawnPending = 0;
   game.spawnTimer = 0;
@@ -260,6 +266,7 @@ function depart() {
     light.visible = false;
     weapon.equip(game.profile.weapon);
     weapon.drawn = false;
+    weapon.stow(world.items.find((i) => i.id === "kit"));
     game.contact = actors.add(
       "contact",
       world.contactAt,
@@ -286,7 +293,7 @@ function depart() {
           ["worker", "female", "resident"][i % 3],
         );
     }
-    ui.toast("Engine off. Your equipment case is in the van.", 4);
+    sound.gear("fabric");
   });
 }
 function startTraining(mode) {
@@ -309,20 +316,15 @@ function startTraining(mode) {
     weapon.equip(mode === "paintball" ? "marker" : "pistol");
     weapon.drawn = true;
     game.session.ready = true;
-    ui.toast(
-      mode === "paintball"
-        ? "Twelve confirmed eliminations. V wipes the visor."
-        : mode === "airsoft"
-          ? "Advance through three weapon platforms."
-          : mode === "zombies"
-            ? "They will tear down the barriers. Hold E to rebuild."
-            : "Survive ten controlled releases. R to reload.",
-      5,
-    );
+    sound.gear("catch");
   });
 }
 function conversation(actor, line, final, after) {
   sound.stopCharacters("dialogue");
+  if (ui.page !== "dialogue") {
+    game.resumeDrawn = weapon.drawn;
+    weapon.holster();
+  }
   game.dialogueActor = actor;
   game.speaker = actor.name;
   game.line = line;
@@ -343,7 +345,8 @@ function contactTalk() {
       game.briefed = true;
       s.phase = "entry";
       close();
-      ui.toast("Brief received. Enter when ready.");
+      if (s.job.id === "clear" && game.resumeDrawn && !distractions.occupied)
+        weapon.drawn = true;
     }
   });
 }
@@ -365,10 +368,13 @@ function action(a) {
     lockMouse();
     fade(() => safehouse(false));
   }
+  if (a === "deploy") {
+    game.accepted = game.offer;
+    depart();
+  }
   if (a === "accept") {
     game.accepted = game.offer;
     close();
-    ui.toast("Contract accepted. Check your kit at the workbench.", 4);
   }
   if (a === "next-contract") {
     game.offer = JOBS[(JOBS.indexOf(game.offer) + 1) % JOBS.length];
@@ -421,21 +427,30 @@ function objective() {
     hint = "",
     label =
       s.mode === "contracts" ? s.job.name : game.trainingName.split(" / ")[1];
+  let destination;
   if (s.phase === "safehouse") {
+    destination = game.accepted ? { x: 0, z: 4.05 } : { x: 0, z: -3.3 };
     label = game.accepted ? game.accepted.name : "Contract desk";
     text = game.accepted
       ? "Leave through the street door"
       : "Review your next job";
-    hint = game.accepted ? "" : "WASD  MOVE    /    E  USE    /    ESC  PAUSE";
-  } else if (s.phase === "arrival")
+    hint = game.accepted ? "" : "WASD  MOVE    /    E  USE";
+  } else if (s.phase === "arrival") {
+    destination = !s.ready
+      ? world.items.find((i) => i.id === "kit").pos
+      : { x: 0, z: 5.85 };
     text = !s.ready
       ? "Take your weapon from the van case"
       : !world.doors.find((d) => d.id === "van").open
         ? "Open the van’s rear doors"
         : "Step outside and meet your contact";
-  else if (s.phase === "contact") text = "Speak with " + s.job.contact;
-  else if (s.phase === "entry") text = "Open the entrance and go inside";
-  else if (s.phase === "inside") {
+  } else if (s.phase === "contact") {
+    destination = game.contact.pos;
+    text = "Speak with " + s.job.contact;
+  } else if (s.phase === "entry") {
+    destination = { x: 0, z: 0 };
+    text = "Enter the building";
+  } else if (s.phase === "inside") {
     text = s.complete
       ? "Return to the entrance"
       : s.job.id === "debt"
@@ -456,21 +471,7 @@ function objective() {
           : new THREE.Vector3(2.9, 0, -8.9);
     if (!goal && s.job.id === "clear")
       hint = "CTRL QUIET WALK · LISTEN BEFORE ENTERING";
-    if (goal) {
-      const delta = goal.clone().sub(player.pos),
-        angle = angleDelta(player.yaw, Math.atan2(-delta.x, -delta.z));
-      hint =
-        (Math.abs(angle) < 0.45
-          ? "AHEAD"
-          : Math.abs(angle) > 2.45
-            ? "BEHIND"
-            : angle > 0
-              ? "LEFT"
-              : "RIGHT") +
-        " / " +
-        Math.round(delta.length()) +
-        " M";
-    }
+    destination = goal;
     if (s.extraction > 0)
       text =
         "EXTRACTING · " +
@@ -494,6 +495,30 @@ function objective() {
             ? "CONFIRMED ELIMINATIONS ADVANCE YOUR PLATFORM"
             : "1 PISTOL · 2 SHOTGUN · 3 CARBINE";
   }
+  if (destination) {
+    const dx = destination.x - player.pos.x,
+      dz = destination.z - player.pos.z;
+    const meters = Math.hypot(dx, dz),
+      turn = angleDelta(player.viewYaw, Math.atan2(-dx, -dz));
+    if (meters > 1.45 || Math.abs(turn) > 0.7) {
+      const direction =
+        Math.abs(turn) < 0.48
+          ? "Ahead"
+          : Math.abs(turn) > 2.55
+            ? "Behind"
+            : turn > 0
+              ? "Left"
+              : "Right";
+      hint = direction + "  /  " + Math.max(1, Math.round(meters)) + " m";
+    }
+  }
+  if (weapon.reach?.kind === "case") text = "Preparing equipment";
+  if (
+    game.interaction ||
+    weapon.reach ||
+    (s.phase === "training" && game.trainingTime > 7)
+  )
+    hint = "";
   return { label, text, hint };
 }
 function distance(p) {
@@ -511,7 +536,13 @@ function offer() {
       );
     };
   if (s.dead || ui.paused || transitioning) return null;
-  if (distractions.busy) return null;
+  if (
+    ui.open ||
+    weapon.swapTo ||
+    (weapon.reach && weapon.reach.kind !== "board") ||
+    distractions.busy
+  )
+    return null;
   if (s.phase === "safehouse") {
     for (const [id, x, z, label] of [
       ["brief", 0, -3.3, "Read contract"],
@@ -533,18 +564,22 @@ function offer() {
   }
   if (["arrival", "contact", "entry"].includes(s.phase)) {
     const kit = world.items.find((i) => i.id === "kit");
-    if (!s.ready && kit.active && near(kit.pos, 1.65))
+    if (!s.ready && !distractions.occupied && kit.active && near(kit.pos, 1.65))
       return {
         label: "Take " + WEAPONS[game.profile.weapon].name,
         at: kit.pos,
         use: () =>
-          reach(() => {
-            s.ready = true;
-            weapon.drawn = true;
-            kit.active = false;
-            kit.lidTarget = 1.35;
-            ui.toast("Weapon checked. Open the rear doors.");
-          }),
+          reach(
+            "case",
+            () => kit.lid.localToWorld(new THREE.Vector3(0.075, 0.053, -0.335)),
+            () => {
+              sound.latch();
+              s.ready = true;
+              weapon.drawn = true;
+              kit.active = false;
+              kit.lidTarget = 1.35;
+            },
+          ),
       };
     if (s.phase === "contact" && game.contact && near(game.contact.pos, 2.25))
       return {
@@ -586,7 +621,8 @@ function offer() {
           s.job.id === "debt" ? "Collect payment case" : "Secure incident file",
         at: item.pos,
         use: () =>
-          reach(() => {
+          reach("collect", item.pos, () => {
+            sound.latch();
             item.active = false;
             item.group.visible = false;
             s.complete = true;
@@ -600,7 +636,7 @@ function offer() {
         Math.hypot(p.x - w.x, p.z - w.z) < 1.7 &&
         w.boards.some((b) => !b.visible),
     );
-    if (window)
+    if (window && !distractions.occupied)
       return {
         label: "Rebuild barrier · +10 points per plank",
         hold: true,
@@ -608,7 +644,11 @@ function offer() {
         window,
       };
   }
-  const loose = distractions.candidate(p);
+  const d = world.nearestDoor(p, front);
+  const loose =
+    front.y < -0.16 && (!d || front.y < -0.45)
+      ? distractions.candidate(p)
+      : null;
   if (loose)
     return {
       label: "Pick up " + THROWABLES[loose.kind].name.toLowerCase(),
@@ -618,7 +658,6 @@ function offer() {
         distractions.pick(loose, p);
       },
     };
-  const d = world.nearestDoor(p, front);
   if (d) {
     if (d.door.id === "van" && !s.ready)
       return {
@@ -638,25 +677,40 @@ function offer() {
           : "Open door",
       at: d.at,
       use: () =>
-        reach(() => {
-          const wasOpen = d.door.open;
-          world.toggle(d.door, p);
-          if (d.door.open !== wasOpen) {
-            sound.door();
-            actors.noise("door", d.at);
-          }
-        }),
+        reach(
+          "door",
+          () => world.handlePoint(d.door, p),
+          () => {
+            sound.latch();
+            const wasOpen = d.door.open;
+            world.toggle(d.door, p);
+            if (d.door.open !== wasOpen) {
+              sound.door();
+              actors.noise("door", d.at);
+            }
+          },
+        ),
     };
   }
   return null;
 }
-function reach(commit) {
-  if (pending || weapon.reach) return;
-  weapon.interact();
-  pending = { remaining: 0.3, commit, origin: player.pos.clone() };
+function reach(kind, target, commit) {
+  trigger = aim = false;
+  buffered = 0;
+  const from = player.pos.clone();
+  weapon.interact(kind, target, () => {
+    if (from.distanceTo(player.pos) < 0.95) commit();
+  });
 }
 function use() {
-  if (distractions.busy) return;
+  if (
+    distractions.busy ||
+    weapon.reach ||
+    weapon.swapTo ||
+    transitioning ||
+    game.session.dead
+  )
+    return;
   if (ui.page === "dialogue") {
     action("talk-next");
     return;
@@ -686,22 +740,19 @@ function wipe() {
     distractions.occupied
   )
     return;
+  if (
+    !weapon.interact("wipe", null, () => {
+      document.querySelector("#paint").classList.add("smear");
+      sound.noise(0.48, 0.14, 700);
+    })
+  )
+    return;
   paintWiping = true;
-  weapon.interact("wipe");
-  document.querySelector("#wipe").classList.add("active");
-  setTimeout(
-    () => document.querySelector("#paint").classList.add("smear"),
-    200,
-  );
-  setTimeout(() => {
-    document.querySelector("#paint").innerHTML = "";
-    document.querySelector("#paint").classList.remove("smear");
-    document.querySelector("#wipe").classList.remove("active");
-    paintWiping = false;
-  }, 1000);
-  sound.noise(0.65, 0.14, 700);
+  trigger = aim = false;
+  buffered = 0;
 }
 function shoot(held = false) {
+  if (weapon.reach || weapon.swapTo) return;
   const s = game.session;
   if (distractions.occupied) {
     trigger = aim = false;
@@ -718,7 +769,30 @@ function shoot(held = false) {
     (held && !weapon.mag.weapon.auto)
   )
     return;
-  if (!weapon.fire()) return;
+  if (!weapon.fire()) {
+    if (!weapon.mag.ammo) trigger = false;
+    if (
+      !held &&
+      weapon.drawn &&
+      !weapon.reach &&
+      !weapon.swapTo &&
+      !weapon.mag.plan &&
+      weapon.mag.ammo > 0 &&
+      Math.max(weapon.mag.cooldown, weapon.switching) <= 0.105
+    )
+      buffered = 0.11;
+    return;
+  }
+  buffered = 0;
+  player.bump(
+    { pistol: 0.43, carbine: 0.37, shotgun: 0.91, marker: 0.075 }[weapon.id],
+  );
+  sensor.uniforms.uPulse.value =
+    player.reduced || weapon.id === "marker"
+      ? 0
+      : weapon.id === "shotgun"
+        ? 1
+        : 0.52;
   actors.noise(weapon.id, player.pos);
   camera.getWorldDirection(player.forward);
   for (let i = 0; i < (weapon.mag.weapon.pellets ?? 1); i++) {
@@ -761,9 +835,9 @@ function shoot(held = false) {
               open("drill-end");
               return;
             }
-            weapon.equip(["pistol", "shotgun", "carbine"][game.platform]);
+            weapon.swap(["pistol", "shotgun", "carbine"][game.platform]);
             weapon.drawn = true;
-            ui.toast("Platform advanced: " + weapon.mag.weapon.name);
+            ui.toast("Next  /  " + WEAPONS[weapon.swapTo].name);
           }
           if (s.kills >= 12) {
             open("drill-end");
@@ -838,7 +912,15 @@ function training(dt) {
       s.hp = 100;
       s.dead = false;
       player.place({ spawn: new THREE.Vector3(0, 0, 5.5) });
-      weapon.mag.equip(weapon.id);
+      distractions.clearHeld();
+      trigger = aim = false;
+      buffered = 0;
+      weapon.equip(
+        s.mode === "airsoft"
+          ? ["pistol", "shotgun", "carbine"][game.platform]
+          : weapon.id,
+      );
+      weapon.drawn = true;
       document.querySelector("#paint").innerHTML = "";
     }
     return;
@@ -938,8 +1020,10 @@ function training(dt) {
   }
   if (game.interaction?.window && keys.has("KeyE")) {
     const w = game.interaction.window;
+    if (!weapon.reach && !w.progress)
+      weapon.interact("board", new THREE.Vector3(w.x, 1.28, w.z));
     w.progress += dt;
-    if (w.progress > 0.65) {
+    if (w.progress >= 0.65) {
       w.progress = 0;
       const b = w.boards.find((b) => !b.visible);
       if (b) {
@@ -958,24 +1042,24 @@ function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(0.16, (now - last) / 1000);
   last = now;
-  elapsed += dt;
+
   if (!game || document.hidden || (ui.paused && !transitioning)) return;
   const s = game.session,
     paused = ui.paused || transitioning || document.hidden;
-  player.aiming = aim && weapon.drawn;
+  if (!paused) {
+    elapsed += dt;
+    game.recordTime += dt;
+  }
+  player.marker = weapon.id === "marker";
+  player.aiming =
+    aim && weapon.drawn && !weapon.mag.plan && !weapon.reach && !weapon.swapTo;
   player.update(dt, keys, paused || s.dead || !!distractions.bending);
+  weapon.advanceGesture(paused ? 0 : dt);
+  player.reach(weapon.reach);
   distractions.update(paused ? 0 : dt, player.pos, { paused });
   sound.listen(player.pos, player.viewYaw, paused);
   if (!paused) {
     world.update(dt, player.pos);
-    if (pending) {
-      pending.remaining -= dt;
-      if (player.pos.distanceTo(pending.origin) > 1.5) pending = null;
-      else if (pending.remaining <= 0) {
-        pending.commit();
-        pending = null;
-      }
-    }
     if (s.phase === "arrival" && s.ready && player.pos.z < 5.5)
       s.phase = "contact";
     if (s.phase === "entry" && player.pos.z < -0.3) {
@@ -1042,22 +1126,24 @@ function tick(now) {
       open("settled");
     }
     if (s.phase === "training") training(dt);
-    if (trigger) shoot(true);
-    if (player.speed > 0.4) {
-      stepTime -= dt;
-      if (stepTime <= 0) {
-        stepTime = player.quiet ? 0.72 : player.speed > 2.3 ? 0.32 : 0.48;
-        sound.step(
-          s.phase === "contact" ? "outside" : "floor",
-          player.speed > 2.3,
-          player.quiet,
-        );
-        actors.noise(
-          player.quiet ? "quiet" : player.speed > 2.3 ? "sprint" : "walk",
-          player.pos,
-        );
+    if (buffered > 0) {
+      buffered = Math.max(0, buffered - dt);
+      if (weapon.mag.cooldown <= 0 && weapon.switching <= 0) {
+        buffered = 0;
+        shoot();
       }
-    } else stepTime = 0.15;
+    } else if (trigger) shoot(true);
+    if (player.footfall) {
+      sound.step(
+        s.phase === "contact" ? "outside" : world.floorSound,
+        player.speed > 2.3,
+        player.quiet,
+      );
+      actors.noise(
+        player.quiet ? "quiet" : player.speed > 2.3 ? "sprint" : "walk",
+        player.pos,
+      );
+    }
     ambientTime -= dt;
     if (s.phase === "inside" && s.job.id === "debt" && ambientTime <= 0) {
       ambientTime = 10 + Math.random() * 8;
@@ -1065,13 +1151,36 @@ function tick(now) {
     }
   }
   weapon.root.visible = !distractions.occupied;
+  let wall = 0;
+  if (weapon.drawn && !weapon.reach && !paused) {
+    const tip = camera.position
+      .clone()
+      .addScaledVector(player.forward, weapon.id === "pistol" ? 0.52 : 0.94);
+    const hit = sweepObject(world, camera.position, tip, 0.055);
+    if (hit) wall = clamp((1 - hit.time) * 1.45, 0, 1);
+  }
   weapon.update(paused ? 0 : dt, {
+    gestureAdvanced: true,
+    wall,
+    turn: player.turn,
+    pitch: player.tilt,
+    forward: player.travel,
+    strafe: player.strafe,
+    stride: player.phase,
+    quiet: player.quiet,
+    reduced: player.reduced,
     aim,
     speed: player.speed,
     moving: player.speed > 0.2,
     lean: player.lean,
     phase: s.phase,
   });
+  if (paintWiping && !weapon.reach) {
+    const paint = document.querySelector("#paint");
+    paint.innerHTML = "";
+    paint.classList.remove("smear");
+    paintWiping = false;
+  }
   hitTime -= dt;
   if (hitTime <= 0)
     document.querySelector("#crosshair").classList.remove("hit");
@@ -1088,6 +1197,7 @@ function tick(now) {
     hudTime = 0;
   }
   composer.render(dt);
+  sensor.uniforms.uPulse.value *= Math.exp(-dt * 39);
 }
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("click", () => {
@@ -1116,7 +1226,7 @@ addEventListener("mousemove", (e) => {
 });
 document.addEventListener("pointerlockchange", () => {
   const locked = document.pointerLockElement === canvas;
-  if (wasLocked && !locked && !ui.open) open("pause");
+  if (wasLocked && !locked && game && !ui.open) open("pause");
   wasLocked = locked;
 });
 addEventListener("keydown", (e) => {
@@ -1158,10 +1268,20 @@ addEventListener("keydown", (e) => {
     e.preventDefault();
     use();
   }
-  if (ui.paused) return;
+  if (ui.paused || game.session.dead) return;
   keys.add(e.code);
   if (e.code === "Home") player.pitch = 0;
-  if (e.code === "KeyR" && !e.repeat && !distractions.occupied) weapon.reload();
+  if (
+    e.code === "KeyR" &&
+    !ui.open &&
+    !e.repeat &&
+    !distractions.occupied &&
+    weapon.reload()
+  ) {
+    buffered = 0;
+    trigger = false;
+  }
+  if (weapon.reach || weapon.swapTo || game.session.dead) return;
   if (!ui.open && e.code === "KeyG" && !e.repeat) {
     trigger = aim = false;
     distractions.throw();
@@ -1174,7 +1294,15 @@ addEventListener("keydown", (e) => {
     if (distractions.held) {
       distractions.restoreDrawn = true;
       distractions.place(player.pos);
-    } else if (!distractions.busy) weapon.drawn = !weapon.drawn;
+    } else if (!distractions.busy) {
+      buffered = 0;
+      trigger = false;
+      if (weapon.drawn) weapon.holster();
+      else {
+        weapon.drawn = true;
+        sound.gear("fabric");
+      }
+    }
   }
   if (e.code === "KeyF" && !e.repeat) light.visible = !light.visible;
   if (e.code === "KeyV" && !e.repeat) wipe();
@@ -1184,10 +1312,9 @@ addEventListener("keydown", (e) => {
     !distractions.occupied &&
     ["killhouse", "zombies"].includes(game.session.mode)
   ) {
-    weapon.equip(
-      ["pistol", "shotgun", "carbine"][Number(e.code.slice(-1)) - 1],
-      false,
-    );
+    buffered = 0;
+    trigger = false;
+    weapon.swap(["pistol", "shotgun", "carbine"][Number(e.code.slice(-1)) - 1]);
     weapon.drawn = true;
   }
 });

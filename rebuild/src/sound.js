@@ -3,12 +3,13 @@ import {
   infectedPCM,
   spatialMix,
   impactPCM,
+  reportPCM,
 } from "./sound-design.js";
 export class Sound {
   constructor() {
     this.ctx = null;
     this.muted = false;
-    this.lastStep = 0;
+    this.reports = new Map();
     this.characterSources = new Set();
     this.characterCache = new Map();
     this.listener = null;
@@ -188,13 +189,35 @@ export class Sound {
     s.start();
   }
   shot(kind) {
-    this.noise(
-      kind === "shotgun" ? 0.48 : 0.22,
-      kind === "marker" ? 0.15 : 0.9,
-      kind === "marker" ? 650 : 3200,
+    if (!this.ctx || this.muted) return;
+    if (!this.reports.has(kind)) {
+      const samples = reportPCM(kind);
+      const buffer = this.ctx.createBuffer(1, samples.length, 22050);
+      buffer.copyToChannel(samples, 0);
+      this.reports.set(kind, buffer);
+    }
+    const source = this.ctx.createBufferSource();
+    source.buffer = this.reports.get(kind);
+    source.playbackRate.value = 0.975 + Math.random() * 0.05;
+    source.connect(this.master);
+    source.start();
+  }
+  gear(kind) {
+    const pitch = 0.93 + Math.random() * 0.14;
+    if (kind === "fabric") return this.noise(0.16, 0.057, 1370 * pitch);
+    const [duration, level, hz, ring] = {
+      release: [0.049, 0.19, 4350, 735],
+      catch: [0.083, 0.28, 3400, 387],
+      settle: [0.115, 0.11, 1150, 143],
+    }[kind];
+    this.noise(duration, level, hz * pitch);
+    this.tone(
+      ring * pitch,
+      duration * 0.83,
+      level * 0.47,
+      "triangle",
+      ring * 0.34,
     );
-    this.tone(kind === "shotgun" ? 100 : 145, 0.15, 0.32, "triangle", 35);
-    setTimeout(() => this.noise(0.18, 0.12, 900), 75);
   }
   step(material = "floor", run = false, quiet = false) {
     this.noise(

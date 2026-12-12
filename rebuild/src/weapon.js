@@ -1,11 +1,12 @@
 import * as THREE from "three";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { damp, clamp } from "./math.js";
 import { Magazine } from "./state.js";
 import { OperatorRig } from "./operator-rig.js";
 import { screenToCamera } from "./optics.js";
 import { firstPersonSurface } from "./weapon-surface.js";
-const cube = new THREE.BoxGeometry(1, 1, 1),
-  sphere = new THREE.SphereGeometry(1, 10, 8);
+import { Handling, gestures, reloadPose, envelope, smooth } from "./motion.js";
+const v = (x, y, z) => new THREE.Vector3(x, y, z);
 export class Weapon {
   constructor(camera, library, sound) {
     this.camera = camera;
@@ -18,14 +19,14 @@ export class Weapon {
     this.gun = new THREE.Group();
     this.root.add(this.gun);
     this.hands = new THREE.Group();
-    this.root.add(this.hands);
-    this.elapsed = 0;
-    this.recoil = 0;
+    camera.add(this.hands);
+    this.motion = new Handling();
+
     this.lower = 1.5;
     this.drawn = false;
     this.reach = null;
     this.switching = 0;
-    this.previousPlan = null;
+
     this.muzzle = new THREE.PointLight("#ffb86d", 0, 3);
     this.muzzle.position.set(0, 0.01, -0.8);
     this.root.add(this.muzzle);
@@ -39,6 +40,56 @@ export class Weapon {
     this.pistolRig = new OperatorRig(this.root, this.library.operator);
   }
 
+  // Reuse the equipped art inside the van. Only the skinned clone needs its own skeleton.
+  stow(kit) {
+    const pistol = this.id === "pistol";
+    if (pistol) this.pistolRig.timeline(0.4);
+    const prop = pistol
+      ? clone(this.pistolRig.holder)
+      : this.gun.children[0].clone(true);
+    const carrier = new THREE.Group();
+    carrier.add(prop);
+    prop.traverse((n) => {
+      if (n.isMesh && /arm/i.test(n.material.name)) n.visible = false;
+    });
+    carrier.updateMatrixWorld(true);
+    const bounds = new THREE.Box3();
+    carrier.traverseVisible((n) => {
+      if (n.isMesh) bounds.expandByObject(n, true);
+    });
+    const centre = bounds.getCenter(v());
+    prop.position.sub(centre);
+    kit.group.scale.x = pistol ? 1 : 2;
+    const cradle = new THREE.Group();
+    kit.group.add(cradle);
+    cradle.scale.x = 1 / kit.group.scale.x;
+    cradle.add(carrier);
+    carrier.rotation.set(0, -Math.PI / 2, Math.PI / 2, "YXZ");
+    carrier.position.set(0, 0.115, 0);
+    this.caseProp = carrier;
+  }
+  clearCase() {
+    if (!this.caseProp) return;
+    const skeletons = new Set();
+    this.caseProp.traverse((n) => {
+      if (n.skeleton) skeletons.add(n.skeleton);
+    });
+    for (const skeleton of skeletons) skeleton.dispose();
+    this.caseProp.removeFromParent();
+    this.caseProp = null;
+  }
+  holster() {
+    if (this.drawn) this.sound.gear?.("fabric");
+    this.drawn = false;
+    this.mag.plan = null;
+  }
+  swap(id) {
+    if (this.reach || this.id === id || this.swapTo) return;
+    this.swapTo = id;
+    this.swapTime = 0;
+    this.mag.plan = null;
+    this.sound.gear?.("fabric");
+  }
   equip(id, refill = true) {
     if (!refill && this.id === id) return;
     if (!refill && this.id)
@@ -46,6 +97,7 @@ export class Weapon {
         ammo: this.mag.ammo,
         reserve: this.mag.reserve,
       });
+    this.clearCase();
     if (refill) this.loadouts.clear();
     this.mag.equip(id);
     const saved = !refill && this.loadouts.get(id);
@@ -54,7 +106,26 @@ export class Weapon {
       this.mag.reserve = saved.reserve;
     }
     this.id = id;
-    this.gun.traverse(node=>{if(node.isMesh)for(const m of [].concat(node.material))m.dispose();});
+    this.swapTo = null;
+    this.reach = null;
+    this.motion.reset(id);
+    this.lower = 1;
+    this.muzzle.intensity = 0;
+    this.recover = 0;
+    this.reloadBlend = 0;
+    this.magGrip = null;
+    if (this.shellProp) {
+      this.shellProp.removeFromParent();
+      this.shellProp.children.forEach((m) => {
+        m.geometry.dispose();
+        m.material.dispose();
+      });
+      this.shellProp = null;
+    }
+
+    this.gun.traverse((node) => {
+      if (node.isMesh) for (const m of [].concat(node.material)) m.dispose();
+    });
     this.gun.clear();
     this.pistolRig.root.visible = id === "pistol";
     this.gun.visible = id !== "pistol";
@@ -63,21 +134,22 @@ export class Weapon {
       this.parts = {};
       this.shotAge = 10;
       this.switching = 0.3;
-      this.recoil = 0;
+
       return;
     }
-    const model =
-      this.library.models[id === "pistol" ? "revolver" : id].scene.clone(true);
+    const model = this.library.models[id].scene.clone(true);
     model.traverse((node) => {
       if (!node.isMesh) return;
-      const materials = [].concat(node.material).map((material) => firstPersonSurface(material.clone()));
+      const materials = []
+        .concat(node.material)
+        .map((material) => firstPersonSurface(material.clone()));
       node.material = materials.length === 1 ? materials[0] : materials;
     });
     const box = new THREE.Box3().setFromObject(model),
       size = box.getSize(new THREE.Vector3());
     // Independently normalize imported art by measured major axis and its authoring sockets.
-    const meta = model.userData;
-    let correction = new THREE.Group();
+
+    const correction = new THREE.Group();
     correction.add(model);
     const largest = Math.max(size.x, size.y, size.z),
       scale = this.mag.weapon.length / largest;
@@ -111,151 +183,406 @@ export class Weapon {
     }
     this.shotAge = 10;
     this.gun.position.set(0, -0.025, -0.28);
+    this.magGrip = model.getObjectByName("MagazineGripSocket");
+    if (id === "shotgun") {
+      // A tiny painted prop that stays in the support hand until each cue.
+      const shell = new THREE.Group();
+      const barrel = new THREE.CylinderGeometry(0.009, 0.009, 0.059, 12);
+      const rim = new THREE.CylinderGeometry(0.01, 0.01, 0.012, 12);
+      const cap = new THREE.Mesh(
+        rim,
+        new THREE.MeshStandardMaterial({
+          color: 0xb59754,
+          roughness: 0.42,
+          metalness: 0.7,
+        }),
+      );
+      cap.position.y = -0.028;
+      shell.add(
+        new THREE.Mesh(
+          barrel,
+          new THREE.MeshStandardMaterial({ color: 0x882d1d, roughness: 0.65 }),
+        ),
+        cap,
+      );
+      this.hands.add(shell);
+      this.shellProp = shell;
+    }
     this.switching = 0.3;
-    this.recoil = 0;
   }
   fire() {
-    if (!this.drawn || this.switching > 0 || this.reach) return false;
+    if (
+      !this.drawn ||
+      this.switching > 0 ||
+      this.reach ||
+      this.swapTo ||
+      this.lower > 0.42
+    )
+      return false;
+    const interrupt = this.mag.plan?.shell;
     if (!this.mag.fire()) {
       if (this.mag.ammo === 0 && !this.mag.plan)
         this.sound.tone(260, 0.025, 0.07, "square");
       return false;
     }
     this.shotAge = 0;
-    this.recoil = 0.09;
+    this.motion.impulse();
+    if (interrupt && this.lastSupport) this.recover = 0.145;
+
     this.muzzle.position.set(0, 0.045, this.id === "pistol" ? -0.13 : -0.9);
-    this.muzzle.intensity = this.id === "marker" ? 0.8 : 5;
+    this.muzzle.intensity = this.id === "marker" ? 0 : 3.5;
     this.sound.shot(this.id);
     return true;
   }
   reload() {
-    if (!this.drawn || this.reach) return false;
+    if (!this.drawn || this.reach || this.swapTo || this.switching > 0)
+      return false;
     const ok = this.mag.reload();
     if (ok) {
       this.pistolEmptyReload = this.mag.ammo === 0;
-      this.sound.latch();
+      this.sound.gear?.("fabric");
     }
     return ok;
   }
-  interact(kind = "door") {
-    this.reach = { kind, time: 0 };
-    this.sound.latch();
+  interact(kind = "door", target = null, onContact = null) {
+    if (this.reach || this.swapTo || !gestures[kind]) return false;
+    this.mag.plan = null;
+    this.reach = {
+      kind,
+      time: 0,
+      target,
+      onContact,
+      committed: false,
+      ...gestures[kind],
+    };
+    this.sound.gear?.("fabric");
+    return true;
   }
-  update(
-    dt,
-    { aim = false, speed = 0, moving = false, lean = 0, phase = "inside" } = {},
-  ) {
-    this.elapsed += dt;
-    this.shotAge += dt;
-    this.switching = Math.max(0, this.switching - dt);
-    const inserted = this.mag.update(dt);
-    if (inserted) this.sound.shell();
-    this.recoil = damp(this.recoil, 0, 14, dt);
-    this.muzzle.intensity = damp(this.muzzle.intensity, 0, 32, dt);
-    const reload = this.mag.plan,
-      p = reload ? reload.elapsed / reload.duration : 0;
-    let reach = 0;
-    if (this.reach) {
-      this.reach.time += dt;
-      reach = Math.sin(Math.min(1, this.reach.time / 0.8) * Math.PI);
-      if (this.reach.time > 0.85) this.reach = null;
+  advanceGesture(dt) {
+    const a = this.reach;
+    if (!a) return;
+    a.time += dt;
+    if (!a.committed && a.time >= a.contact) {
+      a.committed = true;
+      a.onContact?.();
     }
-    const desired = this.drawn
-      ? phase === "inside" || phase === "training"
+    if (a.kind === "case" && a.committed && this.drawn && a.time >= 0.86)
+      this.clearCase();
+    if (a.time >= a.end) this.reach = null;
+  }
+  update(dt, opts = {}) {
+    const {
+      aim = false,
+      speed = 0,
+      lean = 0,
+      phase = "inside",
+      stride,
+      wall = 0,
+    } = opts;
+    const prior = this.shotAge;
+
+    this.shotAge += dt;
+
+    this.switching = Math.max(0, this.switching - dt);
+    if (this.swapTo) {
+      this.swapTime += dt;
+      if (this.swapTime >= 0.165) {
+        const next = this.swapTo;
+        this.equip(next, false);
+        this.drawn = true;
+        this.sound.gear?.("catch");
+      }
+    }
+    if (!opts.gestureAdvanced) this.advanceGesture(dt);
+    const prev = this.mag.plan,
+      oldTime = prev?.elapsed;
+    const inserted = this.mag.update(dt);
+    if (prev) {
+      if (prev.shell) {
+        for (let i = 0; i < inserted; i++) this.sound.shell();
+        if (
+          prev.inserted < prev.count &&
+          oldTime < prev.next - 0.24 &&
+          prev.elapsed >= prev.next - 0.24
+        )
+          this.sound.gear?.("fabric");
+      } else {
+        const cues =
+          this.id === "pistol"
+            ? [0.13, 0.34, 0.51, 0.82]
+            : [0.23, 0.4, 0.68, 0.82];
+        cues.forEach((t, i) => {
+          if (oldTime < prev.duration * t && prev.elapsed >= prev.duration * t)
+            this.sound.gear?.(["release", "fabric", "catch", "settle"][i]);
+        });
+      }
+    }
+    if (this.id === "shotgun") {
+      if (prior < 0.19 && this.shotAge >= 0.19) this.sound.gear?.("release");
+      if (prior < 0.43 && this.shotAge >= 0.43) this.sound.gear?.("catch");
+    }
+    this.muzzle.intensity =
+      this.shotAge > 0.05 ? 0 : this.muzzle.intensity * Math.exp(-dt * 39);
+    const reload = this.mag.plan,
+      pistol = this.id === "pistol",
+      marker = this.id === "marker";
+    const a = this.reach,
+      pose = reloadPose(reload);
+    const reach = a ? envelope(a.time, 0, a.contact * 0.71, a.hold, a.end) : 0;
+    const lower = this.swapTo
+      ? smooth(this.swapTime, 0, 0.165)
+      : this.drawn
         ? 0
-        : 0.16
-      : 1.45;
-    this.lower = damp(this.lower, desired, 8, dt);
-    const ads =
-        aim && this.drawn && !reload ? (this.id === "marker" ? 0.16 : 1) : 0,
-      bob = moving
-        ? Math.sin(this.elapsed * (speed > 2.5 ? 11 : 8)) * 0.011
-        : Math.sin(this.elapsed * 1.6) * 0.002;
-    // Anchor the ready weapon in the final lens image, rather than in the
-    // wider source render. FOV and aspect changes cannot sink it off screen.
-    const depth = this.id === "pistol" ? 0.36 : 0.32;
-    const ready = screenToCamera(0.19, -0.36, depth, this.camera.aspect, this.camera.userData.bodycamFocus ?? 0);
+        : 1;
+    this.lower = this.swapTo
+      ? lower
+      : damp(this.lower, lower, this.drawn ? 10 : 14, dt);
+    const comingUp =
+      this.drawn && !this.swapTo
+        ? envelope(0.32 - this.switching, 0.05, 0.21, 0.215, 0.32)
+        : 0;
+    const ready = this.drawn && !reload && !a && !this.swapTo;
+    this.motion.stride += speed * dt * 4.55;
+    const m = this.motion;
+    const { lag, lift, push, breath, pulse, sway, bob } = m.update(dt, {
+      ...opts,
+      phase: stride ?? m.stride,
+      aim: aim && ready,
+      run: speed > 2.35 && ready,
+      wall: ready ? wall : 0,
+    });
+    const f = m.focus * (marker ? 0.13 : 1),
+      kick = m.profile;
+    const relaxed =
+      phase === "inside" || phase === "training" || phase === "entry" ? 0 : 1;
+    const base = screenToCamera(
+      marker ? 0.34 : pistol ? 0.205 : 0.28,
+      marker ? -0.51 : pistol ? -0.45 : -0.47,
+      pistol ? 0.345 : 0.36,
+      this.camera.aspect,
+      this.camera.userData.bodycamFocus ?? 0,
+    );
+    const dip = this.lower + 0.96 * reach;
+    this.recover = Math.max(0, this.recover - dt);
+    if (reload) this.reloadBlend = pose.tilt;
+    else if (this.recover > 0) this.reloadBlend *= Math.exp(-dt * 22);
+    else this.reloadBlend = 0;
+    const tilt = pistol ? 0 : this.reloadBlend;
+    const yAim = pistol ? -0.077 : this.id === "shotgun" ? -0.038 : -0.103;
+    const raised = m.clearance * (1 - tilt);
     this.root.position.set(
-      damp(this.root.position.x, ready.x * (1 - ads), 12, dt),
-      (this.id === "pistol" ? ready.y * (1 - ads) - 0.075 * ads : ready.y) -
-        this.lower * 0.38 + bob - this.recoil * 0.3,
-      (this.id === "pistol" ? -0.36 - ads * 0.06 : -0.15) + this.recoil,
+      base.x * (1 - f) +
+        lag +
+        sway +
+        dip * 0.09 +
+        0.043 * m.run +
+        0.024 * tilt +
+        0.044 * raised,
+      base.y * (1 - f) +
+        yAim * f +
+        bob +
+        breath +
+        lift -
+        0.32 * dip -
+        0.033 * m.run -
+        0.041 * relaxed * (1 - f) +
+        0.004 * comingUp +
+        0.028 * tilt -
+        0.025 * raised,
+      (pistol ? -0.345 - 0.065 * f : this.id === "shotgun" ? -0.024 : -0.034) -
+        0.022 * f +
+        kick.push * pulse +
+        push +
+        0.052 * raised +
+        0.035 * m.run +
+        0.042 * dip,
     );
     this.root.rotation.set(
-      this.recoil * 1.6 + Math.sin(p * Math.PI) * 0.25,
-      Math.sin(this.elapsed * 1.5) * 0.004,
-      Math.sin(p * Math.PI) * 0.25 - lean * 0.08,
+      kick.rise * pulse +
+        breath +
+        lift * 0.82 -
+        0.65 * dip -
+        0.34 * m.run -
+        0.14 * relaxed * (1 - f) +
+        0.105 * tilt -
+        0.72 * raised +
+        0.017 * comingUp,
+      lag * 1.8 +
+        (pistol ? 0.035 : 0.078) * (1 - f) +
+        sway * 0.5 +
+        0.34 * m.run +
+        0.185 * tilt +
+        0.21 * raised,
+      kick.bank * pulse -
+        lean * 0.08 -
+        0.038 * m.cant -
+        sway * 1.2 -
+        0.072 * (1 - f) -
+        0.31 * dip -
+        0.48 * m.run +
+        (this.id === "shotgun" ? -0.99 : -0.54) * tilt -
+        0.29 * raised,
+      "YXZ",
     );
-    const right = this.palms[1],
-      left = this.palms[0];
-    right.position.set(
-      this.id === "pistol" ? 0.015 : 0.095,
-      this.id === "pistol" ? -0.075 : -0.06,
-      this.id === "pistol" ? -0.2 : -0.34,
-    );
-    right.rotation.set(-0.25, 0, -0.1);
-    left.position.set(-0.045, -0.02, this.id === "pistol" ? -0.25 : -0.67);
-    left.rotation.set(-0.4, 0.1, 0.5);
-    this.root.updateMatrixWorld(true);
-    if (this.grips?.[1]) {
-      right.position.copy(
-        this.hands.worldToLocal(
-          this.grips[1].getWorldPosition(new THREE.Vector3()),
-        ),
-      );
-      left.position.copy(
-        this.hands.worldToLocal(
-          this.grips[0].getWorldPosition(new THREE.Vector3()),
-        ),
-      );
-    }
-    if (reload) {
-      if (reload.shell) {
-        const cycle = clamp(((reload.elapsed - 0.25) % 0.48) / 0.48, 0, 1),
-          pulse = Math.sin(cycle * Math.PI);
-        left.position.set(-0.09, -0.15 + pulse * 0.12, -0.24 - pulse * 0.07);
-        left.rotation.z = 0.2 + pulse * 0.4;
-      } else {
-        const pulse = Math.sin(p * Math.PI);
-        left.position.y -= pulse * 0.2;
-        left.position.z += pulse * 0.15;
-      }
-    }
-    if (reach) {
-      left.position.set(-0.1, -0.03 + reach * 0.1, -0.25 - reach * 0.5);
-      left.rotation.z = 0.6 - reach * 0.6;
-      if (this.reach?.kind === "wipe") {
-        left.position.set(
-          -0.35 + Math.sin(((this.reach.time / 0.85) * Math.PI) / 2) * 0.85,
-          0.13,
-          -0.26,
-        );
-        left.rotation.z = 0.1;
-      }
-    }
-    for (const [name, entry] of Object.entries(this.parts)) {
-      entry.part.position.copy(entry.position);
-      entry.part.rotation.copy(entry.rotation);
-      if (name === "Pump" && this.shotAge > 0.1 && this.shotAge < 0.6)
-        entry.part.position.z +=
-          Math.sin(((this.shotAge - 0.1) / 0.5) * Math.PI) * 0.085;
-      if (name === "Magazine" && reload)
-        entry.part.position.y -= Math.sin(p * Math.PI) * 0.17;
-      if (name === "Cylinder" && reload)
-        entry.part.rotation.z += Math.sin(p * Math.PI) * 0.8;
-    }
-    const visible = this.drawn || this.lower < 1.2;
-    this.gun.visible = visible && this.id !== "pistol";
-    this.pistolRig.root.visible = visible && this.id === "pistol";
-    this.hands.visible = this.id !== "pistol" && (this.drawn || !!this.reach);
-    this.root.updateMatrixWorld(true);
-    if (this.id === "pistol")
+    this.camera.updateWorldMatrix(true, false);
+    const shown = this.root.visible && this.lower < 0.92;
+    this.gun.visible = shown && !pistol;
+    this.pistolRig.root.visible = shown && pistol;
+    this.hands.visible = this.root.visible && (!!a || (!pistol && shown));
+    if (this.shellProp) this.shellProp.visible = false;
+    if (!shown && !a) return;
+    if (pistol && shown)
       this.pistolRig.updatePistol(
         reload,
         this.shotAge,
         this.mag.ammo === 0,
         this.pistolEmptyReload,
       );
-    else this.photoHands.pose(this.palms);
+    if (!this.hands.visible) return;
+    if (pistol && shown && a && reach < 0.32) {
+      this.hands.visible = false;
+      return;
+    }
+    const [left, right] = this.palms;
+    const pump = 0.077 * envelope(this.shotAge, 0.135, 0.29, 0.33, 0.49);
+    for (const [name, e] of Object.entries(this.parts)) {
+      e.part.position.copy(e.position);
+      e.part.rotation.copy(e.rotation);
+      if (name === "Pump")
+        e.part.position.z += pump / e.part.parent.getWorldScale(v()).z;
+      if (name === "Magazine") {
+        e.part.position.y -=
+          (pose.withdraw * 0.29) / e.part.parent.getWorldScale(v()).y;
+        e.part.position.x -=
+          (pose.withdraw * 0.06) / e.part.parent.getWorldScale(v()).x;
+        e.part.rotation.z += pose.withdraw * 0.21;
+      }
+    }
+    this.root.updateMatrixWorld(true);
+    this.hands.updateMatrixWorld(true);
+    const at = (node) => this.hands.worldToLocal(node.getWorldPosition(v()));
+    const local = (x, y, z) =>
+      this.hands.worldToLocal(this.gun.localToWorld(v(x, y, z)));
+    left.position.set(-0.21, -0.41, -0.32);
+    right.position.set(0.22, -0.41, -0.32);
+    left.rotation.set(0, 0, 0);
+    right.rotation.set(0, 0, 0);
+    let grip = 0.8;
+    if (!pistol && this.grips?.[1]) {
+      right.position
+        .copy(at(this.grips[1]))
+        .add(v(0.012, -0.023, 0.038).applyQuaternion(this.root.quaternion));
+      right.quaternion.copy(this.root.quaternion);
+      left.position.copy(at(this.grips[0]));
+      const shotgun = this.id === "shotgun";
+      left.position.add(
+        v(
+          -0.019,
+          marker ? -0.006 : -0.032,
+          shotgun ? 0.102 + pump : 0.045,
+        ).applyQuaternion(this.root.quaternion),
+      );
+      left.rotation.set(0.09, -0.04, marker ? -0.7 : 0.18);
+      left.quaternion.premultiply(this.root.quaternion);
+      if (pose.palm || this.recover > 0) {
+        const t = pose.palm || this.recover / 0.145;
+        const target = shotgun
+          ? local(-0.052, -0.162 + 0.098 * pose.lift, -0.05 - 0.097 * pose.lift)
+          : marker
+            ? local(
+                -0.028 - 0.09 * pose.withdraw,
+                0.128 - 0.19 * pose.withdraw,
+                -0.14,
+              )
+            : this.magGrip
+              ? at(this.magGrip).add(v(-0.025, -0.035, 0.043))
+              : local(-0.04, -0.105, -0.125);
+        if (this.recover > 0) target.copy(this.lastSupport);
+        left.position.lerp(target, t);
+        left.quaternion.slerp(
+          new THREE.Quaternion().setFromEuler(
+            new THREE.Euler(-0.38, -0.25, shotgun ? 0.52 : -0.8),
+          ),
+          t,
+        );
+        grip = pose.grip;
+        if (
+          shotgun &&
+          reload &&
+          reload.inserted < reload.count &&
+          reload.next - reload.elapsed < 0.33
+        ) {
+          this.shellProp.visible = true;
+          this.shellProp.position
+            .copy(left.position)
+            .add(v(0.027, 0.026, -0.04));
+          this.shellProp.rotation.set(-1.32, 0, -0.08);
+        }
+      }
+      this.lastSupport ??= v();
+      if (!this.recover) this.lastSupport.copy(left.position);
+    }
+    if (a) {
+      const t = a.time,
+        wipe = a.kind === "wipe";
+      const engage =
+        a.kind === "case"
+          ? envelope(t, 0.05, a.contact, 0.55, 0.81)
+          : envelope(t, 0.05, a.contact, a.hold, a.end);
+      const destination =
+        typeof a.target === "function" ? a.target() : a.target;
+      const goal = destination
+        ? this.hands.worldToLocal(destination.clone())
+        : v(-0.06, -0.1, -0.51);
+      // A distant interactable gets a foreshortened reach instead of stretched fingers.
+      goal.clampLength(0, a.kind === "case" ? 0.43 : 0.51);
+      goal.x = clamp(goal.x, -0.39, 0.36);
+      const arc = Math.sin(engage * Math.PI);
+      const slide = smooth(t, 0.15, 0.68);
+      const start = left.position
+        .clone()
+        .lerp(v(-0.19, -0.395, -0.27), pistol ? 1 : reach);
+      left.position
+        .copy(start)
+        .lerp(goal, engage)
+        .add(v(-0.058 * arc, 0.038 * arc, 0.042 * arc));
+      left.rotation.set(-0.3 * engage, -0.3 * engage, -0.46 * engage);
+      if (wipe) {
+        left.position.set(
+          -0.27 + 0.56 * slide,
+          -0.33 + 0.36 * engage + 0.058 * Math.sin(slide * Math.PI),
+          -0.225 - 0.045 * arc,
+        );
+        left.rotation.set(0.79, -0.5 + slide, -0.78 + 0.7 * slide);
+      }
+      grip = wipe
+        ? 0.05
+        : 0.12 +
+          0.68 *
+            envelope(
+              t,
+              a.contact - 0.09,
+              a.contact + 0.035,
+              a.hold,
+              a.hold + 0.09,
+            );
+      right.position.lerp(v(0.24, -0.41, -0.23), reach);
+      if (a.kind === "case" && this.caseProp && this.drawn) {
+        const grab = smooth(t, 0.48, 0.7),
+          pull = smooth(t, 0.705, 0.86);
+        const carrier = this.caseProp;
+        carrier.position.set(0, 0.115 + 0.055 * pull, -0.23 * pull);
+        carrier.rotation.x = 0.32 * pull;
+        const contact = at(carrier).add(v(0.067, 0.004, 0.042));
+        right.position
+          .lerp(contact.clampLength(0, 0.4), grab)
+          .lerp(v(0.19, -0.43, -0.3), pull);
+        right.rotation.set(-0.63 * grab, -0.36 * grab, 0.45 * grab);
+      }
+    }
+    this.photoHands.pose(this.palms);
+    this.photoHands.fingerGrip("l", grip);
+    if (a?.kind === "case")
+      this.photoHands.fingerGrip("r", smooth(a.time, 0.6, 0.745));
   }
 }

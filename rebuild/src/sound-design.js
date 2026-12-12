@@ -167,3 +167,38 @@ export function impactPCM(
   }
   return out;
 }
+
+// A dry transient, a pitched body and short, damped room reflections.
+// Build one reusable mono buffer per sound and vary playback subtly per event.
+export function reportPCM(kind, rate = 22050) {
+  const [duration, fundamental, edge, weight, seed] = {
+    marker: [0.14, 190, 0.23, 0.28, 137],
+    pistol: [0.34, 100, 1, 0.8, 119],
+    carbine: [0.29, 116, 1.15, 0.7, 39],
+    shotgun: [0.55, 72, 1.3, 1, 93],
+  }[kind];
+  const out = new Float32Array(Math.ceil(duration * rate)),
+    rand = random(seed);
+  let low = 0,
+    body = 0,
+    phase = 0;
+  const a = Math.round(rate * 0.031),
+    b = Math.round(rate * 0.068);
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate,
+      air = rand() * 2 - 1;
+    low += 0.42 * (air - low);
+    body += 0.108 * (low - body);
+    phase += (TAU * fundamental * (0.73 + 1.9 * Math.exp(-t * 92))) / rate;
+    const snap = (air * 0.67 + low) * edge * Math.exp(-t * 102);
+    const punch = weight * Math.sin(phase) * Math.exp(-t * 38);
+    const room =
+      weight * (body * 2.75 + 0.42 * low) * Math.exp((-6 * t) / duration);
+    const reflections =
+      (i >= a ? out[i - a] * 0.235 : 0) + (i >= b ? out[i - b] * 0.12 : 0);
+    out[i] =
+      Math.tanh(1.62 * (punch + snap + room) + reflections) *
+      Math.min(1, (out.length - i) / 240);
+  }
+  return out;
+}

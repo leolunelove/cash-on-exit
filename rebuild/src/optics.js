@@ -1,6 +1,6 @@
 // Independent equidistant bodycam optics. Screen coordinates are centred NDC.
-export const LENS_HALF = 59 * Math.PI / 180;
-export const SOURCE_HALF = 69 * Math.PI / 180;
+export const LENS_HALF = 57.5 * Math.PI / 180;
+export const SOURCE_HALF = 64.5 * Math.PI / 180;
 export function lensHalf(aspect, focus = 0) {
   return LENS_HALF * Math.min(1, aspect) * (1 - focus * 0.065);
 }

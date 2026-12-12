@@ -29,7 +29,9 @@ export function reloadPlan(weapon, ammo, reserve) {
         inserted: 0,
         elapsed: 0,
         next: weapon.shell ? 0.7 : weapon.reload,
-        duration: weapon.shell ? 0.7 + count * 0.48 + 0.35 : weapon.reload,
+        duration: weapon.shell
+          ? 0.7 + (count - 1) * 0.48 + 0.42
+          : weapon.reload,
       };
 }
 export function advanceReload(plan, dt) {

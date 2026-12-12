@@ -78,7 +78,19 @@ export function sweepObject(world, from, to, radius) {
       },
       "concrete",
     );
-  for (const b of world.boxes)
+  // Reject distant geometry before allocating contact vectors for short casts.
+  const x0 = Math.min(from.x, to.x) - radius,
+    x1 = Math.max(from.x, to.x) + radius;
+  const z0 = Math.min(from.z, to.z) - radius,
+    z1 = Math.max(from.z, to.z) + radius;
+  for (const b of world.boxes) {
+    if (
+      b.x + b.w / 2 < x0 ||
+      b.x - b.w / 2 > x1 ||
+      b.z + b.d / 2 < z0 ||
+      b.z - b.d / 2 > z1
+    )
+      continue;
     take(
       slab(
         from,
@@ -96,6 +108,7 @@ export function sweepObject(world, from, to, radius) {
       ),
       b.maxY < 1.7 ? "wood" : "concrete",
     );
+  }
   for (const door of world.doors) {
     const c = Math.cos(door.angle),
       s = Math.sin(door.angle);

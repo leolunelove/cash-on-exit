@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { damp, clamp, angleDelta } from "./math.js";
+import { Spring, envelope } from "./motion.js";
 import { sourceFov } from "./optics.js";
 export class Player {
   constructor(camera, world) {
@@ -12,13 +13,16 @@ export class Player {
     this.viewPitch = 0;
     this.speed = 0;
     this.phase = 0;
-    this.lean = 0;
+    this.intensity = this.lean = 0;
     this.lastYaw = 0;
     this.lastPitch = 0;
     this.focus = 0;
     this.shutterYaw = this.shutterPitch = 0;
     this.vel = new THREE.Vector2();
     this.forward = new THREE.Vector3();
+    this.impact = new Spring(32, 18);
+    this.suspension = new Spring(18, 14);
+    this.bank = new Spring(14, 13);
     this.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
   place({ spawn, yaw = 0, pitch = 0 }) {
@@ -27,10 +31,63 @@ export class Player {
     this.pitch = this.viewPitch = pitch;
     this.vel.set(0, 0);
     this.phase = 0;
+    this.intensity =
+      this.lean =
+      this.focus =
+      this.strafe =
+      this.travel =
+      this.turn =
+      this.tilt =
+        0;
+    this.impact.reset();
+    this.suspension.reset();
+    this.bank.reset();
     this.lastYaw = yaw;
     this.lastPitch = pitch;
     this.shutterYaw = this.shutterPitch = 0;
     this.update(0.001, new Set(), true);
+  }
+  bump(amount) {
+    if (!this.reduced) this.impact.v += amount;
+  }
+  // Only bend the camera toward a live interaction. Look input stays independent.
+  reach(action) {
+    if (!action?.target || action.kind === "wipe") return;
+    const point =
+      typeof action.target === "function" ? action.target() : action.target;
+    const amount = envelope(
+      action.time,
+      0,
+      action.contact * 0.98,
+      action.hold,
+      action.end,
+    );
+    const bend =
+      amount *
+      (action.kind === "case" ? 0.145 : clamp((1.52 - point.y) * 0.6, 0, 0.78));
+    this.camera.position.y -= bend;
+    const offset = point.clone().sub(this.camera.position);
+    const length = Math.hypot(offset.x, offset.z);
+    const travel =
+      action.kind === "case"
+        ? 0
+        : (clamp(length - 0.54, 0, 0.32) * amount) / Math.max(0.001, length);
+    const x = this.camera.position.x + offset.x * travel,
+      z = this.camera.position.z + offset.z * travel;
+    if (!this.world.blocked(x, z, 0.15)) {
+      this.camera.position.set(x, this.camera.position.y, z);
+      offset.subVectors(point, this.camera.position);
+    }
+    const targetPitch =
+      action.kind === "case"
+        ? -0.49
+        : Math.atan2(offset.y, Math.hypot(offset.x, offset.z));
+    this.camera.rotation.x +=
+      clamp(targetPitch - this.camera.rotation.x, -0.64, 0.27) *
+      amount *
+      (this.reduced ? 0.35 : 0.76);
+    this.camera.rotation.z -= amount * (this.reduced ? 0 : 0.033);
+    this.camera.getWorldDirection(this.forward);
   }
   look(dx, dy) {
     this.yaw -= clamp(dx, -150, 150) * 0.002;
@@ -41,7 +98,7 @@ export class Player {
         ? 0
         : Number(keys.has("KeyW")) - Number(keys.has("KeyS")),
       side = paused ? 0 : Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
-      run = keys.has("ShiftLeft") || keys.has("ShiftRight");
+      run = !this.aiming && (keys.has("ShiftLeft") || keys.has("ShiftRight"));
     this.quiet = keys.has("ControlLeft") || keys.has("ControlRight");
     if (!paused) {
       this.yaw +=
@@ -71,8 +128,28 @@ export class Player {
     const before = this.pos.clone();
     this.world.move(this.pos, this.vel.x * dt, this.vel.y * dt);
     this.speed = this.pos.distanceTo(before) / Math.max(0.001, dt);
-    this.phase += this.speed * dt * 4.8;
-    const intensity = this.reduced ? 0 : Math.min(1, this.speed / 1.8);
+    const vx = (this.pos.x - before.x) / Math.max(0.001, dt),
+      vz = (this.pos.z - before.z) / Math.max(0.001, dt);
+    const lastPhase = this.phase;
+    this.phase +=
+      this.speed * dt * (this.quiet ? 6.15 : this.speed > 2.35 ? 4.18 : 4.55);
+    this.footfall =
+      this.speed > 0.3 &&
+      Math.floor((lastPhase + 1.45) / Math.PI) !==
+        Math.floor((this.phase + 1.45) / Math.PI);
+    this.intensity = damp(
+      this.intensity,
+      this.reduced
+        ? 0
+        : Math.min(1.55, this.speed / 1.8) * (this.quiet ? 0.62 : 1),
+      14,
+      dt,
+    );
+    const intensity = this.intensity;
+    this.strafe = (vx * Math.cos(this.yaw) - vz * Math.sin(this.yaw)) / 3.2;
+    this.travel = (-vx * Math.sin(this.yaw) - vz * Math.cos(this.yaw)) / 3.2;
+    if (this.footfall && !this.reduced) this.suspension.v -= 0.17 * intensity;
+    const landing = this.suspension.step(dt);
     this.lean = damp(
       this.lean,
       paused ? 0 : Number(keys.has("KeyC")) - Number(keys.has("KeyQ")),
@@ -80,36 +157,57 @@ export class Player {
       dt,
     );
     this.viewYaw +=
-      angleDelta(this.viewYaw, this.yaw) * (1 - Math.exp(-dt * 27));
-    this.viewPitch = damp(this.viewPitch, this.pitch, 23, dt);
+      angleDelta(this.viewYaw, this.yaw) * (1 - Math.exp(-dt * 43));
+    this.viewPitch = damp(this.viewPitch, this.pitch, 39, dt);
     const turn = clamp(
       angleDelta(this.lastYaw, this.yaw) / Math.max(0.001, dt),
       -5,
       5,
     );
+    this.turn = turn;
+    this.tilt = clamp(
+      (this.pitch - this.lastPitch) / Math.max(0.001, dt),
+      -4,
+      4,
+    );
+    const impact = this.impact.step(dt);
+    const bank = this.bank.step(
+      dt,
+      this.reduced ? 0 : -turn * 0.004 - this.strafe * 0.028,
+    );
     this.shutterYaw =
-      this.reduced || paused
-        ? 0
-        : clamp(angleDelta(this.lastYaw, this.yaw) * 0.32, -0.017, 0.017);
+      this.reduced || paused ? 0 : clamp(turn * 0.0048, -0.017, 0.017);
     this.shutterPitch =
       this.reduced || paused
         ? 0
-        : clamp((this.pitch - this.lastPitch) * 0.32, -0.012, 0.012);
+        : clamp(this.tilt * 0.0048 + impact * 0.32, -0.012, 0.012);
     this.lastYaw = this.yaw;
     this.lastPitch = this.pitch;
-    this.focus = damp(this.focus, this.aiming ? 1 : 0, 10, dt);
+    this.focus = damp(
+      this.focus,
+      this.aiming ? (this.marker ? 0.26 : 1) : 0,
+      13,
+      dt,
+    );
     this.camera.userData.bodycamFocus = this.focus;
+    const step = Math.sin(this.phase);
+    const move = intensity * (1 - this.focus * 0.66);
+    const shift = this.lean * 0.12 + step * 0.016 * move;
+    const x = this.pos.x + Math.cos(this.yaw) * shift,
+      z = this.pos.z - Math.sin(this.yaw) * shift;
+    const blocked = this.world.blocked(x, z, 0.14);
     this.camera.position.set(
-      this.pos.x + Math.cos(this.yaw) * this.lean * 0.12,
-      1.58 + Math.sin(this.phase * 2) * 0.012 * intensity,
-      this.pos.z - Math.sin(this.yaw) * this.lean * 0.12,
+      blocked ? this.pos.x : x,
+      1.58 - Math.cos(this.phase * 2) * 0.011 * move + landing,
+      blocked ? this.pos.z : z,
     );
     this.camera.rotation.set(
-      this.viewPitch + Math.sin(this.phase) * 0.0045 * intensity,
-      this.viewYaw,
-      -this.lean * 0.065 -
-        turn * 0.003 * intensity +
-        Math.sin(this.phase) * 0.009 * intensity,
+      this.viewPitch +
+        Math.sin(this.phase * 2 - 0.45) * 0.0047 * move +
+        impact +
+        landing * 0.38,
+      this.viewYaw + step * 0.0028 * move,
+      -this.lean * 0.069 + bank + step * 0.012 * move + impact * 0.35,
       "YXZ",
     );
     this.camera.fov = damp(

@@ -114,10 +114,8 @@ function pageContent(page, game) {
         `<p>${escape(offer.brief)}</p>` +
         stats([["Payment on exit", money(offer.fee)]]) +
         options([
-          [
-            game.accepted?.id === offer.id ? "Accepted" : "Accept contract",
-            "accept",
-          ],
+          ["Accept & depart", "deploy", WEAPONS[profile.weapon].name],
+          ["Accept & stay", "accept", "Prepare kit"],
           ["Next contract", "next-contract"],
           ["Close", "close"],
         ])
@@ -267,7 +265,7 @@ export class UI {
         : `<kbd>↑</kbd><kbd>↓</kbd> Select <kbd>Enter</kbd> Confirm ${back ? "<kbd>Esc</kbd> Back" : ""}`;
     get("location").innerHTML = nav;
     get("meta").innerHTML =
-      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 08</span>`;
+      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 09</span>`;
   }
   show(page, game) {
     const prev = this.page;
@@ -353,7 +351,7 @@ export class UI {
     const angle =
       ((Math.round((-game.heading() * 180) / Math.PI) % 360) + 360) % 360;
     setText("heading", String(angle).padStart(3, "0") + "°");
-    setText("timecode", clock(s.time));
+    setText("timecode", clock(game.recordTime ?? s.time));
     const o = game.objective();
     this.paint(
       "objective",

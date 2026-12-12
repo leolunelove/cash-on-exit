@@ -442,6 +442,17 @@ export class World {
       d.pivot.rotation.y = d.angle;
     }
   }
+  handlePoint(d, player) {
+    const c = Math.cos(d.angle),
+      s = Math.sin(d.angle);
+    const face =
+      ((player.x - d.x) * s + (player.z - d.z) * c >= 0 ? 1 : -1) * 0.092;
+    return new THREE.Vector3(
+      d.x + c * (d.width - 0.14) + s * face,
+      1.09,
+      d.z - s * (d.width - 0.14) + c * face,
+    );
+  }
   nearestDoor(pos, forward, max = 1.7) {
     let best = null;
     for (const d of this.doors) {
@@ -1347,6 +1358,7 @@ export class World {
     this.box(0.82, 0.5, 6.6, 0.5, 0.9, 0.9, "#3b4b3f", true);
     const kit = this.case(0.7, 6.6, "kit");
     kit.group.position.y = 0.99;
+    kit.group.rotation.y = Math.PI / 2;
     kit.pos.y = 1.08;
     this.doorway(-1.12, 5.85, "z", 2.24, "van", "#52635b");
     this.label("CASH ON EXIT\nPRIVATE HIRE", 0, 1.7, 9.24, 1.6, Math.PI);

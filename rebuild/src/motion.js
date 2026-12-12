@@ -1,0 +1,184 @@
+import { clamp, damp } from "./math.js";
+
+// Exact spring integration keeps timing independent of rendering cadence.
+export class Spring {
+  constructor(rate, decay) {
+    this.rate = rate;
+    this.decay = decay;
+    this.reset();
+  }
+  reset() {
+    this.x = this.v = 0;
+  }
+  step(dt, goal = 0) {
+    const { rate: w, decay: k } = this,
+      offset = this.x - goal;
+    const a = Math.exp(-k * dt),
+      b = Math.cos(w * dt),
+      c = Math.sin(w * dt) / w;
+    this.x = goal + a * (offset * b + (this.v + k * offset) * c);
+    this.v = a * (this.v * b - (k * this.v + (w * w + k * k) * offset) * c);
+    return this.x;
+  }
+}
+export const smooth = (t, from = 0, to = 1) => {
+  const x = clamp((t - from) / (to - from), 0, 1);
+  return x * x * (3 - 2 * x);
+};
+export const envelope = (t, start, inEnd, outStart, end) =>
+  smooth(t, start, inEnd) * (1 - smooth(t, outStart, end));
+export const profiles = {
+  pistol: {
+    rise: 0.043,
+    push: 0.019,
+    rate: 37,
+    settle: 23,
+    mass: 1,
+    bank: 0.018,
+  },
+  shotgun: {
+    rise: 0.158,
+    push: 0.073,
+    rate: 24,
+    settle: 11,
+    mass: 1.48,
+    bank: -0.053,
+  },
+  carbine: {
+    rise: 0.061,
+    push: 0.034,
+    rate: 35,
+    settle: 18,
+    mass: 1.24,
+    bank: 0.024,
+  },
+  marker: {
+    rise: 0.018,
+    push: 0.009,
+    rate: 42,
+    settle: 27,
+    mass: 1.1,
+    bank: 0.009,
+  },
+};
+export const gestures = {
+  door: { contact: 0.31, hold: 0.38, end: 0.68 },
+  collect: { contact: 0.43, hold: 0.51, end: 0.89 },
+  case: { contact: 0.37, hold: 0.72, end: 1.04 },
+  wipe: { contact: 0.21, hold: 0.61, end: 0.88 },
+  board: { contact: 0.41, hold: 0.46, end: 0.64 },
+};
+export function reloadPose(plan) {
+  if (!plan) return { tilt: 0, palm: 0, lift: 0, grip: 0.78, withdraw: 0 };
+  const t = plan.elapsed,
+    p = t / plan.duration;
+  if (plan.shell) {
+    // The visible fingertip press and the inventory cue share the same clock.
+    const first = 0.7,
+      last = first + (plan.count - 1) * 0.48;
+    const beat =
+      t -
+      Math.min(
+        last,
+        Math.max(first, first + Math.round((t - first) / 0.48) * 0.48),
+      );
+    return {
+      tilt: envelope(t, 0, 0.32, last + 0.06, plan.duration),
+      palm: envelope(t, 0.045, 0.3, last + 0.08, plan.duration - 0.08),
+      lift: envelope(beat, -0.235, -0.015, 0.018, 0.235),
+      grip: 0.85 - 0.55 * smooth(beat, 0, 0.15),
+      withdraw: 0,
+    };
+  }
+  return {
+    tilt: envelope(p, 0, 0.23, 0.73, 1),
+    palm: envelope(p, 0.04, 0.21, 0.76, 0.96),
+    lift: envelope(p, 0.48, 0.69, 0.74, 0.86),
+    grip: 0.36 + 0.57 * envelope(p, 0.09, 0.21, 0.71, 0.85),
+    withdraw: envelope(p, 0.24, 0.415, 0.51, 0.68),
+  };
+}
+export class Handling {
+  constructor() {
+    this.turn = new Spring(15, 14);
+    this.pitch = new Spring(16, 15);
+    this.heave = new Spring(19, 16);
+    this.reset("pistol");
+  }
+  reset(id) {
+    this.profile = profiles[id];
+    const { rate, settle } = this.profile;
+    this.kick = new Spring(rate, settle);
+    this.turn.reset();
+    this.pitch.reset();
+    this.heave.reset();
+    this.focus = 0;
+    this.run = 0;
+    this.walk = 0;
+    this.travel = 0;
+    this.stride = 0;
+    this.cant = 0;
+    this.clearance = 0;
+  }
+  impulse() {
+    const { rate, settle } = this.profile;
+    const t = Math.atan(rate / settle) / rate;
+    this.kick.v += (rate * Math.exp(settle * t)) / Math.sin(rate * t);
+  }
+  update(
+    dt,
+    {
+      speed = 0,
+      quiet = false,
+      aim = false,
+      run = false,
+      turn = 0,
+      pitch = 0,
+      strafe = 0,
+      forward = 0,
+      phase = 0,
+      wall = 0,
+      reduced = false,
+    },
+  ) {
+    const strength = reduced ? 0.18 : 1,
+      mass = this.profile.mass;
+    this.focus = damp(this.focus, aim ? 1 : 0, 18 / mass, dt);
+    this.run = damp(this.run, run && !aim ? 1 : 0, 11 / mass, dt);
+    this.walk = damp(
+      this.walk,
+      Math.min(1.4, speed / 1.8) * (quiet ? 0.48 : 1) * strength,
+      14,
+      dt,
+    );
+    this.clearance = damp(this.clearance, wall, 16, dt);
+    this.cant = damp(this.cant, strafe * strength, 11, dt);
+    this.travel += dt;
+    const f = this.focus,
+      scale = (1 - f * 0.78) * mass,
+      stride = this.walk * scale;
+    const lag = this.turn.step(
+      dt,
+      clamp(turn, -4, 4) * 0.012 * scale * strength,
+    );
+    const lift = this.pitch.step(
+      dt,
+      clamp(pitch, -4, 4) * 0.011 * scale * strength,
+    );
+    const push = this.heave.step(dt, forward * 0.013 * strength);
+    const breath = Math.sin(this.travel * 1.64) * 0.002 * scale * strength;
+    const pulse =
+      clamp(this.kick.step(dt), -0.22, 1.32) *
+      (1 - f * 0.25) *
+      (reduced ? 0.5 : 1);
+    return {
+      lag,
+      lift,
+      push,
+      breath,
+      pulse,
+      sway: Math.sin(phase) * 0.009 * stride,
+      bob: -Math.cos(phase * 2 - 0.62) * 0.005 * stride,
+    };
+  }
+}

@@ -126,6 +126,7 @@ test("fresh loud sounds win over faint steps; expired sounds and self-made doors
 test("quiet walking slows actual movement, and pushing a wall produces no travelled speed", () => {
   globalThis.matchMedia = () => ({ matches: false });
   const world = {
+      blocked: () => false,
       move(p, x, z) {
         p.x += x;
         p.z += z;
