@@ -18,7 +18,7 @@ export class Sound {
     if (!this.ctx) {
       this.ctx = new AudioContext();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.35;
+      this.master.gain.value = this.muted ? 0 : 0.35;
       this.master.connect(this.ctx.destination);
       this.characterBus = this.ctx.createGain();
       this.characterBus.connect(this.master);

@@ -38,6 +38,7 @@ export class Actors {
     a.root.removeFromParent();
     const owned = new Set();
     a.root.traverse((n) => {
+      if(n.skeleton)owned.add(n.skeleton);
       if (n.isMesh)
         for (const m of [].concat(n.material))
           if (m.userData.actorOwned) owned.add(m);

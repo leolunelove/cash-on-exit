@@ -39,5 +39,10 @@ export default defineConfig({
       },
     },
   ],
-  build: { outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 1000 },
+  build: {
+    outDir: "../dist",
+    license: { fileName: "THIRD-PARTY-NOTICES.md" },
+    emptyOutDir: true,
+    chunkSizeWarningLimit: 1000,
+  },
 });

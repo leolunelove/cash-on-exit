@@ -13,21 +13,21 @@ import { Library } from "./library.js";
 import { Player } from "./camera.js";
 import { Actors } from "./actors.js";
 import { Weapon } from "./weapon.js";
-import { Sound } from "./sound.js";
+
 import { Utterance } from "./utterance.js";
 import { Distractions } from "./distractions.js";
 import { THROWABLES } from "./throw-physics.js";
 import { Session, JOBS, WEAPONS, loadProfile, saveProfile } from "./state.js";
-import { UI, money } from "./ui.js";
+
 import { clamp, angleDelta } from "./math.js";
-import "./style.css";
+
 const canvas = document.querySelector("#game"),
   renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: false,
     powerPreference: "high-performance",
   });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.NoToneMapping;
@@ -82,7 +82,6 @@ composer.addPass(sensor);
 const antialias = new ShaderPass(FXAAShader);
 composer.addPass(antialias);
 const library = new Library(),
-  sound = new Sound(),
   world = new World(scene, library),
   player = new Player(camera, world),
   keys = new Set();
@@ -91,6 +90,7 @@ let weapon,
   distractions,
   game,
   ui,
+  sound,
   trigger = false,
   aim = false,
   wasLocked = false,
@@ -123,6 +123,14 @@ const names = {
 function resize() {
   const w = innerWidth,
     h = innerHeight;
+  // Cap internal resolution on high-DPI displays. Text stays at native resolution.
+  const ratio = Math.min(
+    devicePixelRatio,
+    1.5,
+    Math.sqrt((2560 * 1440) / (w * h)),
+  );
+  renderer.setPixelRatio(ratio);
+  composer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
   composer.setSize(w, h);
   contactAO.setSize(
@@ -145,6 +153,11 @@ function resize() {
 addEventListener("resize", resize);
 resize();
 function lockMouse() {
+  if (document.pointerLockElement === canvas) {
+    wasLocked = true;
+    canvas.focus({ preventScroll: true });
+    return;
+  }
   try {
     canvas.requestPointerLock?.()?.catch(() => {
       if (!captureWarned) {
@@ -163,11 +176,13 @@ function open(page) {
   keys.clear();
   trigger = aim = false;
   ui.show(page, game);
+  if (ui.paused) sound.listen(player.pos, player.viewYaw, true);
   if (document.pointerLockElement === canvas) document.exitPointerLock();
 }
 function close(capture = true) {
   if (ui.page === "dialogue") endConversation();
   ui.close();
+  ui.update(0, game);
   if (capture) lockMouse();
 }
 function endConversation() {
@@ -197,10 +212,15 @@ function reset() {
   distractions.clear();
   actors.clear();
   world.clear();
+  for (const impact of impacts) {
+    impact.geometry.dispose();
+    impact.material.dispose();
+  }
   impacts.length = 0;
   pending = null;
   respawnTime = 0;
   document.querySelector("#paint").innerHTML = "";
+  game.failure = null;
   game.spawnPending = 0;
   game.spawnTimer = 0;
   game.interaction = null;
@@ -224,14 +244,13 @@ function safehouse(title = false) {
   light.visible = false;
   ui.close();
   if (title) open("start");
-  else ui.toast("Your next job is at the contract desk. E to read it.", 4);
 }
 function depart() {
   if (!game.accepted) {
     ui.toast("Accept a contract at the desk first.");
     return;
   }
-  close(false);
+  close();
   sound.door();
   fade(() => {
     reset();
@@ -271,7 +290,7 @@ function depart() {
   });
 }
 function startTraining(mode) {
-  close(false);
+  close();
   fade(() => {
     reset();
     game.session.begin(JOBS[1], mode);
@@ -332,23 +351,24 @@ function station(page) {
   open(page);
 }
 function action(a) {
+  if (transitioning) return;
   sound.start();
+  if (a === "training") open("training");
   if (a === "enter") {
     close();
-    ui.toast("Read the current offer at the desk.");
   }
   if (a === "close" || a === "resume") {
     close();
   }
   if (a === "title") fade(() => safehouse(true));
-  if (a === "home") fade(() => safehouse(false));
+  if (a === "home") {
+    lockMouse();
+    fade(() => safehouse(false));
+  }
   if (a === "accept") {
     game.accepted = game.offer;
     close();
-    ui.toast(
-      "Contract accepted. Check your kit, then leave through the street door.",
-      4,
-    );
+    ui.toast("Contract accepted. Check your kit at the workbench.", 4);
   }
   if (a === "next-contract") {
     game.offer = JOBS[(JOBS.indexOf(game.offer) + 1) % JOBS.length];
@@ -358,7 +378,12 @@ function action(a) {
     game.controlsFrom = ui.page;
     open("controls");
   }
-  if (a === "back") open(game.controlsFrom === "start" ? "start" : "pause");
+  if (a === "back")
+    open(
+      ui.page === "training" || game.controlsFrom === "start"
+        ? "start"
+        : "pause",
+    );
   if (a === "talk-next") {
     if (weapon.drawn) ui.toast("Holster your weapon to continue.", 2);
     else if (game.utterance && !game.utterance.finished) {
@@ -394,13 +419,14 @@ function objective() {
   const s = game.session;
   let text = "",
     hint = "",
-    label = s.mode === "contracts" ? "CURRENT CONTRACT" : game.trainingName;
+    label =
+      s.mode === "contracts" ? s.job.name : game.trainingName.split(" / ")[1];
   if (s.phase === "safehouse") {
-    label = "OFF DUTY / THE OFFICE";
+    label = game.accepted ? game.accepted.name : "Contract desk";
     text = game.accepted
       ? "Leave through the street door"
-      : "Read the contract at the desk";
-    hint = "WASD MOVE · E INTERACT · ESC PAUSE";
+      : "Review your next job";
+    hint = game.accepted ? "" : "WASD  MOVE    /    E  USE    /    ESC  PAUSE";
   } else if (s.phase === "arrival")
     text = !s.ready
       ? "Take your weapon from the van case"
@@ -933,7 +959,7 @@ function tick(now) {
   const dt = Math.min(0.16, (now - last) / 1000);
   last = now;
   elapsed += dt;
-  if (!game) return;
+  if (!game || document.hidden || (ui.paused && !transitioning)) return;
   const s = game.session,
     paused = ui.paused || transitioning || document.hidden;
   player.aiming = aim && weapon.drawn;
@@ -1065,10 +1091,10 @@ function tick(now) {
 }
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("click", () => {
-  if (!ui.open && !document.pointerLockElement) lockMouse();
+  if (game && !ui.open && !document.pointerLockElement) lockMouse();
 });
 canvas.addEventListener("mousedown", (e) => {
-  if (ui.open) return;
+  if (!game || ui.open || transitioning) return;
   sound.start();
   if (e.button === 0) {
     trigger = true;
@@ -1081,7 +1107,7 @@ addEventListener("mouseup", (e) => {
   if (e.button === 2) aim = false;
 });
 addEventListener("mousemove", (e) => {
-  if (ui.paused || transitioning) return;
+  if (!game || ui.paused || transitioning) return;
   if (
     document.pointerLockElement === canvas ||
     (e.buttons & 2 && e.target === canvas)
@@ -1094,7 +1120,13 @@ document.addEventListener("pointerlockchange", () => {
   wasLocked = locked;
 });
 addEventListener("keydown", (e) => {
-  if (!game || e.target instanceof HTMLInputElement) return;
+  if (
+    e.defaultPrevented ||
+    !game ||
+    transitioning ||
+    e.target instanceof HTMLInputElement
+  )
+    return;
   if (
     [
       "Space",
@@ -1112,7 +1144,7 @@ addEventListener("keydown", (e) => {
     e.preventDefault();
   if (e.code === "Escape" && !e.repeat) {
     e.preventDefault();
-    if (ui.page === "controls") action("back");
+    if (ui.page === "controls" || ui.page === "training") action("back");
     else if (
       ui.open &&
       !["start", "settled", "failed", "drill-end"].includes(ui.page)
@@ -1121,7 +1153,7 @@ addEventListener("keydown", (e) => {
     else if (!ui.open) open("pause");
     return;
   }
-  if (e.code === "KeyM" && !e.repeat) sound.mute();
+
   if (e.code === "KeyE" && !e.repeat) {
     e.preventDefault();
     use();
@@ -1172,48 +1204,46 @@ document.addEventListener("visibilitychange", () => {
     if (game && !ui.open) open("pause");
   }
 });
-(async () => {
-  try {
-    library.progress = (p) =>
-      (document.querySelector("#loading-message").textContent =
-        `Preparing field equipment… ${Math.round(p * 100)}%`);
-    await Promise.all([library.load(), library.surfaces()]);
-    weapon = new Weapon(camera, library, sound);
-    actors = new Actors(scene, library, world, sound);
-    distractions = new Distractions(
-      world,
-      camera,
-      library,
-      weapon,
-      sound,
-      (kind, at) => actors.noise(kind, at),
-    );
-    ui = new UI(action);
-    game = {
-      profile: loadProfile(),
-      session: new Session(),
-      accepted: null,
-      offer: JOBS[0],
-      weapon,
-      distractions,
-      objective,
-      heading: () => player.yaw,
-      interaction: null,
-      wave: 0,
-      nextWave: 3,
-      points: 0,
-      platform: 0,
-      trainingName: "",
-      spawnPending: 0,
-      spawnTimer: 0,
-    };
-    safehouse(true);
-    document.querySelector("#loading").remove();
-    last = performance.now();
-    requestAnimationFrame(tick);
-  } catch (error) {
-    document.querySelector("#loading-message").textContent =
-      "The field kit could not load. Reload to try again.";
-    console.error(error);
+export async function launch(menu, audio, choice) {
+  ui = menu;
+  sound = audio;
+  library.progress = (p) => ui.progress(p);
+  await Promise.all([library.load(), library.surfaces()]);
+  weapon = new Weapon(camera, library, sound);
+  actors = new Actors(scene, library, world, sound);
+  distractions = new Distractions(
+    world,
+    camera,
+    library,
+    weapon,
+    sound,
+    (kind, at) => actors.noise(kind, at),
+  );
+  ui.action = action;
+  game = {
+    profile: loadProfile(),
+    session: new Session(),
+    accepted: null,
+    offer: JOBS[0],
+    weapon,
+    distractions,
+    objective,
+    heading: () => player.yaw,
+    interaction: null,
+    wave: 0,
+    nextWave: 3,
+    points: 0,
+    platform: 0,
+    trainingName: "",
+    spawnPending: 0,
+    spawnTimer: 0,
+  };
+  if (choice.startsWith("train:")) startTraining(choice.slice(6));
+  else {
+    safehouse();
+    ui.update(0, game);
+    lockMouse();
   }
-})();
+  last = performance.now();
+  requestAnimationFrame(tick);
+}

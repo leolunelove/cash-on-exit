@@ -1,17 +1,23 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+const imageFile = (file) =>
+  import.meta.env.PROD ? file.replace(/\.(jpg|png)$/, ".webp") : file;
 export class Library {
   constructor() {
     this.loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     this.models = {};
     this.materials = {};
     this.progress = () => {};
+    this.loaded = 0;
     this.props = {};
     this.decals = {};
   }
+  ready() {
+    // 1 operator, 8 models, 6 variants, motion info, 10 materials, 9 props, 3 decals.
+    this.progress(++this.loaded / 38);
+  }
   async load() {
-    let count = 0;
     const names = [
       "resident",
       "female",
@@ -25,6 +31,7 @@ export class Library {
     this.operator = await this.loader.loadAsync(
       new URL("assets/operator/scene.gltf", document.baseURI).href,
     );
+    this.ready();
     await Promise.all(
       names.map(async (name) => {
         const g = await this.loader.loadAsync(
@@ -52,7 +59,7 @@ export class Library {
           }
         });
         this.models[name] = g;
-        this.progress(++count / names.length);
+        this.ready();
       }),
     );
     this.infected = {};
@@ -63,7 +70,7 @@ export class Library {
         for (const part of ["head", "body"]) {
           const map = await textureLoader.loadAsync(
             new URL(
-              `assets/people/${role}-${part}-infected.jpg`,
+              imageFile(`assets/people/${role}-${part}-infected.jpg`),
               document.baseURI,
             ).href,
           );
@@ -89,12 +96,14 @@ export class Library {
           }
           map.anisotropy = 8;
           this.infected[role][part] = map;
+          this.ready();
         }
       }),
     );
     this.motionInfo = await fetch(
       new URL("assets/people/motion-info.json", document.baseURI),
     ).then((r) => r.json());
+    this.ready();
   }
   async surfaces() {
     const loader = new THREE.TextureLoader();
@@ -114,10 +123,14 @@ export class Library {
         const maps = await Promise.all(
           ["baseColor.jpg", "normal.jpg", "arm.jpg"].map((file) =>
             loader.loadAsync(
-              new URL(`assets/surfaces/${name}/${file}`, document.baseURI).href,
+              new URL(
+                imageFile(`assets/surfaces/${name}/${file}`),
+                document.baseURI,
+              ).href,
             ),
           ),
         );
+        this.ready();
         maps.forEach((t) => {
           t.wrapS = t.wrapT = THREE.RepeatWrapping;
           t.repeat.set(0.5, 0.5); // Two physical metres per photographed tile.
@@ -170,15 +183,18 @@ export class Library {
           }
         });
         this.props[name] = gltf.scene;
+        this.ready();
       }),
     );
     await Promise.all(
       ["leaking001", "leaking003", "leaking006"].map(async (name) => {
         const texture = await loader.loadAsync(
-          new URL(`assets/decals/${name}.png`, document.baseURI).href,
+          new URL(imageFile(`assets/decals/${name}.png`), document.baseURI)
+            .href,
         );
         texture.colorSpace = THREE.SRGBColorSpace;
         this.decals[name] = texture;
+        this.ready();
       }),
     );
   }

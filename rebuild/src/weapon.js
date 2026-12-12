@@ -54,6 +54,7 @@ export class Weapon {
       this.mag.reserve = saved.reserve;
     }
     this.id = id;
+    this.gun.traverse(node=>{if(node.isMesh)for(const m of [].concat(node.material))m.dispose();});
     this.gun.clear();
     this.pistolRig.root.visible = id === "pistol";
     this.gun.visible = id !== "pistol";

@@ -17,20 +17,27 @@ export class World {
     this.items = [];
     this.lights = [];
     this.materials = new Map();
-    this.textures = [];
+    this.resources = new Set();
     this.geometry = new Map();
     this.daylights = [];
     this.mode = "safehouse";
   }
+  own(resource) {
+    this.resources.add(resource);
+    return resource;
+  }
   clear() {
+    // Only release per-room objects. Cloned props share the library's geometry and materials.
+    for (const resource of this.resources) resource.dispose();
+    this.resources.clear();
+    for (const light of [...this.lights, ...this.daylights]) light.dispose();
+    this.lightOrigin = null;
     this.root.clear();
     this.boxes = [];
     this.doors = [];
     this.items = [];
     this.lights = [];
     this.daylights = [];
-    this.textures.forEach((t) => t.dispose());
-    this.textures = [];
   }
   mat(color, roughness = 0.8, metalness = 0) {
     const key = color + roughness + metalness;
@@ -103,10 +110,10 @@ export class World {
       );
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
-    this.textures.push(t);
+    this.own(t);
     const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(width, width / 3),
-      new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }),
+      this.own(new THREE.PlaneGeometry(width, width / 3)),
+      this.own(new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 })),
     );
     m.position.set(x, y, z);
     m.rotation.y = rotation;
@@ -115,11 +122,13 @@ export class World {
   }
   light(x, y, z, color = "#f2d8ad", intensity = 20, size = 0.65) {
     this.box(x, y + 0.015, z, size, 0.045, 0.16, this.mat("#ded7ba", 0.5));
-    const bulb = new THREE.MeshStandardMaterial({
-      color,
-      emissive: color,
-      emissiveIntensity: 2,
-    });
+    const bulb = this.own(
+      new THREE.MeshStandardMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 2,
+      }),
+    );
     this.box(x, y - 0.015, z, size * 0.85, 0.015, 0.13, bulb);
     const p = new THREE.SpotLight(
       color,
@@ -335,7 +344,12 @@ export class World {
     return (
       this.boxes.some(
         (b) => b.minY < 1.7 && b.maxY > 0.2 && circleBox(x, z, r, b),
-      ) || this.doors.some((d) => d.open && circleDoor(x, z, r, d))
+      ) ||
+      this.doors.some(
+        (d) =>
+          d.open &&
+          circleDoor(x, z, r, d, d.blocked ? d.angle : (d.target ?? d.angle)),
+      )
     );
   }
   soundTransmission(from, to) {
@@ -379,6 +393,11 @@ export class World {
     door.open = true;
   }
   update(dt, player) {
+    if (this.lightOrigin && this.lightOrigin.distanceToSquared(player) < 0.04) {
+      this.updateDoors(dt, player);
+      return;
+    }
+    this.lightOrigin = player.clone();
     const lit = [...this.lights]
       .sort(
         (a, b) =>
@@ -393,6 +412,9 @@ export class World {
         b.position.distanceToSquared(player),
     )[0];
     for (const light of this.daylights) light.castShadow = light === daylight;
+    this.updateDoors(dt, player);
+  }
+  updateDoors(dt, player) {
     for (const item of this.items)
       if (item.lid)
         item.lid.rotation.x = damp(
@@ -493,7 +515,7 @@ export class World {
       });
     }
     const sheet = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.21, 0.297),
+      this.own(new THREE.PlaneGeometry(0.21, 0.297)),
       this.paperMaterial,
     );
     sheet.rotation.set(-Math.PI / 2, 0, rotation);
@@ -507,7 +529,7 @@ export class World {
       points.map((p) => new THREE.Vector3(...p)),
     );
     const mesh = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 24, radius, 6, false),
+      this.own(new THREE.TubeGeometry(curve, 24, radius, 6, false)),
       this.mat(color, 0.82),
     );
     this.root.add(mesh);
@@ -523,17 +545,19 @@ export class World {
     type = "leaking003",
     opacity = 0.38,
   ) {
-    const material = new THREE.MeshStandardMaterial({
-      map: this.library.decals[type],
-      transparent: true,
-      opacity,
-      depthWrite: false,
-      roughness: 1,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-    });
+    const material = this.own(
+      new THREE.MeshStandardMaterial({
+        map: this.library.decals[type],
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        roughness: 1,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+      }),
+    );
     const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(width, height),
+      this.own(new THREE.PlaneGeometry(width, height)),
       material,
     );
     mesh.position.set(x, y, z);
@@ -595,16 +619,18 @@ export class World {
       width,
       height,
       0.016,
-      new THREE.MeshStandardMaterial({
-        color: "#6c7c87",
-        emissive: "#8fa4b0",
-        emissiveIntensity: 0.08,
-        metalness: 0.05,
-        roughness: 0.12,
-        transparent: opening,
-        opacity: opening ? 0.16 : 1,
-        depthWrite: !opening,
-      }),
+      this.own(
+        new THREE.MeshStandardMaterial({
+          color: "#6c7c87",
+          emissive: "#8fa4b0",
+          emissiveIntensity: 0.08,
+          metalness: 0.05,
+          roughness: 0.12,
+          transparent: opening,
+          opacity: opening ? 0.16 : 1,
+          depthWrite: !opening,
+        }),
+      ),
       false,
       g,
     );

@@ -1,1 +1,49 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0d1010"><meta name="description" content="Cash on Exit. An original bodycam contract game. Finish the job. Get out. Get paid."><title>Cash on Exit — Original</title></head><body><canvas id="game" tabindex="0" aria-label="Cash on Exit game. WASD move, mouse look, E interact, Escape pause."></canvas><div id="sensor" aria-hidden="true"><div class="camera-top"><span><i></i> COE / FIELD UNIT 04</span><span id="heading">HDG 000°</span><span id="rec-state">REC</span></div><div class="camera-bottom"><span id="location">PRIVATE CONTRACT SERVICES</span><time id="timecode">00:00:00</time></div></div><div id="hud"><div id="objective"></div><div id="prompt" hidden></div><div id="vitals"></div><div id="ammo"></div><div id="crosshair" aria-hidden="true"></div><div id="toast" role="status" aria-live="polite"></div><div id="damage" aria-hidden="true"></div><div id="paint" aria-hidden="true"></div><div id="wipe" aria-hidden="true"></div></div><div id="curtain" aria-hidden="true"></div><main id="panel" hidden></main><div id="loading"><span class="eyebrow">PRIVATE CONTRACT SERVICES</span><h1>CASH ON EXIT<span>FIELD BUILD / 07</span></h1><p id="loading-message">Checking equipment…</p><div class="load-line"></div></div><script type="module" src="/src/main.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#090a09" />
+    <meta
+      name="description"
+      content="Cash on Exit. A bodycam survival game. Take a contract, get inside and make it out alive."
+    />
+    <title>Cash on Exit</title>
+    <link rel="icon" href="./src/mark.svg" />
+  </head>
+  <body data-menu="start" data-cover>
+    <canvas
+      id="game"
+      tabindex="-1"
+      aria-label="Cash on Exit. WASD move, mouse look, E interact, Escape pause."
+    ></canvas>
+    <div id="cover" aria-hidden="true"></div>
+    <div id="sensor" aria-hidden="true">
+      <div class="camera-top">
+        <div class="record">
+          <i></i><span id="rec-state">REC</span>
+          <time id="timecode">00:00:00</time>
+        </div>
+        <span id="heading"></span>
+        <div class="unit">BC–04 <b></b></div>
+      </div>
+      <div class="camera-bottom">
+        <span id="location"></span><span id="meta"></span>
+      </div>
+    </div>
+    <div id="hud">
+      <div id="objective"></div>
+      <div id="prompt" hidden></div>
+      <div id="vitals"></div>
+      <div id="ammo"></div>
+      <div id="crosshair" aria-hidden="true"></div>
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="damage" aria-hidden="true"></div>
+      <div id="paint" aria-hidden="true"></div>
+      <div id="wipe" hidden></div>
+    </div>
+    <div id="curtain"></div>
+    <main id="panel" hidden></main>
+    <script type="module" src="./src/boot.js"></script>
+  </body>
+</html>
