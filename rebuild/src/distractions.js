@@ -69,22 +69,8 @@ export class Distractions {
     if (mode === "safehouse") {
       this.add("bottle", 0.65, 0.13, 1.7);
       this.add("can", 2.75, 0.55, 2.7);
-    } else if (mode === "market") {
-      this.add("bottle", 1.92, 1.063, -0.58);
-      this.add("can", -1.73, 0.065, -2.7);
-      this.add("bottle", 3.64, 1.094, -3.17);
-      this.add("can", 0.51, 0.065, -5.49);
-    } else if (mode === "site") {
-      this.add("bottle", 1.35, 0.13, 1.1);
-      this.add("can", 0.3, 0.065, -0.95);
-      this.add("bottle", -1.4, 0.13, -4.2);
-      this.add("nut", 0.3, 0.04, -7.7);
-    } else {
-      this.add("bottle", 0.65, 0.13, 5);
-      this.add("can", -0.65, 0.065, 5);
-      this.add("nut", 4.8, 0.04, 1.8);
-      this.add("bottle", -4.8, 0.13, -0.6);
-      this.add("can", 3.5, 0.065, -2.6);
+    } else if (this.world.loose) {
+      for (const item of this.world.loose) this.add(...item);
     }
   }
   candidate(player) {
@@ -145,11 +131,12 @@ export class Distractions {
     const target = player.clone().addScaledVector(front, 0.48);
     if (this.world.blocked(target.x, target.z, 0.1)) target.copy(player);
     target.y =
-      this.held.kind === "bottle"
+      (this.world.ground?.(target.x, target.z) ?? 0) +
+      (this.held.kind === "bottle"
         ? 0.13
         : this.held.kind === "can"
           ? 0.065
-          : 0.04;
+          : 0.04);
     this.action = {
       kind: "place",
       time: 0,

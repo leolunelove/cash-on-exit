@@ -80,7 +80,10 @@ export function lookAtPlayer(a, player, distance, dt) {
   if (!a.head || !a.lookAxis || distance > 5 || a.dead) return;
   a.root.updateMatrixWorld(true);
   const at = a.head.getWorldPosition(new THREE.Vector3());
-  const target = player.clone().setY(1.57).sub(at);
+  const target = player
+    .clone()
+    .setY(player.y + 1.57)
+    .sub(at);
   const yaw = Math.atan2(target.x, target.z);
   const relative = clamp(angleDelta(a.root.rotation.y, yaw), -0.65, 0.65);
   const glance =

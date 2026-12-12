@@ -1,4 +1,9 @@
-import { market } from "./market.js";
+import {
+  contractInterior,
+  arenaInterior,
+  finishRoom,
+  buildingSurface,
+} from "./locations.js";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { architecturalBox } from "./surfaces.js";
@@ -6,6 +11,7 @@ import { circleBox, circleDoor, damp } from "./math.js";
 import { crossesBox, crossesDoor } from "./awareness.js";
 const boxGeometry = new THREE.BoxGeometry(1, 1, 1),
   cylinderGeometry = new THREE.CylinderGeometry(1, 1, 1, 12),
+  largeCylinder = new THREE.CylinderGeometry(1, 1, 1, 40),
   softBox = new RoundedBoxGeometry(1, 1, 1, 2, 0.035);
 export class World {
   constructor(scene, library) {
@@ -35,6 +41,10 @@ export class World {
     for (const light of [...this.lights, ...this.daylights]) light.dispose();
     this.lightOrigin = null;
     this.root.clear();
+    this.terrain = null;
+    this.arenaName = null;
+    this.loose = null;
+    this.spawns = [];
     this.boxes = [];
     this.doors = [];
     this.windows = [];
@@ -51,6 +61,8 @@ export class World {
           color,
           roughness,
           metalness,
+          aoMap: this.library.materials?.worn?.aoMap ?? null,
+          aoMapIntensity: 0.53,
           normalMap: this.library.materials?.metal?.normalMap ?? null,
           normalScale: new THREE.Vector2(0.12, 0.12),
           roughnessMap: this.library.materials?.metal?.roughnessMap ?? null,
@@ -77,7 +89,7 @@ export class World {
   }
   cylinder(x, y, z, r, h, material, parent = this.root) {
     const m = new THREE.Mesh(
-      cylinderGeometry,
+      r > 0.155 ? largeCylinder : cylinderGeometry,
       typeof material === "string" ? this.mat(material) : material,
     );
     m.position.set(x, y, z);
@@ -382,6 +394,7 @@ export class World {
     for (let i = 0; i < steps; i++) {
       if (!this.blocked(pos.x + dx / steps, pos.z, r)) pos.x += dx / steps;
       if (!this.blocked(pos.x, pos.z + dz / steps, r)) pos.z += dz / steps;
+      if (this.terrain) pos.y = this.ground(pos.x, pos.z);
     }
   }
   toggle(door, player, paired = false) {
@@ -1110,11 +1123,35 @@ export class World {
   site(job) {
     this.clear();
     this.mode = "site";
-    const industrial = job.id === "clear",
-      shop = job.location === "market";
-    this.floorSound = industrial ? "concrete" : "wood";
-    this.floor(0, -5, 9, 10, industrial ? "concrete" : "wood");
-    this.ceiling(0, -5, 9, 10);
+    const industrial = !!job.spawns;
+    this.floorSound = job.floor === "wood" ? "wood" : "concrete";
+    if (["clinic", "wash", "market"].includes(job.location)) {
+      const tiles = buildingSurface(
+        this,
+        this.library.materials.concrete,
+        job.location === "wash" ? 0.34 : 0.51,
+        job.location === "wash" ? "#9faea7" : "#b8b8b1",
+        0.46,
+      );
+      this.box(0, -0.1, -5, 9, 0.2, 10, tiles);
+    } else this.floor(0, -5, 9, 10, job.floor ?? "concrete");
+    if (["wash", "clinic", "press"].includes(job.location)) {
+      this.box(
+        0,
+        2.72,
+        -5,
+        9,
+        0.1,
+        10,
+        buildingSurface(
+          this,
+          this.library.materials.plaster,
+          0.61,
+          "#afafa2",
+          0.97,
+        ),
+      );
+    } else this.ceiling(0, -5, 9, 10);
     this.floor(0, 4.7, 11, 9.4, "damagedFloor");
     this.grime(-2.5, 1.55, 0.121, 3.5, 3, 0, "leaking006", 0.36);
     this.grime(2.7, 1.55, 0.121, 3.6, 3, 0, "leaking001", 0.3);
@@ -1132,11 +1169,32 @@ export class World {
         0.055,
         "#575c57",
       );
-    if (shop) {
-      for (const x of [-4.5, 4.5]) this.wall(x, -5, 0.18, 10);
-    } else {
-      this.windowWall(-4.5, -10, 0, [-7.8, -3.4]);
-      this.windowWall(4.5, -10, 0, [-7.8, -3.4]);
+    for (const side of [-1, 1]) {
+      if (job.location === "market") this.wall(side * 4.5, -5, 0.18, 10);
+      else {
+        const openings = side < 0 ? [-8.37, -2.57] : [-8.72, -2.04];
+        this.windowWall(side * 4.5, -10, 0, openings);
+        for (const z of openings) {
+          this.window(
+            4.39 * side,
+            1.65,
+            z,
+            1.65,
+            1.2,
+            (-side * Math.PI) / 2,
+            true,
+            true,
+          );
+          this.windowLight(
+            5 * side,
+            2.36,
+            z,
+            1.9 * side,
+            z + 0.65,
+            job.location === "clinic" ? 18 : 26,
+          );
+        }
+      }
     }
     this.wall(0, -10, 9, 0.18);
     this.wall(-2.55, 0, 3.9, 0.22, 3.2);
@@ -1149,7 +1207,7 @@ export class World {
       "entry",
       industrial ? "#445d5b" : "#5f6656",
     );
-    this.label(job.site, 0, 2.8, 0.14, 2.4);
+    this.label(job.site, 0, 2.694, 0.14, 2.041);
     // The courtyard belongs to a building, with upper storeys and rainwater services.
     this.box(0, 4.96, 0, 9, 3.48, 0.22, this.library.materials.plaster);
     this.box(0, 3.28, 0.06, 9.2, 0.16, 0.36, "#969487");
@@ -1178,25 +1236,6 @@ export class World {
           false,
         );
     }
-    if (!shop)
-      for (const side of [-1, 1]) {
-        const x = side * 0.85;
-        for (const [a, b] of [
-          [-10, -8.2],
-          [-7, -3],
-          [-1.8, 0],
-        ])
-          this.wall(x, (a + b) / 2, 0.15, b - a);
-        this.doorway(
-          x,
-          -1.8,
-          "x",
-          1.2,
-          side < 0 ? "front-left" : "front-right",
-        );
-        this.doorway(x, -7, "x", 1.2, side < 0 ? "rear-left" : "rear-right");
-        this.wall(side * 2.68, -5.1, 3.65, 0.14);
-      }
     this.wall(-5.5, 4.5, 0.2, 9, 4);
     this.wall(5.5, 4.5, 0.2, 9, 4);
     this.wall(0, 9.4, 11, 0.2, 4);
@@ -1223,13 +1262,14 @@ export class World {
     }
     for (const x of [-2.8, 2.8])
       this.grime(x, 1.25, -9.89, 2.6, 2.4, 0, "leaking006", 0.22);
-    if (!shop)
-      for (const x of [-0.72, 0.72]) {
-        this.box(x, 1.2, -4.6, 0.03, 0.11, 0.085, "#c3bdb0");
-        this.box(x, 0.35, -6, 0.03, 0.1, 0.12, "#b5b1a4");
-      }
     this.label(
-      shop ? "NORTHWAY   /   OPEN 24H" : "AUTHORIZED ACCESS ONLY",
+      {
+        market: "NORTHWAY   /   OPEN 24H",
+        flat: "RESIDENTS ONLY",
+        wash: "OPEN 24 HOURS",
+        press: "GOODS IN",
+        clinic: "PATIENT ENTRANCE",
+      }[job.location],
       -2.6,
       1.9,
       0.15,
@@ -1257,140 +1297,8 @@ export class World {
     );
     for (let i = 0; i < 8; i++)
       this.box(3.9, 0.33 + i * 0.07, 0.965, 0.62, 0.025, 0.025, "#434942");
-    if (shop) market(this);
-    else {
-      for (const x of [-4.39, 4.39])
-        for (const z of [-3.4, -7.8]) {
-          const rotation = x < 0 ? Math.PI / 2 : -Math.PI / 2;
-          this.window(x, 1.65, z, 1.65, 1.2, rotation, true, true);
-          this.radiator(x + (x < 0 ? 0.16 : -0.16), z, rotation);
-          this.grime(
-            x + (x < 0 ? 0.01 : -0.01),
-            0.75,
-            z,
-            2,
-            1.45,
-            rotation,
-            "leaking003",
-            0.28,
-          );
-        }
-      if (industrial) {
-        this.shelf(-3.65, -3, Math.PI / 2);
-        this.desk(2.8, -3.9);
-        this.shelf(3.6, -7.6, -Math.PI / 2);
-        this.desk(-3, -8.8);
-        this.clutter(-2.7, -6.6);
-        this.box(-3.7, 0.45, -8.9, 1.05, 0.9, 0.7, "#6c7564", true);
-        this.label("NIGHT SHIFT\nINCIDENT LOG", -2.9, 1.9, -9.88, 1.3);
-      } else {
-        this.sofa(-3.8, -3.1, Math.PI / 2);
-        this.prop("table", -2.4, 0, -3.3, {
-          width: 0.8,
-          height: 0.62,
-          depth: 0.5,
-        });
-        this.boxes.push({
-          x: -2.4,
-          z: -3.3,
-          w: 0.8,
-          d: 0.5,
-          minY: 0,
-          maxY: 0.62,
-        });
-        this.chair(-2, -1, 1);
-        this.box(3.8, 0.5, -2.7, 0.9, 1, 3.6, "#a4a796", true);
-        this.box(3.8, 1.06, -2.7, 1, 0.06, 3.7, "#414c45");
-        this.label("04 / VOSS", -1.5, 1.7, -0.11, 0.8, Math.PI);
-        this.shelf(-3.65, -7.9, Math.PI / 2);
-        this.box(3.1, 0.3, -8.1, 1.8, 0.6, 2.3, "#626d66", true);
-        this.box(3.1, 0.65, -8, 1.75, 0.16, 2.1, "#8c8c78");
-        this.box(3.1, 0.8, -8.75, 0.9, 0.18, 0.5, "#b8b39c");
-        this.clutter(-2.6, -4.5);
-        this.prop("trash", -3.85, 0, -9.15, { height: 0.53, rotation: 0.4 });
-        this.paper(3.8, 1.1, -1.8, 0.3);
-        for (const z of [-1.4, -2.4, -3.4]) {
-          this.box(3.32, 0.54, z, 0.035, 0.78, 0.86, "#8c9586");
-          this.box(3.28, 0.82, z, 0.035, 0.025, 0.24, "#b4b7a5");
-        }
-        this.box(
-          3.27,
-          0.54,
-          -2.4,
-          0.03,
-          0.48,
-          0.63,
-          this.mat("#172221", 0.22, 0.5),
-        );
-        for (const z of [-2.6, -2.2])
-          this.cylinder(3.76, 1.105, z, 0.11, 0.015, "#202820");
-        this.box(
-          3.8,
-          1.1,
-          -3.4,
-          0.48,
-          0.02,
-          0.51,
-          this.mat("#4d5c58", 0.3, 0.65),
-        );
-        this.box(3.8, 1.115, -3.4, 0.38, 0.01, 0.41, "#182421");
-        this.cylinder(
-          3.92,
-          1.22,
-          -3.4,
-          0.014,
-          0.25,
-          this.mat("#9ca9a2", 0.18, 0.9),
-        );
-        for (const [x, z] of [
-          [3.6, -1.3],
-          [3.9, -1.5],
-        ]) {
-          this.cylinder(x, 1.2, z, 0.045, 0.21, this.mat("#3e5947", 0.25, 0.2));
-          this.cylinder(x, 1.32, z, 0.023, 0.035, "#777c68");
-        }
-        this.box(
-          -4.36,
-          1.6,
-          -3.2,
-          0.035,
-          0.65,
-          1.05,
-          this.mat("#131d1e", 0.2, 0.4),
-        );
-        this.box(-4.32, 1.6, -3.2, 0.02, 0.56, 0.94, this.mat("#2d3a37", 0.23));
-        for (let i = 0; i < 3; i++) {
-          const book = this.box(
-            -2.3 + i * 0.06,
-            0.66 + i * 0.04,
-            -3.3,
-            0.25,
-            0.035,
-            0.35,
-            ["#7d5c48", "#627566", "#b6ac83"][i],
-          );
-          book.rotation.y = 0.15 * i;
-        }
-        this.cylinder(-2.1, 0.75, -3.1, 0.045, 0.13, "#b5b39b");
-        this.box(-4.36, 0.4, -1, 0.035, 0.13, 0.09, "#b5b9a7");
-      }
-      for (const side of [-1, 1])
-        for (const z of [-3.4, -7.8])
-          this.windowLight(
-            side * 5.0,
-            2.3,
-            z,
-            side * 1.3,
-            z + 1.1,
-            industrial ? 13 : 24,
-          );
-      for (const z of [-1.1, -5.2, -9])
-        this.light(0, 2.57, z, industrial ? "#c8d8d2" : "#e7d6b4", 9, 0.7);
-      this.light(-2.7, 2.57, -3.2, "#e4d0ad", 13);
-      this.light(2.8, 2.57, -2.5, "#d4ded2", 12);
-      this.light(-2.6, 2.57, -7.8, "#d1dccc", 10);
-      this.light(2.8, 2.57, -7.8, "#c4d2ca", 11);
-    }
+    contractInterior(this, job);
+    this.loose = [["bottle", 1.35, 0.13, 1.1], ...job.loose];
     this.light(0, 3, 0.22, "#c6d1c7", 7);
     this.box(0, 3.12, 0.19, 0.9, 0.08, 0.45, "#72766f");
     // A full-size, openable service van; equipment and player start inside.
@@ -1431,165 +1339,32 @@ export class World {
     this.label("CASH ON EXIT\nPRIVATE HIRE", 0, 1.7, 9.24, 1.6, Math.PI);
     this.light(0, 2.18, 8, "#e0e2d9", 12);
     this.contactAt = new THREE.Vector3(2, 0, 1.8);
-    if (!shop) this.case(-2.65, -7.7, "payment");
-    this.case(2.9, -8.9, "file");
+    const [x, z] = job.goal;
+    this.box(
+      x,
+      0.115,
+      z,
+      0.65,
+      0.23,
+      0.46,
+      this.library.materials.timber,
+      true,
+    );
+    this.case(x, z, job.item);
+    finishRoom(this);
     return { spawn: new THREE.Vector3(0, 0, 7), yaw: -1.05, pitch: -0.28 };
   }
   arena(kind) {
     this.clear();
-    this.floorSound = "concrete";
     this.mode = "arena";
-    this.floor(0, 0, 12, 14, "damagedFloor");
-    this.ceiling(0, 0, 12, 14, 3.45);
-    this.wall(-6, 0, 0.2, 14, 3.4);
-    this.wall(6, 0, 0.2, 14, 3.4);
-    this.wall(0, -7, 12, 0.2, 3.4);
-    this.wall(0, 7, 12, 0.2, 3.4);
-    for (const [x, z, w, d] of [
-      [-2, 1, 0.22, 5],
-      [2, -1, 0.22, 5],
-      [0, -4, 3, 0.2],
-      [-3, -3, 2, 0.2],
-      [3, 3, 2, 0.2],
-      [-4, 4, 1, 1],
-      [4, -4, 1, 1],
-    ]) {
-      this.box(x, 1.0, z, w, 2, d, this.library.materials.damaged, true);
-      this.box(x, 2.05, z, w + 0.1, 0.1, d + 0.1, "#3c4840");
-    }
-    for (const x of [-4, 0, 4])
-      for (const z of [-4, 3])
-        this.light(
-          x,
-          3.15,
-          z,
-          kind === "zombies" ? (x === 4 ? "#ed965e" : "#aecac7") : "#d1dcd5",
-          kind === "zombies" ? (x === 0 ? 6 : 17) : 25,
-          1,
-        );
-    if (kind === "bots") {
-      this.wall(-0.474, -1.4, 0.59, 0.17, 2.55);
-      this.wall(0.474, 1.42, 0.59, 0.17, 2.55);
-      this.doorway(-1.85, -1.4, "z", 1.08, "west");
-      this.doorway(0.77, 1.42, "z", 1.08, "east");
-    }
-    if (kind === "zombies") {
-      // Low emergency fixtures break up the identical bays at the ends of the hall.
-      for (const side of [-1, 1]) {
-        const x = side * 4;
-        this.box(x, 2.58, -6.8, 1.78, 0.11, 0.24, "#363633");
-        this.box(
-          x,
-          2.46,
-          -6.74,
-          0.58,
-          0.055,
-          0.08,
-          this.own(
-            new THREE.MeshStandardMaterial({
-              emissive: "#e46c32",
-              emissiveIntensity: 1.1,
-            }),
-          ),
-        );
-        const bulb = new THREE.PointLight("#f55e28", 1.7, 3.7, 1.8);
-        bulb.position.set(x, 2.43, -6.51);
-        this.root.add(bulb);
-        for (const edge of [-0.84, 0.84])
-          this.box(
-            x + edge,
-            1.58,
-            -6.82,
-            0.11,
-            1.96,
-            0.16,
-            this.library.materials.timber,
-          );
-        this.cable(
-          [
-            [x, 2.56, -6.7],
-            [x - 0.54, 2.9, -6.7],
-            [x + side * 0.8, 3.34, -6.7],
-          ],
-          0.021,
-          "#2e302d",
-        );
-      }
-      for (const x of [-1.92, 1.92]) {
-        const z = x < 0 ? 2 : -0.2;
-        this.box(x, 1.52, z, 0.07, 0.41, 0.36, "#424443");
-        this.cable(
-          [
-            [x, 1.65, z],
-            [x, 1.88, z],
-            [x, 2.05, z + 0.24],
-            [x, 2.05, z + 1],
-          ],
-          0.025,
-          "#35342d",
-        );
-      }
-    }
-    this.label(
-      kind === "zombies"
-        ? "CONTAINMENT / BLACK SITE"
-        : "FREE FOR ALL / LIVE FEED",
-      0,
-      2.5,
-      -6.88,
-      3.5,
-    );
-    this.shelf(-5.5, 0, Math.PI / 2);
-    this.prop("trash", 5.15, 0, 5.5, { height: 0.58 });
-    for (const side of [-1, 1]) {
-      this.grime(
-        side * 5.89,
-        1.2,
-        -1.4,
-        5,
-        2.4,
-        side < 0 ? Math.PI / 2 : -Math.PI / 2,
-        "leaking006",
-        0.35,
-      );
-      this.cable(
-        [
-          [side * 5.8, 0.2, 6],
-          [side * 5.8, 2.8, 6],
-          [side * 5.8, 2.8, -6],
-        ],
-        0.035,
-        "#777568",
-      );
-    }
-    this.windows = [];
-    if (kind === "zombies")
-      for (const x of [-4, 4]) {
-        this.box(x, 1.45, -6.86, 1.4, 1.7, 0.06, "#101e1d");
-        const window = { x, z: -6.7, boards: [], progress: 0, last: 0 };
-        for (let i = 0; i < 4; i++) {
-          const board = this.box(
-            x,
-            1.05 + i * 0.3,
-            -6.76,
-            1.55,
-            0.17,
-            0.08,
-            this.library.materials.timber,
-          );
-          board.rotation.z = (i % 2 ? 1 : -1) * 0.12;
-          window.boards.push(board);
-        }
-        this.windows.push(window);
-      }
-    this.spawns = [
-      new THREE.Vector3(-4.4, 0, -5.3),
-      new THREE.Vector3(4.4, 0, -5.3),
-      new THREE.Vector3(-4.85, 0, 2.3),
-      new THREE.Vector3(4.8, 0, 4.3),
-      new THREE.Vector3(0, 0, -5.9),
-      new THREE.Vector3(0, 0, 5.5),
-    ];
-    return { spawn: new THREE.Vector3(0, 0, 5.5), yaw: 0, pitch: 0 };
+    this.floorSound = "concrete";
+    const index = this.nextArena ?? 0;
+    if (kind === "bots") this.nextArena = 1 - index;
+    const start = arenaInterior(this, kind, index);
+    finishRoom(this);
+    return start;
+  }
+  ground(x, z) {
+    return this.terrain?.(x, z) ?? 0;
   }
 }

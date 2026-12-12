@@ -1,0 +1,120 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as T from "three";
+import { World } from "../src/world.js";
+import { Actors } from "../src/actors.js";
+import { JOBS, readyForPickup } from "../src/state.js";
+
+// Canvas painting is checked in the browser. Exercise actual level builders,
+// collision volumes, movable doors and pathfinding without a WebGL context.
+function setup() {
+  const ctx = new Proxy(
+    {
+      createRadialGradient() {
+        return { addColorStop() {} };
+      },
+    },
+    { get: (o, k) => o[k] ?? (() => {}) },
+  );
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+  const dummy = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial());
+  const w = new World(new T.Scene(), {
+    materials: new Proxy({}, { get: () => dummy.material }),
+    decals: new Proxy({}, { get: () => null }),
+    props: new Proxy({}, { get: () => dummy }),
+  });
+  return w;
+}
+function route(w, from, to) {
+  const path = Actors.prototype.pathTo.call({ world: w }, { pos: from }, to);
+  assert.ok(
+    path.length > 0,
+    "no route from " + from.toArray() + " to " + to.toArray(),
+  );
+  return path;
+}
+const point = (x, z) => new T.Vector3(x, 0, z);
+test("exactly five contracts with distinct footprints and accessible objectives", () => {
+  const w = setup(),
+    layouts = new Set();
+  assert.equal(JOBS.length, 5);
+  for (const job of JOBS) {
+    const { spawn } = w.site(job);
+    assert.ok(!w.blocked(spawn.x, spawn.z));
+    const entry = point(0, -1.17);
+    assert.ok(!w.blocked(entry.x, entry.z), job.location);
+    const goal = w.items.find((i) => i.id === job.item).pos;
+    layouts.add(JSON.stringify(w.boxes));
+    assert.deepEqual([goal.x, goal.z], job.goal);
+    route(w, entry, goal);
+    for (const [x, z] of job.spawns ?? [job.personAt]) {
+      assert.ok(
+        !w.blocked(x, z, 0.23),
+        job.location + " person inside a solid at " + [x, z],
+      );
+      route(w, point(x, z), entry);
+    }
+    for (const [kind, x, y, z] of job.loose) {
+      assert.ok(
+        !w.boxes.some(
+          (b) =>
+            Math.abs(b.x - x) < b.w / 2 &&
+            Math.abs(b.z - z) < b.d / 2 &&
+            b.minY < y &&
+            b.maxY > y,
+        ),
+        job.location + " blocked " + kind,
+      );
+    }
+    assert.equal(
+      readyForPickup({ job, kills: 0, step: 0 }),
+      job.id === "recover",
+    );
+    assert.ok(readyForPickup({ job, kills: job.spawns?.length, step: 1 }));
+    w.clear();
+  }
+  assert.equal(layouts.size, 5);
+});
+test("FFA rotates two arenas and every spawn is clear and connected", () => {
+  const w = setup(),
+    names = [];
+  for (let i = 0; i < 3; i++) {
+    const { spawn } = w.arena("bots");
+    names.push(w.arenaName);
+    for (const p of w.spawns) {
+      assert.ok(!w.blocked(p.x, p.z, 0.26), w.arenaName + p.toArray());
+      if (!p.equals(spawn)) route(w, p, spawn);
+    }
+  }
+  assert.notEqual(names[0], names[1]);
+  assert.equal(names[2], names[0]);
+});
+test("the gallery can be climbed from all breaches, but not through its retaining wall", () => {
+  const w = setup(),
+    { spawn } = w.arena("zombies");
+  assert.equal(w.windows.length, 4);
+  for (const win of w.windows) {
+    assert.equal(win.boards.length, 4);
+    assert.ok(!w.blocked(win.spawn.x, win.spawn.z, 0.23));
+    route(w, win.spawn, spawn);
+  }
+  const p = point(4.19, 1.64);
+  const rise = [];
+  for (let i = 0; i < 54; i++) {
+    w.move(p, 0, -0.1);
+    rise.push(p.y);
+  }
+  assert.ok(p.y > 2);
+  assert.ok(
+    rise.every((y, i) => !i || (y >= rise[i - 1] && y - rise[i - 1] < 0.06)),
+  );
+  w.move(p, 0, 5.4);
+  assert.equal(p.y, 0);
+  const wall = point(0.16, -1.2);
+  w.move(wall, 0, -3.4);
+  assert.equal(wall.y, 0);
+  assert.ok(wall.z > -2.95);
+  w.arena("bots");
+  assert.equal(w.ground(0, -4), 0);
+  assert.equal(w.windows.length, 0);
+});

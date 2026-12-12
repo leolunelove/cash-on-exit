@@ -63,9 +63,15 @@ export class Impacts {
     const wood = door || world.windows?.some((w) => w.boards.includes(object));
     const metal = fixture || object.material?.metalness > 0.45;
     const material = metal ? "metal" : wood ? "wood" : "plaster";
+    let transform = object.matrixWorld;
+    if (object.isInstancedMesh && hit.instanceId !== undefined) {
+      transform = new T.Matrix4();
+      object.getMatrixAt(hit.instanceId, transform);
+      transform.premultiply(object.matrixWorld);
+    }
     const normal = hit.face.normal
       .clone()
-      .applyNormalMatrix(new T.Matrix3().getNormalMatrix(object.matrixWorld));
+      .applyNormalMatrix(new T.Matrix3().getNormalMatrix(transform));
     if (normal.dot(direction) > 0) normal.negate();
     const mark =
       this.marks.length < 64

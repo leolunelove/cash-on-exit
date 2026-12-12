@@ -1,6 +1,6 @@
 # Cash on Exit
 
-[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 11 · Desktop mouse and keyboard · WebGL 2
+[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 12 · Desktop mouse and keyboard · WebGL 2
 
 Take a private contract, meet the contact and get out alive. Payment clears when you extract.
 
@@ -11,7 +11,17 @@ Take a private contract, meet the contact and get out alive. Payment clears when
 
 Move with WASD. Hold Shift to run or Ctrl to walk quietly. Use E to interact, pick up a distraction while looking down or advance a conversation. Hold E to extract or repair a barrier. Throw with G or left click. X sets the object down. Glass breaks and metal can be recovered. The infected investigate impacts, doors, steps and shots.
 
-Field Build 11 adds **Cold chain**. Use **Next contract** at the desk until Northway Market appears. Follow the lit dairy case or cut through the dark aisles. Press F for the flashlight. The stockroom is past the freezers on the right.
+Use **Next contract** at the safehouse desk to cycle through the five offers. Press F for the flashlight.
+
+| Contract | Location | Objective |
+| --- | --- | --- |
+| Rent day | Wick House | Meet Daniel and collect the case from his bedroom. |
+| Cold chain | Northway Market | Clear four infected and recover the stockroom file. |
+| Spin cycle | Rinse laundrette | Retrieve the deposit through the yellow boiler room door. You can avoid every infected. |
+| No visitors | St Anne urgent care | Clear five infected and collect the triage samples. |
+| Paper trail | Rowe Print | Speak to Luis and take the ledger from the archive. |
+
+Bot matches rotate between **Dispatch** and **Pump Room**. Classic Zombies takes place in **Relay 9**, a ruined concrete signal station with four repairable breaches. The stairs lead to a raised gallery with its own breach.
 
 Infected now stumble, brace against reachable surfaces and lose their grip when struck again. The animation hands off to the simulated fall from the current pose. Material sounds and room ambience are synthesized locally. The system reduced-motion preference softens camera movement.
 

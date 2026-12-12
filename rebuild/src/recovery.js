@@ -107,13 +107,13 @@ function support(a, r, world) {
       .addScaledVector(r.forward, 0.13)
       .addScaledVector(r.dir, 0.07);
     for (const b of world.boxes ?? []) {
-      if (b.minY > start.y || b.maxY < 0.58) continue;
+      if (b.minY > start.y || b.maxY < a.pos.y + 0.58) continue;
       const x = clamp(probe.x, b.x - b.w / 2, b.x + b.w / 2),
         z = clamp(probe.z, b.z - b.d / 2, b.z + b.d / 2);
       const normal = new V(probe.x - x, 0, probe.z - z);
       if (normal.lengthSq() > 0.32 || normal.lengthSq() < 0.00001) continue;
       normal.normalize();
-      const edge = b.maxY <= 1.16;
+      const edge = b.maxY <= a.pos.y + 1.16;
       const target = new V(
         x,
         edge
@@ -277,9 +277,9 @@ export function recover(a, dt, world, rotate, sound) {
       .clone()
       .addScaledVector(right, sign(side) * (lead ? 0.18 : 0.135))
       .addScaledVector(dir, lead ? 0.085 : -0.056);
-    landing.y = 0.092;
+    landing.y = (world.ground?.(landing.x, landing.z) ?? 0) + 0.092;
     if (world.blocked(landing.x, landing.z, 0.06))
-      landing.lerp(a.pos, 0.63).setY(0.092);
+      landing.lerp(a.pos, 0.63).setY(a.pos.y + 0.092);
     foot.lerp(landing, f);
     foot.y += Math.sin(Math.PI * f) * (lead && leg ? 0.176 : 0.093);
     limb(

@@ -37,6 +37,16 @@ export class Actors {
     this.ray = new THREE.Raycaster();
     this.nextId = 1;
     this.hearing = new NoiseField();
+    // Soft local contact under the walk cycle, including unshadowed lamps.
+    this.shade = new THREE.PlaneGeometry(0.87, 0.59);
+    this.shadeMaterial = new THREE.ShaderMaterial({
+      vertexShader:
+        "varying vec2 at; void main(){ at=uv-.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+      fragmentShader:
+        "varying vec2 at; void main(){ gl_FragColor=vec4(0.,0.,0.,.63*(1.-smoothstep(.04,.5,length(at)))); }",
+      transparent: true,
+      depthWrite: false,
+    });
   }
   clear() {
     this.list.forEach((a) => this.dispose(a));
@@ -189,6 +199,13 @@ export class Actors {
       actor.flash.visible = false;
       grip.add(actor.flash);
     }
+    if (this.world.mode) {
+      actor.shadow = new THREE.Mesh(this.shade, this.shadeMaterial);
+      actor.shadow.rotation.x = -Math.PI / 2;
+      actor.shadow.position.y = 0.024;
+      actor.shadow.raycast = () => {};
+      root.add(actor.shadow);
+    }
     this.list.push(actor);
     return actor;
   }
@@ -237,6 +254,7 @@ export class Actors {
     }
     if (a.hp <= 0) {
       a.dead = true;
+      if (a.shadow) a.shadow.visible = false;
       beginCollapse(a, direction, this.world, point ?? a.pos, force);
       if (!a.collapse) this.action(a, "fall");
     }
@@ -354,7 +372,7 @@ export class Actors {
         if (active) {
           const clear =
             this.world.sightClear?.(a.pos, player) ??
-            this.lineOfSight(a, player.clone().setY(1.4));
+            this.lineOfSight(a, player.clone().setY(player.y + 1.4));
           updateAwareness(brain, dt, {
             position: a.pos,
             heading: a.root.rotation.y,
@@ -381,7 +399,7 @@ export class Actors {
               a,
               !(
                 this.world.sightClear?.(a.pos, player) ??
-                this.lineOfSight(a, player.clone().setY(1.4))
+                this.lineOfSight(a, player.clone().setY(player.y + 1.4))
               ),
             );
             a.vocal = { time: 0, duration: 1.22 };
@@ -389,7 +407,11 @@ export class Actors {
           }
         }
         target = brain.target
-          ? new THREE.Vector3(brain.target.x, 0, brain.target.z)
+          ? new THREE.Vector3(
+              brain.target.x,
+              this.world.ground?.(brain.target.x, brain.target.z) ?? 0,
+              brain.target.z,
+            )
           : null;
         pursuit =
           active &&
@@ -420,7 +442,10 @@ export class Actors {
         }
         a.voiceTimer -= dt;
         if (distance < 11 && a.voiceTimer <= 0 && !a.swing && !a.stagger) {
-          const blocked = !this.lineOfSight(a, player.clone().setY(1.4));
+          const blocked = !this.lineOfSight(
+            a,
+            player.clone().setY(player.y + 1.4),
+          );
           const kind =
             (a.id + Math.floor(a.phase)) % 3 === 0 ? "call" : "breath";
           this.sound.creature?.(kind, a, blocked);
@@ -451,7 +476,8 @@ export class Actors {
             a.swing.struck = true;
             if (
               distance < 1.45 &&
-              this.lineOfSight(a, player.clone().setY(1.25))
+              Math.abs(player.y - a.pos.y) < 0.85 &&
+              this.lineOfSight(a, player.clone().setY(player.y + 1.25))
             ) {
               onAttack(a, 15);
             }
@@ -462,9 +488,10 @@ export class Actors {
           }
         } else if (
           distance < 1.12 &&
+          Math.abs(player.y - a.pos.y) < 0.85 &&
           a.kind === "infected" &&
           (!a.awareness || a.awareness.visible) &&
-          this.lineOfSight(a, player.clone().setY(1.25))
+          this.lineOfSight(a, player.clone().setY(player.y + 1.25))
         ) {
           if (a.attack <= 0 && !a.stagger) {
             a.swing = { time: 0, struck: false };
@@ -598,7 +625,7 @@ export class Actors {
           this.sound.creature?.(
             "step",
             a,
-            !this.lineOfSight(a, player.clone().setY(1.4)),
+            !this.lineOfSight(a, player.clone().setY(player.y + 1.4)),
           );
         }
       }

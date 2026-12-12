@@ -19,7 +19,14 @@ import { Weapon } from "./weapon.js";
 import { Utterance } from "./utterance.js";
 import { Distractions } from "./distractions.js";
 import { THROWABLES } from "./throw-physics.js";
-import { Session, JOBS, WEAPONS, loadProfile, saveProfile } from "./state.js";
+import {
+  Session,
+  JOBS,
+  readyForPickup,
+  WEAPONS,
+  loadProfile,
+  saveProfile,
+} from "./state.js";
 
 import { sweepObject } from "./throw-physics.js";
 import { clamp, angleDelta } from "./math.js";
@@ -115,10 +122,7 @@ light.castShadow = true;
 light.shadow.mapSize.set(512, 512);
 light.shadow.bias = -0.001;
 camera.add(light, light.target);
-const names = {
-  bots: "BOT MATCH / FREE FOR ALL",
-  zombies: "CLASSIC ZOMBIES / BLACKOUT",
-};
+const names = { bots: "BOT MATCH", zombies: "CLASSIC ZOMBIES" };
 function resize() {
   const w = innerWidth,
     h = innerHeight;
@@ -269,28 +273,21 @@ function depart() {
       game.accepted.contact,
       "contact",
     );
-    if (game.accepted.id === "debt")
+    const job = game.accepted;
+    if (job.person)
       game.debtor = actors.add(
         "civilian",
-        new THREE.Vector3(-2.7, 0, -3.5),
-        "Daniel Voss",
+        new THREE.Vector3(job.personAt[0], 0, job.personAt[1]),
+        job.person,
+        job.location === "press" ? "worker" : "resident",
       );
-    else {
-      for (const [i, p] of (
-        game.accepted.spawns ?? [
-          [-2.6, 0, -3.3],
-          [2.7, 0, -3.5],
-          [-2.8, 0, -7.7],
-          [2.7, 0, -8],
-        ]
-      ).entries())
-        actors.add(
-          "infected",
-          new THREE.Vector3(...p),
-          "Infected worker",
-          ["worker", "female", "resident"][i % 3],
-        );
-    }
+    for (const [i, [x, z]] of (job.spawns ?? []).entries())
+      actors.add(
+        "infected",
+        new THREE.Vector3(x, 0, z),
+        "Infected",
+        ["worker", "female", "resident"][i % 3],
+      );
     sound.gear("fabric");
   });
 }
@@ -301,7 +298,6 @@ function startTraining(mode) {
     reset();
     game.session.begin(JOBS[1], mode);
     game.session.phase = "training";
-    game.trainingName = names[mode];
     if (mode === "bots") game.match = new Match();
     game.wave = 0;
     game.nextWave = 3;
@@ -311,6 +307,7 @@ function startTraining(mode) {
     player.place(world.arena(mode));
     scene.fog.color.set(mode === "zombies" ? "#354747" : "#566667");
     scene.fog.density = mode === "zombies" ? 0.049 : 0.017;
+    game.trainingName = names[mode] + " / " + world.arenaName;
     distractions.stock("arena");
     game.exerciseEntry = player.pos.clone();
     light.visible = true;
@@ -346,7 +343,7 @@ function contactTalk() {
       game.briefed = true;
       s.phase = "entry";
       close();
-      if (s.job.id === "clear" && game.resumeDrawn && !distractions.occupied)
+      if (s.job.spawns && game.resumeDrawn && !distractions.occupied)
         weapon.drawn = true;
     }
   });
@@ -447,31 +444,23 @@ function objective() {
     destination = { x: 0, z: 0 };
     text = "Enter the building";
   } else if (s.phase === "inside") {
+    const ready = readyForPickup(s);
     text = s.complete
       ? "Return to the entrance"
-      : s.job.id === "debt"
-        ? s.step
-          ? "Collect the case from the utility room"
-          : "Find Daniel Voss in the front room"
-        : s.kills < 4
-          ? `Clear the ${s.job.location === "market" ? "market" : "annex"} · ${s.kills} / 4`
-          : s.job.location === "market"
-            ? "Collect the file in the stockroom"
-            : "Recover the rear-office incident file";
+      : ready
+        ? s.job.objective
+        : s.job.person
+          ? s.job.find
+          : `Clear the ${s.job.area} · ${s.kills} / ${s.job.spawns.length}`;
     const goal = s.complete
       ? new THREE.Vector3(0, 0, -0.4)
-      : s.job.id === "debt"
-        ? s.step
-          ? new THREE.Vector3(-2.65, 0, -7.7)
-          : game.debtor.pos
-        : s.kills < 4
-          ? null
-          : new THREE.Vector3(2.9, 0, -8.9);
-    if (!goal && s.job.id === "clear")
-      hint =
-        s.job.location === "market"
-          ? "F FLASHLIGHT · CTRL QUIET WALK"
-          : "CTRL QUIET WALK · LISTEN BEFORE ENTERING";
+      : ready
+        ? world.items.find((i) => i.id === s.job.item).pos
+        : s.job.person
+          ? game.debtor.pos
+          : null;
+    if (!goal || (s.job.id === "recover" && !s.complete))
+      hint = "F FLASHLIGHT · CTRL QUIET WALK";
     destination = goal;
     if (s.extraction > 0)
       text =
@@ -592,35 +581,31 @@ function offer() {
   if (s.phase === "inside") {
     if (s.complete && near(new THREE.Vector3(0, 1, -0.4), 1.6))
       return { label: "Extract · keep still", hold: true, use: () => {} };
-    if (s.job.id === "debt" && s.step === 0 && near(game.debtor.pos, 2.2))
-      return {
-        label: "Speak to Daniel Voss",
-        at: game.debtor.pos,
-        use: () =>
-          conversation(
-            game.debtor,
-            "The payment is in the utility room at the back, on the left. Take the case. Leave me out of it.",
-            true,
-            () => {
-              s.step = 1;
-              close();
-              ui.toast("Collect the payment case from the utility room.");
-            },
-          ),
-      };
-    const item = world.items.find(
-      (i) => i.id === (s.job.id === "debt" ? "payment" : "file"),
-    );
     if (
-      item?.active &&
-      ((s.job.id === "debt" && s.step === 1) ||
-        (s.job.id === "clear" && s.kills >= 4)) &&
-      (s.job.location !== "market" || p.z < -7.85) &&
-      near(item.pos, 1.8)
+      s.job.id === "debt" &&
+      s.step === 0 &&
+      near(game.debtor.pos, 2.2) &&
+      world.sightClear(p, game.debtor.pos)
     )
       return {
-        label:
-          s.job.id === "debt" ? "Collect payment case" : "Secure incident file",
+        label: "Speak to " + s.job.person,
+        at: game.debtor.pos,
+        use: () =>
+          conversation(game.debtor, s.job.answer, true, () => {
+            s.step = 1;
+            close();
+            ui.toast(s.job.objective);
+          }),
+      };
+    const item = world.items.find((i) => i.id === s.job.item);
+    if (
+      item?.active &&
+      readyForPickup(s) &&
+      near(item.pos, 1.65) &&
+      world.sightClear(p, item.pos)
+    )
+      return {
+        label: s.job.objective,
         at: item.pos,
         use: () =>
           reach("collect", item.pos, () => {
@@ -635,7 +620,7 @@ function offer() {
   if (s.mode === "zombies" && s.phase === "training") {
     const window = world.windows.find(
       (w) =>
-        Math.hypot(p.x - w.x, p.z - w.z) < 1.7 &&
+        Math.hypot(p.x - w.x, p.z - w.z, p.y - w.spawn.y) < 1.7 &&
         w.boards.some((b) => !b.visible),
     );
     if (window && !distractions.occupied)
@@ -943,14 +928,15 @@ function training(dt) {
       if (a.awareness?.state === "idle") {
         a.awareness.state = "investigate";
         a.awareness.remaining = 22;
-        a.awareness.target = game.exerciseEntry.clone();
+        a.awareness.target = player.pos.clone();
       }
   }
   if (s.mode === "zombies" && game.spawnPending > 0) {
     game.spawnTimer -= dt;
     if (game.spawnTimer <= 0) {
       game.spawnTimer = 0.6;
-      const w = world.windows[game.spawnPending % 2],
+      const w =
+          world.windows[(game.wave + game.spawnPending) % world.windows.length],
         board = w.boards.find((b) => b.visible);
       if (board) {
         board.visible = false;
@@ -960,7 +946,7 @@ function training(dt) {
         game.spawnPending--;
         const entrant = actors.add(
           "infected",
-          new THREE.Vector3(w.x, 0, -5.7),
+          w.spawn.clone(),
           "Infected worker",
           ["worker", "female", "resident"][game.spawnPending % 3],
         );
@@ -978,7 +964,7 @@ function training(dt) {
   if (game.interaction?.window && keys.has("KeyE")) {
     const w = game.interaction.window;
     if (!weapon.reach && !w.progress)
-      weapon.interact("board", new THREE.Vector3(w.x, 1.28, w.z));
+      weapon.interact("board", new THREE.Vector3(w.x, w.spawn.y + 1.28, w.z));
     w.progress += dt;
     if (w.progress >= 0.65) {
       w.progress = 0;
@@ -1044,13 +1030,12 @@ function tick(now) {
       s.phase = "contact";
     if (s.phase === "entry" && player.pos.z < -0.3) {
       s.phase = "inside";
-      if (s.job.location !== "market") light.visible = true;
       s.time = 0;
       ui.toast(
-        s.job.id === "debt"
-          ? "Keep this civil. Find Daniel Voss."
-          : s.job.location === "market"
-            ? "Cold chain  /  F   Flashlight   ·   Ctrl   Quiet walk"
+        s.job.person
+          ? s.job.find
+          : s.job.id === "recover"
+            ? "Avoid contact. Bring back the deposit."
             : "Containment live. Sound carries. Hold Ctrl to move quietly.",
         4,
       );

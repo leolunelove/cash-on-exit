@@ -202,7 +202,7 @@ export class Player {
     const blocked = this.world.blocked(x, z, 0.14);
     this.camera.position.set(
       blocked ? this.pos.x : x,
-      1.58 - Math.cos(this.phase * 2) * 0.011 * move + landing,
+      this.pos.y + 1.58 - Math.cos(this.phase * 2) * 0.011 * move + landing,
       blocked ? this.pos.z : z,
     );
     this.camera.rotation.set(

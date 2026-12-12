@@ -1,4 +1,4 @@
-import { WEAPONS } from "./state.js";
+import { WEAPONS, JOBS } from "./state.js";
 import title from "./title.svg";
 export const money = (n) => Math.round(n).toLocaleString("en-GB") + " CR";
 const escape = (s) =>
@@ -110,7 +110,11 @@ function pageContent(page, game) {
         options([
           ["Accept & depart", "deploy", WEAPONS[profile.weapon].name],
           ["Accept & stay", "accept", "Prepare kit"],
-          ["Next contract", "next-contract"],
+          [
+            "Next contract",
+            "next-contract",
+            JOBS.indexOf(offer) + 1 + " / " + JOBS.length,
+          ],
           ["Close", "close"],
         ])
       );
@@ -267,7 +271,7 @@ export class UI {
         : `<kbd>↑</kbd><kbd>↓</kbd> Select <kbd>Enter</kbd> Confirm ${back ? "<kbd>Esc</kbd> Back" : ""}`;
     get("location").innerHTML = nav;
     get("meta").innerHTML =
-      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 11</span>`;
+      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 12</span>`;
   }
   show(page, game) {
     const prev = this.page;

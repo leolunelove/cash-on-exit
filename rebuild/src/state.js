@@ -52,30 +52,30 @@ export const WEAPONS = {
 export const JOBS = [
   {
     id: "debt",
-    name: "A quiet collection",
-    site: "ASH COURT / FLAT 04",
-    fee: 700,
+    location: "flat",
+    name: "Rent day",
+    site: "WICK HOUSE / 3B",
     type: "COLLECTION",
+    fee: 750,
     brief:
-      "Daniel Voss has your client’s payment. Find him in the front room, collect the case from the back utility room, and leave. Keep him alive.",
+      "The tenant has missed three payments. Speak to Daniel in the sitting room and recover the cash. The client wants him alive.",
     contact: "The caretaker",
     lines: [
-      "Voss is in the front room on the left. He knows you are coming.",
-      "No trouble, please. Get the payment and come back out the same way.",
+      "Daniel’s in the sitting room past the kitchen.",
+      "Keep it calm and he’ll tell you where the money is.",
     ],
-  },
-  {
-    id: "clear",
-    name: "After the last shift",
-    site: "CALDER WORKS / ANNEX B",
-    fee: 950,
-    type: "CONTAINMENT",
-    brief:
-      "The night shift never checked out. Four infected people remain inside the annex. Clear the rooms, secure the incident file and extract.",
-    contact: "Site security",
-    lines: [
-      "Four people are still in there. They are infected. They are not responding.",
-      "The incident file is in the rear office. Bring it back once the building is clear.",
+    person: "Daniel Voss",
+    personAt: [-2.45, -3.37],
+    find: "Speak to Daniel in the sitting room",
+    answer:
+      "It’s under the window in the bedroom. Down the hall on your right. Take it and go.",
+    goal: [2.97, -8.92],
+    objective: "Collect the bedroom case",
+    item: "payment",
+    floor: "wood",
+    loose: [
+      ["can", -1.58, 0.065, -2.29],
+      ["bottle", 2.4, 0.13, -5.5],
     ],
   },
   {
@@ -93,13 +93,114 @@ export const JOBS = [
       "The stockroom door is past the freezers on the right. The file is in there.",
     ],
     spawns: [
-      [-2.3, 0, -5.98],
-      [2.48, 0, -4.18],
-      [0.14, 0, -6.94],
-      [-1.13, 0, -8.71],
+      [-2.3, -5.98],
+      [2.48, -4.18],
+      [0.14, -6.94],
+      [-1.13, -8.71],
+    ],
+    area: "market",
+    goal: [2.9, -8.9],
+    objective: "Recover the stockroom file",
+    item: "file",
+    loose: [
+      ["bottle", 1.92, 1.063, -0.58],
+      ["can", -1.73, 0.065, -2.7],
+      ["bottle", 3.64, 1.094, -3.17],
+      ["can", 0.51, 0.065, -5.49],
+    ],
+  },
+  {
+    id: "recover",
+    location: "wash",
+    name: "Spin cycle",
+    site: "24H / RINSE",
+    type: "RECOVERY",
+    fee: 850,
+    brief:
+      "A courier hid the night deposit behind the machines. Slip past the infected or distract them with loose cans. Bring back the deposit.",
+    contact: "The attendant",
+    lines: [
+      "They followed the courier inside. I can still hear them behind the dryers.",
+      "The deposit is in the boiler room, through the yellow door. Just get the case.",
+    ],
+    spawns: [
+      [-2.78, -4.95],
+      [2.31, -6.41],
+      [-0.25, -8.84],
+    ],
+    goal: [-3.38, -8.95],
+    objective: "Get the boiler room deposit",
+    item: "deposit",
+    loose: [
+      ["can", 0.44, 0.065, -1.09],
+      ["bottle", -2.44, 0.13, -1.45],
+      ["can", 2.32, 0.065, -4.8],
+    ],
+  },
+  {
+    id: "clear",
+    location: "clinic",
+    name: "No visitors",
+    site: "ST ANNE / URGENT CARE",
+    type: "CONTAINMENT",
+    fee: 1350,
+    brief:
+      "Five patients were left behind after isolation failed. Clear the clinic, retrieve the sample case from triage and return to the entrance.",
+    contact: "The duty nurse",
+    lines: [
+      "The waiting room leads to the ward on the right. They’ve been moving between the beds.",
+      "There’s a sample case in triage at the far end. Bring it out once it’s safe.",
+    ],
+    spawns: [
+      [-2.83, -2.78],
+      [1.74, -4.88],
+      [2.15, -8.25],
+      [-1.4, -5.06],
+      [-2.32, -8.52],
+    ],
+    area: "clinic",
+    goal: [-3.59, -9.07],
+    objective: "Recover the triage samples",
+    item: "samples",
+    loose: [
+      ["can", 0.48, 0.065, -1.25],
+      ["bottle", 1.97, 0.13, -6.42],
+    ],
+  },
+  {
+    id: "debt",
+    location: "press",
+    name: "Paper trail",
+    site: "ROWE PRINT / UNIT 6",
+    type: "REPOSSESSION",
+    fee: 975,
+    brief:
+      "The press is printing forged invoices. Find the foreman and recover the original ledger from the filing room. Everyone walks away.",
+    contact: "The auditor",
+    lines: [
+      "Look for Luis by the printing press on the right. He was the last one on shift.",
+      "I need the original book. Don’t let him give you a copy.",
+    ],
+    person: "Luis Serra",
+    personAt: [2.86, -4.51],
+    find: "Find Luis on the print floor",
+    answer:
+      "The ledger’s in the archive. Go past the cutting table, then left through the green door.",
+    goal: [-3.52, -8.34],
+    objective: "Take the archive ledger",
+    item: "ledger",
+    floor: "damagedFloor",
+    loose: [
+      ["nut", 0.5, 0.04, -2],
+      ["bottle", -1.72, 0.13, -3.83],
     ],
   },
 ];
+export function readyForPickup(s) {
+  return s.job.id === "debt"
+    ? s.step === 1
+    : s.job.id === "recover" || s.kills >= s.job.spawns.length;
+}
 export function loadProfile(storage) {
   try {
     const p = JSON.parse(

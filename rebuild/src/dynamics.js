@@ -260,8 +260,9 @@ function constrain(b) {
 function contact(n, world) {
   const p = n.pos,
     r = n.radius;
-  n.grounded = p.y <= r + 0.001;
-  if (n.grounded) p.y = r;
+  const ground = (world.ground?.(p.x, p.z) ?? 0) + r;
+  n.grounded = p.y <= ground + 0.001;
+  if (n.grounded) p.y = ground;
   for (const box of world.boxes ?? []) {
     if (p.y > box.maxY + r || p.y < box.minY - r) continue;
     const x = p.x - box.x,
@@ -363,7 +364,7 @@ export function settleBody(a, dt) {
         );
       }
     });
-    if (Number.isFinite(floor) && floor < 0.25)
+    if (!b.world.terrain && Number.isFinite(floor) && floor < 0.25)
       a.visual.position.y += 0.018 - floor;
   }
 }

@@ -84,3 +84,7 @@ Hit volumes, gesture response, the constrained body simulation, door dynamics, d
 ## Field Build 11
 
 Northway Market, the fictional packaging designs, the infection material effects and the procedural balance and bracing animations were created for Cash on Exit. The store uses the shared architectural materials and props credited above. The infection effects use the existing licensed human rigs and textures.
+
+## Field Build 12
+
+The Wick House, Rinse, St Anne, Rowe Print, Dispatch, Pump Room and Relay 9 layouts, fixtures, signs, dressing and material effects were built for Cash on Exit with the existing credited props and photographed materials. Relay 9 is an original signal station.

@@ -57,15 +57,18 @@ export function sweepObject(world, from, to, radius) {
   const take = (hit, material) => {
     if (hit && (!best || hit.time < best.time)) best = { ...hit, material };
   };
-  if (to.y < radius && from.y >= radius)
+  const ground = (world.ground?.(to.x, to.z) ?? 0) + radius;
+  const previousGround = (world.ground?.(from.x, from.z) ?? 0) + radius;
+  if (to.y < ground && from.y >= previousGround)
     take(
       {
-        time: (from.y - radius) / (from.y - to.y),
+        time:
+          (from.y - previousGround) / (from.y - previousGround + ground - to.y),
         normal: new THREE.Vector3(0, 1, 0),
       },
       world.floorSound ?? "concrete",
     );
-  const roof = world.mode === "arena" ? 3.38 : 2.65;
+  const roof = world.terrain ? 4.64 : world.mode === "arena" ? 2.85 : 2.65;
   if (
     (world.mode !== "site" || to.z < 0) &&
     to.y > roof - radius &&
