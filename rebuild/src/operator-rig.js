@@ -125,6 +125,14 @@ export class OperatorRig {
     }
     this.limbs[left ? 0 : 1].wrist.updateMatrixWorld(true);
   }
+  trigger(amount) {
+    for (const [name] of this.fingerRest) {
+      if (!name.startsWith("R_point")) continue;
+      const finger = this.bones.get(name);
+      finger.quaternion.slerp(this.fingerRest.get(name), 0.22 * (1 - amount));
+    }
+    this.limbs[1].wrist.updateMatrixWorld(true);
+  }
   updatePistol(reload, shotAge, empty, emptyReload = false) {
     const time = reload
       ? (emptyReload ? 3.2 : 0.4) +

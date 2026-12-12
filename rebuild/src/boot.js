@@ -8,7 +8,7 @@ const ui = new UI(choose, sound);
 ui.show("start");
 async function choose(action) {
   if (action === "back") return ui.show("start");
-  if (action === "controls" || action === "training") return ui.show(action);
+  if (action === "controls") return ui.show(action);
   if (action === "retry-load") return location.reload();
   ui.show("loading");
   // Capture while the original click still has transient user activation.

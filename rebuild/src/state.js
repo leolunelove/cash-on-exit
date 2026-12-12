@@ -91,12 +91,16 @@ export function loadProfile(storage) {
           "pistol",
           ...new Set(
             (Array.isArray(p.owned) ? p.owned : []).filter(
-              (id) => WEAPONS[id] && id !== "pistol",
+              (id) =>
+                Object.hasOwn(WEAPONS, id) &&
+                id !== "pistol" &&
+                id !== "marker",
             ),
           ),
         ],
         weapon:
-          WEAPONS[p.weapon] &&
+          Object.hasOwn(WEAPONS, p.weapon) &&
+          p.weapon !== "marker" &&
           Array.isArray(p.owned) &&
           p.owned.includes(p.weapon)
             ? p.weapon

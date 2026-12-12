@@ -14,6 +14,7 @@ export class World {
     scene.add(this.root);
     this.boxes = [];
     this.doors = [];
+    this.windows = [];
     this.items = [];
     this.lights = [];
     this.materials = new Map();
@@ -35,6 +36,7 @@ export class World {
     this.root.clear();
     this.boxes = [];
     this.doors = [];
+    this.windows = [];
     this.items = [];
     this.lights = [];
     this.daylights = [];
@@ -129,7 +131,7 @@ export class World {
         emissiveIntensity: 2,
       }),
     );
-    this.box(x, y - 0.015, z, size * 0.85, 0.015, 0.13, bulb);
+    const tube = this.box(x, y - 0.015, z, size * 0.85, 0.015, 0.13, bulb);
     const p = new THREE.SpotLight(
       color,
       intensity * 1.4,
@@ -141,6 +143,8 @@ export class World {
     p.position.set(x, y - 0.1, z);
     p.target.position.set(x, 0, z);
     p.castShadow = this.lights.length < 2;
+    p.tube = tube;
+    p.powerLevel = p.intensity;
     this.lights.push(p);
     p.shadow.mapSize.set(1024, 1024);
     p.shadow.bias = -0.001;
@@ -327,6 +331,8 @@ export class World {
       open: false,
       blocked: false,
     };
+    door.velocity = 0;
+    door.free = false;
     this.doors.push(door);
     return door;
   }
@@ -379,6 +385,8 @@ export class World {
   }
   toggle(door, player, paired = false) {
     if (door.pair && !paired) this.toggle(door.pair, player, true);
+    door.free = false;
+    door.velocity = 0;
     if (door.open) {
       door.target = door.base;
       door.open = false;
@@ -392,9 +400,24 @@ export class World {
     door.target = door.base + (side >= 0 ? 1 : -1) * 1.47;
     door.open = true;
   }
-  update(dt, player) {
+  // Project the impulse onto the direction of travel at the contact point.
+  strikeDoor(door, point, direction, strength = 1) {
+    const c = Math.cos(door.angle),
+      s = Math.sin(door.angle);
+    const lever = THREE.MathUtils.clamp(
+      ((point.x - door.x) * c - (point.z - door.z) * s) / door.width,
+      0,
+      1,
+    );
+    const impulse =
+      -(direction.x * s + direction.z * c) * lever * strength * 4.1;
+    if (Math.abs(impulse) < 0.015) return;
+    door.free = true;
+    door.velocity = THREE.MathUtils.clamp(door.velocity + impulse, -8, 8);
+  }
+  update(dt, player, people = []) {
     if (this.lightOrigin && this.lightOrigin.distanceToSquared(player) < 0.04) {
-      this.updateDoors(dt, player);
+      this.updateDoors(dt, player, people);
       return;
     }
     this.lightOrigin = player.clone();
@@ -412,9 +435,9 @@ export class World {
         b.position.distanceToSquared(player),
     )[0];
     for (const light of this.daylights) light.castShadow = light === daylight;
-    this.updateDoors(dt, player);
+    this.updateDoors(dt, player, people);
   }
-  updateDoors(dt, player) {
+  updateDoors(dt, player, people = []) {
     for (const item of this.items)
       if (item.lid)
         item.lid.rotation.x = damp(
@@ -424,7 +447,11 @@ export class World {
           dt,
         );
     for (const d of this.doors) {
-      const next = damp(d.angle, d.target, 5, dt);
+      const drag = Math.exp(-3.55 * dt);
+      const next = d.free
+        ? d.angle + (d.velocity * (1 - drag)) / 3.55
+        : damp(d.angle, d.target, 5, dt);
+      d.velocity *= drag;
       const steps = Math.max(1, Math.ceil(Math.abs(next - d.angle) / 0.06));
       const increment = (next - d.angle) / steps;
       d.blocked = false;
@@ -432,12 +459,29 @@ export class World {
         const angle = d.angle + increment;
         if (
           Math.abs(increment) > 0.00001 &&
-          circleDoor(player.x, player.z, 0.3, d, angle)
+          (circleDoor(player.x, player.z, 0.275, d, angle) ||
+            people.some(
+              (a) => !a.dead && circleDoor(a.pos.x, a.pos.z, 0.22, d, angle),
+            ))
         ) {
           d.blocked = true;
+          if (d.free) d.velocity *= -0.24;
+          break;
+        }
+        if (d.free && Math.abs(angle - d.base) > 1.51) {
+          d.angle = d.base + Math.sign(angle - d.base) * 1.51;
+          d.velocity *= -0.27;
           break;
         }
         d.angle = angle;
+      }
+      if (d.free) {
+        if (Math.abs(d.velocity) < 0.035) {
+          d.velocity = 0;
+          d.free = false;
+          d.target = Math.abs(d.angle - d.base) < 0.14 ? d.base : d.angle;
+        } else d.target = d.angle;
+        d.open = Math.abs(d.target - d.base) > 0.18;
       }
       d.pivot.rotation.y = d.angle;
     }
@@ -1391,11 +1435,82 @@ export class World {
       this.box(x, 2.05, z, w + 0.1, 0.1, d + 0.1, "#3c4840");
     }
     for (const x of [-4, 0, 4])
-      for (const z of [-4, 3]) this.light(x, 3.15, z, "#d2dbce", 28, 1);
+      for (const z of [-4, 3])
+        this.light(
+          x,
+          3.15,
+          z,
+          kind === "zombies" ? (x === 4 ? "#ed965e" : "#aecac7") : "#d1dcd5",
+          kind === "zombies" ? (x === 0 ? 6 : 17) : 25,
+          1,
+        );
+    if (kind === "bots") {
+      this.wall(-0.474, -1.4, 0.59, 0.17, 2.55);
+      this.wall(0.474, 1.42, 0.59, 0.17, 2.55);
+      this.doorway(-1.85, -1.4, "z", 1.08, "west");
+      this.doorway(0.77, 1.42, "z", 1.08, "east");
+    }
+    if (kind === "zombies") {
+      // Low emergency fixtures break up the identical bays at the ends of the hall.
+      for (const side of [-1, 1]) {
+        const x = side * 4;
+        this.box(x, 2.58, -6.8, 1.78, 0.11, 0.24, "#363633");
+        this.box(
+          x,
+          2.46,
+          -6.74,
+          0.58,
+          0.055,
+          0.08,
+          this.own(
+            new THREE.MeshStandardMaterial({
+              emissive: "#e46c32",
+              emissiveIntensity: 1.1,
+            }),
+          ),
+        );
+        const bulb = new THREE.PointLight("#f55e28", 1.7, 3.7, 1.8);
+        bulb.position.set(x, 2.43, -6.51);
+        this.root.add(bulb);
+        for (const edge of [-0.84, 0.84])
+          this.box(
+            x + edge,
+            1.58,
+            -6.82,
+            0.11,
+            1.96,
+            0.16,
+            this.library.materials.timber,
+          );
+        this.cable(
+          [
+            [x, 2.56, -6.7],
+            [x - 0.54, 2.9, -6.7],
+            [x + side * 0.8, 3.34, -6.7],
+          ],
+          0.021,
+          "#2e302d",
+        );
+      }
+      for (const x of [-1.92, 1.92]) {
+        const z = x < 0 ? 2 : -0.2;
+        this.box(x, 1.52, z, 0.07, 0.41, 0.36, "#424443");
+        this.cable(
+          [
+            [x, 1.65, z],
+            [x, 1.88, z],
+            [x, 2.05, z + 0.24],
+            [x, 2.05, z + 1],
+          ],
+          0.025,
+          "#35342d",
+        );
+      }
+    }
     this.label(
       kind === "zombies"
         ? "CONTAINMENT / BLACK SITE"
-        : "FIELD EXERCISES / LIVE FEED",
+        : "FREE FOR ALL / LIVE FEED",
       0,
       2.5,
       -6.88,
@@ -1425,28 +1540,32 @@ export class World {
       );
     }
     this.windows = [];
-    for (const x of [-4, 4]) {
-      this.box(x, 1.45, -6.86, 1.4, 1.7, 0.06, "#101e1d");
-      const window = { x, z: -6.7, boards: [], progress: 0, last: 0 };
-      for (let i = 0; i < 4; i++) {
-        const board = this.box(
-          x,
-          1.05 + i * 0.3,
-          -6.76,
-          1.55,
-          0.17,
-          0.08,
-          this.library.materials.timber,
-        );
-        board.rotation.z = (i % 2 ? 1 : -1) * 0.12;
-        window.boards.push(board);
+    if (kind === "zombies")
+      for (const x of [-4, 4]) {
+        this.box(x, 1.45, -6.86, 1.4, 1.7, 0.06, "#101e1d");
+        const window = { x, z: -6.7, boards: [], progress: 0, last: 0 };
+        for (let i = 0; i < 4; i++) {
+          const board = this.box(
+            x,
+            1.05 + i * 0.3,
+            -6.76,
+            1.55,
+            0.17,
+            0.08,
+            this.library.materials.timber,
+          );
+          board.rotation.z = (i % 2 ? 1 : -1) * 0.12;
+          window.boards.push(board);
+        }
+        this.windows.push(window);
       }
-      this.windows.push(window);
-    }
     this.spawns = [
       new THREE.Vector3(-4.4, 0, -5.3),
       new THREE.Vector3(4.4, 0, -5.3),
+      new THREE.Vector3(-4.85, 0, 2.3),
+      new THREE.Vector3(4.8, 0, 4.3),
       new THREE.Vector3(0, 0, -5.9),
+      new THREE.Vector3(0, 0, 5.5),
     ];
     return { spawn: new THREE.Vector3(0, 0, 5.5), yaw: 0, pitch: 0 };
   }

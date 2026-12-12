@@ -281,3 +281,60 @@ test("an investigating infected routes through the doorway, waits at the closed 
   assert.equal(door.open, true);
   assert.ok(a.pos.z > 0.2, "the infected must actually enter after opening");
 });
+
+test("rays follow the animated shoulders and return the surface in front of the joint", async () => {
+  const { system, a } = await actor("worker", "infected");
+  system.update(0.04, new THREE.Vector3(0, 0, 3), { active: false });
+  for (const side of ["l", "r"]) {
+    const joint = a.bones
+      .get("upperarm_" + side)
+      .getWorldPosition(new THREE.Vector3());
+    const origin = joint.clone().add(new THREE.Vector3(0, 0, 2)),
+      direction = new THREE.Vector3(0, 0, -1);
+    const hit = system.rayHit(origin, direction);
+    assert.equal(hit.zone, "shoulder_" + side);
+    assert.ok(hit.distance < 2 && hit.distance > 1.8);
+    assert.equal(system.rayHit(origin, direction, 1.5), null);
+  }
+});
+test("off-centre impulses twist the struck shoulder farther than the opposite one, then recover", async () => {
+  for (const side of ["l", "r"]) {
+    const { system, a } = await actor("resident", "infected");
+    const player = new THREE.Vector3(0, 0, 3);
+    system.update(0.04, player, { active: false });
+    const joint = (s) =>
+      a.bones.get("upperarm_" + s).getWorldPosition(new THREE.Vector3());
+    const other = side === "l" ? "r" : "l",
+      before = joint(side),
+      opposite = joint(other);
+    system.hit(a, 40, before, new THREE.Vector3(0, 0, -1), "shoulder_" + side);
+    for (let i = 0; i < 6; i++)
+      system.update(1 / 60, player, { active: false });
+    assert.ok(joint(side).z - before.z < joint(other).z - opposite.z - 0.035);
+    assert.ok(a.pos.z < -0.05);
+    for (let i = 0; i < 100; i++)
+      system.update(0.02, player, { active: false });
+    assert.equal(a.balance, null);
+  }
+});
+test("an articulated fall respects a wall and all four character skeletons settle", async () => {
+  for (const role of ["worker", "resident", "contact", "female"]) {
+    const { a, system } = await actor(role, "infected");
+    system.world.boxes = [{ x: 0, z: -0.9, w: 4, d: 0.2, minY: 0, maxY: 3 }];
+    system.update(0.05, new THREE.Vector3(0, 0, 4), { active: false });
+    system.hit(
+      a,
+      200,
+      new THREE.Vector3(0.15, 1.4, 0),
+      new THREE.Vector3(0, 0, -1),
+      "shoulder_l",
+    );
+    for (let i = 0; i < 110; i++)
+      system.update(0.02, new THREE.Vector3(0, 0, 4));
+    const body = a.collapse.body;
+    assert.ok(body.asleep);
+    for (const n of body.points) assert.ok(n.pos.y >= 0 && n.pos.z >= -0.801);
+    const b = bounds(a.root);
+    assert.ok(Number.isFinite(b.max.y) && b.min.y > -0.09);
+  }
+});

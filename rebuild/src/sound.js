@@ -4,6 +4,8 @@ import {
   spatialMix,
   impactPCM,
   reportPCM,
+  contactPCM,
+  roomPCM,
 } from "./sound-design.js";
 export class Sound {
   constructor() {
@@ -188,6 +190,33 @@ export class Sound {
     g.connect(this.master);
     s.start();
   }
+  surface(kind, origin) {
+    if (!this.ctx || this.muted || this.characterPaused) return;
+    const seed = 31 + Math.floor(Math.random() * 4),
+      key = kind + seed;
+    if (!this.reports.has(key)) this.reports.set(key, contactPCM(kind, seed));
+    this.character(this.reports.get(key), {
+      origin,
+      group: "impact",
+      volume:
+        kind === "case"
+          ? 0.17
+          : kind === "bot"
+            ? 0.84
+            : kind === "body"
+              ? 0.59
+              : 0.47,
+    });
+  }
+  unease(origin, blocked) {
+    if (!this.ctx || this.muted || this.characterPaused) return;
+    this.character(roomPCM(1000 + Math.floor(Math.random() * 65535)), {
+      origin,
+      blocked,
+      volume: blocked ? 0.29 : 0.18,
+      group: "room",
+    });
+  }
   shot(kind) {
     if (!this.ctx || this.muted) return;
     if (!this.reports.has(kind)) {
@@ -201,6 +230,21 @@ export class Sound {
     source.playbackRate.value = 0.975 + Math.random() * 0.05;
     source.connect(this.master);
     source.start();
+    this.tone(
+      kind === "shotgun" ? 95 : 155,
+      kind === "shotgun" ? 0.21 : 0.12,
+      0.24,
+      "sine",
+      38,
+    );
+    // Early wall bounce without a timer or a second playback source.
+    const delay = this.ctx.createDelay(0.2),
+      filter = this.ctx.createBiquadFilter(),
+      gain = this.ctx.createGain();
+    delay.delayTime.value = 0.042 + Math.random() * 0.023;
+    filter.frequency.value = 1760;
+    gain.gain.value = 0.29;
+    source.connect(delay).connect(filter).connect(gain).connect(this.master);
   }
   gear(kind) {
     const pitch = 0.93 + Math.random() * 0.14;

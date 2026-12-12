@@ -1,3 +1,12 @@
+import { findOpponent } from "./match.js";
+import {
+  traceActor,
+  impulseActor,
+  resetPose,
+  capturePose,
+  updateBalance,
+} from "./dynamics.js";
+
 import * as THREE from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { Hands } from "./hands.js";
@@ -9,6 +18,7 @@ import {
   updateAwareness,
 } from "./awareness.js";
 import {
+  rotateBoneWorld,
   facialPerformance,
   lookAtPlayer,
   reactionPose,
@@ -37,8 +47,12 @@ export class Actors {
   dispose(a) {
     a.root.removeFromParent();
     const owned = new Set();
+    if (a.flash) {
+      owned.add(a.flash.geometry);
+      owned.add(a.flash.material);
+    }
     a.root.traverse((n) => {
-      if(n.skeleton)owned.add(n.skeleton);
+      if (n.skeleton) owned.add(n.skeleton);
       if (n.isMesh)
         for (const m of [].concat(n.material))
           if (m.userData.actorOwned) owned.add(m);
@@ -145,10 +159,7 @@ export class Actors {
       clips[initial].time = actor.phase % clips[initial].getClip().duration;
 
     if (kind === "bot") {
-      const gun =
-          this.library.models[this.practiceWeapon ?? "marker"].scene.clone(
-            true,
-          ),
+      const gun = this.library.models["carbine"].scene.clone(true),
         bounds = new THREE.Box3().setFromObject(gun),
         size = bounds.getSize(new THREE.Vector3()),
         center = bounds.getCenter(new THREE.Vector3()),
@@ -158,34 +169,22 @@ export class Actors {
       gun.position.addScaledVector(center, -scale);
       grip.add(gun);
       grip.rotation.y = Math.PI;
-      grip.position.set(0.08, 1.22, 0.36);
+      actor.handholds = [
+        gun.getObjectByName("GripR"),
+        gun.getObjectByName("GripL"),
+      ];
+      grip.position.set(-0.024, stature * 0.735, 0.302);
       root.add(grip);
       actor.gear = grip;
-      const frame = new THREE.Mesh(
-        new THREE.BoxGeometry(0.29, 0.085, 0.055),
-        new THREE.MeshStandardMaterial({ color: "#1e3029", roughness: 0.65 }),
+      actor.speed = 1.62;
+      actor.attack = 1.6 + Math.random() * 0.8;
+      actor.flash = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.043),
+        new THREE.MeshBasicMaterial({ color: 0xffd084 }),
       );
-      frame.position.set(0, 1.62, 0.1);
-      root.add(frame);
-      const lens = new THREE.Mesh(
-        new THREE.BoxGeometry(0.25, 0.055, 0.015),
-        new THREE.MeshStandardMaterial({
-          color: "#7f9885",
-          roughness: 0.12,
-          metalness: 0.4,
-          transparent: true,
-          opacity: 0.65,
-        }),
-      );
-      lens.position.set(0, 1.62, 0.137);
-      root.add(lens);
-      const mask = new THREE.Mesh(
-        new THREE.SphereGeometry(0.095, 12, 8),
-        new THREE.MeshStandardMaterial({ color: "#263b30", roughness: 0.95 }),
-      );
-      mask.scale.set(1, 0.7, 0.46);
-      mask.position.set(0, 1.5, 0.12);
-      root.add(mask);
+      actor.flash.position.set(0, 0.046, -0.326);
+      actor.flash.visible = false;
+      grip.add(actor.flash);
     }
     this.list.push(actor);
     return actor;
@@ -200,28 +199,19 @@ export class Actors {
       a.clips[name].clampWhenFinished = true;
     }
   }
-  hit(a, damage, point, direction) {
+  hit(
+    a,
+    damage,
+    point,
+    direction,
+    zone = point?.y - a.pos.y > 1.4 ? "head" : "chest",
+    force = 1,
+  ) {
     if (a.dead) return false;
     a.hp -= damage;
-    const headHit = point && point.y - a.pos.y > 1.4;
-    a.stagger = headHit ? 0.45 : 0.34;
-    const forward = new THREE.Vector3(
-      Math.sin(a.root.rotation.y),
-      0,
-      Math.cos(a.root.rotation.y),
-    );
-    const right = new THREE.Vector3(
-      Math.cos(a.root.rotation.y),
-      0,
-      -Math.sin(a.root.rotation.y),
-    );
-    a.impact = {
-      time: 0,
-      head: headHit,
-      forward: direction.dot(forward),
-      side: direction.dot(right),
-    };
-    this.world.move(a.pos, direction.x * 0.055, direction.z * 0.055, 0.22);
+    a.impact = { head: zone === "head", zone };
+    a.stagger = zone.startsWith("leg") ? 0.49 : zone === "head" ? 0.45 : 0.33;
+    impulseActor(a, point ?? a.pos, direction, zone, force, this.world);
     a.swing = null;
     if (a.kind === "infected") {
       const kind = a.hp <= 0 ? "death" : "hurt";
@@ -243,7 +233,7 @@ export class Actors {
     }
     if (a.hp <= 0) {
       a.dead = true;
-      beginCollapse(a, direction);
+      beginCollapse(a, direction, this.world, point ?? a.pos, force);
       if (!a.collapse) this.action(a, "fall");
     }
     return true;
@@ -293,12 +283,18 @@ export class Actors {
       drawn = false,
       mode = "contracts",
       onAttack = () => {},
+      playerAlive = true,
+      onScore = () => {},
     } = {},
   ) {
     if (paused) return;
     this.hearing.update(dt);
     for (const a of this.list) {
-      a.mixer.update(dt);
+      if (!a.dead) {
+        resetPose(a);
+        a.mixer.update(dt);
+        capturePose(a);
+      }
       a.phase += dt;
       if (a.vocal) {
         a.vocal.time += dt;
@@ -307,14 +303,46 @@ export class Actors {
       facialPerformance(a, dt);
       if (a.dead) {
         collapsePose(a, dt);
+        const body = a.collapse?.body;
+        if (body?.thud && !body.sounded) {
+          body.sounded = true;
+          this.sound.surface?.("body", body.thud);
+        }
         continue;
       }
       a.stagger = Math.max(0, a.stagger - dt);
       a.attack -= dt;
-      const delta = player.clone().sub(a.pos),
+      let focus = player;
+      if (mode === "bots" && a.kind === "bot") {
+        a.scan = (a.scan ?? 0) - dt;
+        if (
+          a.scan <= 0 ||
+          a.rival?.dead ||
+          (!playerAlive && a.rival?.pos === player)
+        ) {
+          const prior = a.rival;
+          a.rival = findOpponent(
+            a,
+            this.list,
+            playerAlive ? player : null,
+            this.world,
+          );
+          if (a.rival?.pos !== prior?.pos) {
+            a.attack = Math.max(a.attack, 0.41);
+            a.repath = 0;
+            a.path = [];
+          }
+          a.scan = 0.24;
+        }
+        a.flashTime = Math.max(0, (a.flashTime ?? 0) - dt);
+        if (a.flash) a.flash.visible = a.flashTime > 0;
+        if (!a.rival) continue;
+        focus = a.rival.pos;
+      }
+      const delta = focus.clone().sub(a.pos),
         distance = Math.hypot(delta.x, delta.z);
       const hostile = a.kind === "infected" || a.kind === "bot";
-      let target = player,
+      let target = focus,
         pursuit = hostile && active;
       if (a.awareness) {
         const brain = a.awareness;
@@ -366,6 +394,14 @@ export class Actors {
           brain.reaction <= 0;
       }
       if (a.kind === "infected") {
+        a.lunge = damp(
+          a.lunge ?? 0,
+          active && a.awareness?.visible && !a.stagger
+            ? clamp((4.35 - distance) / 2.7, 0, 1)
+            : 0,
+          6,
+          dt,
+        );
         a.tic = Math.max(0, a.tic - dt);
         a.ticTimer -= dt;
         if (
@@ -434,13 +470,49 @@ export class Actors {
           }
         } else if (
           a.kind === "bot" &&
-          distance < 7 &&
-          a.attack <= 0 &&
-          this.lineOfSight(a, player.clone().setY(1.2))
+          !a.stagger &&
+          distance < 8.4 &&
+          (this.world.sightClear?.(a.pos, focus) ??
+            this.lineOfSight(a, focus.clone().setY(1.2)))
         ) {
-          a.attack = 0.9 + Math.random() * 0.7;
-          onAttack(a, mode === "paintball" ? 14 : 11);
-          this.sound.noise(0.12, 0.13, 1800);
+          if (mode === "bots") {
+            const sidestep = Math.sin(a.phase * 2.7) * 0.82,
+              advance = distance > 5 ? 0.75 : distance < 2 ? -0.9 : 0;
+            const dir = delta.clone().setY(0).normalize();
+            this.world.move(
+              a.pos,
+              (dir.x * advance + dir.z * sidestep) * dt,
+              (dir.z * advance - dir.x * sidestep) * dt,
+              0.22,
+            );
+          }
+          if (
+            a.attack <= 0 &&
+            (mode !== "bots" ||
+              Math.abs(angleDelta(a.root.rotation.y, facing)) < 0.38)
+          ) {
+            a.attack = 0.64 + Math.random() * 0.52;
+            a.flashTime = 0.07;
+            if (a.flash) a.flash.visible = true;
+            this.sound.surface?.("bot", a.pos.clone());
+            if (mode !== "bots" || Math.random() < 0.8 - distance * 0.044) {
+              if (a.rival?.kind === "bot") {
+                const other = a.rival;
+                this.hit(
+                  other,
+                  34,
+                  other.pos.clone().setY(1.28),
+                  delta.clone().normalize(),
+                  "chest",
+                  0.74,
+                );
+                if (other.dead) {
+                  other.respawn = 2.5;
+                  onScore(a.name, other.name);
+                }
+              } else onAttack(a, mode === "bots" ? 22 : 11);
+            }
+          }
         } else if (!a.stagger && pursuit) {
           a.repath -= dt;
           if (a.repath <= 0) {
@@ -567,8 +639,21 @@ export class Actors {
       }
       reactionPose(a, dt);
       if (!a.awareness || a.awareness.visible)
-        lookAtPlayer(a, player, distance, dt);
+        lookAtPlayer(a, focus, distance, dt);
       else if (target) lookAtPlayer(a, target, a.pos.distanceTo(target), dt);
+      updateBalance(a, dt, this.world, rotateBoneWorld);
+      if (a.gear) {
+        const shoulder = a.bones
+          .get("neck_01")
+          .getWorldPosition(new THREE.Vector3());
+        a.gear.position
+          .copy(a.root.worldToLocal(shoulder))
+          .add(
+            new THREE.Vector3(-0.024, -0.13, 0.294 - (a.flashTime ?? 0) * 0.51),
+          );
+        a.gear.rotation.x =
+          -(a.flashTime ?? 0) * 1.3 + 0.024 * Math.sin(a.phase * 4);
+      }
       if ((a.kind === "bot" || a.swing) && a.bones?.size) {
         a.root.updateMatrixWorld(true);
         const rig = { root: a.root, bones: a.bones, aim: Hands.prototype.aim };
@@ -582,9 +667,18 @@ export class Actors {
           Hands.prototype.solve.call(
             rig,
             side,
-            a.root.localToWorld(
-              new THREE.Vector3(x, y + reach * 0.22, z + reach * 0.24),
-            ),
+            a.handholds?.[side === "r" ? 0 : 1]
+              ?.getWorldPosition(new THREE.Vector3())
+              .add(
+                new THREE.Vector3(
+                  side === "r" ? -0.035 : 0.032,
+                  -0.035,
+                  -0.025,
+                ).applyQuaternion(a.root.quaternion),
+              ) ??
+              a.root.localToWorld(
+                new THREE.Vector3(x, y + reach * 0.22, z + reach * 0.24),
+              ),
           );
       }
     }
@@ -619,27 +713,11 @@ export class Actors {
     }
   }
 
-  rayHit(origin, direction) {
+  rayHit(origin, direction, limit = 40) {
     let best = null;
     for (const a of this.list) {
-      if (a.dead) continue;
-      for (const [height, radius, multiplier] of [
-        [a.stature ? a.stature - 0.17 : 1.55, 0.19, 1.65],
-        [a.stature ? a.stature * 0.58 : 1.05, 0.34, 1],
-      ]) {
-        const center = a.pos.clone().add(new THREE.Vector3(0, height, 0)),
-          to = center.sub(origin),
-          t = to.dot(direction);
-        if (t < 0 || t > 40) continue;
-        const off = to.lengthSq() - t * t;
-        if (off < radius * radius && (!best || t < best.distance))
-          best = {
-            actor: a,
-            distance: t,
-            multiplier,
-            point: origin.clone().addScaledVector(direction, t),
-          };
-      }
+      const hit = traceActor(a, origin, direction, best?.distance ?? limit);
+      if (hit) best = hit;
     }
     return best;
   }

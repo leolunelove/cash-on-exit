@@ -16,10 +16,8 @@ const setText = (id, v) => {
   if (n.textContent !== v) n.textContent = v;
 };
 const modes = [
-  ["Paintball", "train:paintball", "12 tags"],
-  ["Airsoft", "train:airsoft", "Gun game"],
-  ["Kill House", "train:killhouse", "10 waves"],
   ["Classic Zombies", "train:zombies", "Survival"],
+  ["Bot Match", "train:bots", "Free for all"],
 ];
 const keys = [
   ["Move", "W A S D"],
@@ -30,7 +28,7 @@ const keys = [
   ["Throw / Set down", "G / X"],
   ["Aim / Fire", "RMB / LMB"],
   ["Reload / Holster", "R / B"],
-  ["Torch / Wipe", "F / V"],
+  ["Torch", "F"],
   ["Arena weapons", "1 2 3"],
   ["Pause / Audio", "Esc / M"],
 ];
@@ -64,8 +62,8 @@ function pageContent(page, game) {
       return (
         logo +
         options([
-          ["Enter safehouse", "enter"],
-          ["Training", "training"],
+          ["Contracts", "enter", "Safehouse"],
+          ...modes,
           ["Controls", "controls"],
         ])
       );
@@ -79,10 +77,6 @@ function pageContent(page, game) {
         heading("Signal lost", "Unable to load") +
         "<p>Check your connection and WebGL support, then try again.</p>" +
         options([["Reload", "retry-load"]])
-      );
-    case "training":
-      return (
-        heading("Issued equipment", "Training") + options([...modes, back])
       );
     case "controls":
       return (
@@ -104,7 +98,7 @@ function pageContent(page, game) {
         options([
           ["Resume", "resume"],
           ["Controls", "controls"],
-          ...(s.phase === "safehouse" ? [] : [home]),
+          ...(s.phase === "safehouse" || s.mode !== "contracts" ? [] : [home]),
           ["Main menu", "title"],
         ])
       );
@@ -142,7 +136,7 @@ function pageContent(page, game) {
               ];
             }),
         ) +
-        '<div class="tag">Training</div>' +
+        '<div class="tag">Other modes</div>' +
         options([...modes, ["Close", "close"]])
       );
     case "dialogue":
@@ -168,16 +162,26 @@ function pageContent(page, game) {
           ["Confirmed", s.kills],
           ["Time", clock(s.time)],
         ]) +
-        options([["Try again", "retry"], home])
+        options([
+          ["Try again", "retry"],
+          s.mode === "contracts" ? home : ["Main menu", "title"],
+        ])
       );
     case "drill-end":
       return (
-        heading(game.trainingName, "Exercise complete") +
+        heading(
+          game.trainingName,
+          game.match.winner === "You" ? "Victory" : "Defeat",
+        ) +
         stats([
-          ["Confirmed", s.kills],
+          ...game.match.table,
+          ["Your deaths", game.match.deaths],
           ["Time", clock(s.time)],
         ]) +
-        options([["Repeat exercise", "retry"], home])
+        options([
+          ["Rematch", "retry"],
+          ["Main menu", "title"],
+        ])
       );
   }
 }
@@ -211,7 +215,7 @@ export class UI {
       else this.toast(this.sound.muted ? "Audio muted" : "Audio on", 1.2);
     }
     if (!this.open) return;
-    if (e.code === "Escape" && ["controls", "training"].includes(this.page)) {
+    if (e.code === "Escape" && this.page === "controls") {
       e.preventDefault();
       if (!e.repeat) this.action("back");
       return;
@@ -256,23 +260,21 @@ export class UI {
     this.last.clear();
   }
   footer() {
-    const back = ["training", "controls", "brief", "kit", "pause"].includes(
-      this.page,
-    );
+    const back = ["controls", "brief", "kit", "pause"].includes(this.page);
     const nav =
       this.page === "loading"
         ? ""
         : `<kbd>↑</kbd><kbd>↓</kbd> Select <kbd>Enter</kbd> Confirm ${back ? "<kbd>Esc</kbd> Back" : ""}`;
     get("location").innerHTML = nav;
     get("meta").innerHTML =
-      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 09</span>`;
+      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 10</span>`;
   }
   show(page, game) {
     const prev = this.page;
     this.page = page;
     this.modal = !["brief", "kit", "dialogue"].includes(page);
     const cover =
-      ["start", "training", "loading", "error"].includes(page) ||
+      ["start", "loading", "error"].includes(page) ||
       (page === "controls" && (!game || game.controlsFrom === "start"));
     document.body.toggleAttribute("data-cover", cover);
     document.body.dataset.menu = page;

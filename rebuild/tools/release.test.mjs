@@ -25,7 +25,7 @@ function stream(model, i) {
 }
 for (const key of [
   "models/resident.glb",
-  "models/marker.glb",
+  "models/worker.glb",
   "props/desk.glb",
 ]) {
   test("repacked " + key + " preserves every non-image stream", async () => {
@@ -57,7 +57,7 @@ test("progress keeps loaded props and decals intact until entry", () => {
     assert.ok(p > value);
     value = p;
   };
-  for (let i = 0; i < 38; i++) library.ready();
+  for (let i = 0; i < 37; i++) library.ready();
   assert.equal(value, 1);
   assert.equal(library.props.desk, prop);
   assert.equal(library.decals.leaking001, decal);

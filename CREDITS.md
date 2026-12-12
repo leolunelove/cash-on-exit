@@ -76,3 +76,7 @@ Original title composition generated with OpenAI image generation for Cash on Ex
 ## Field Build 09
 
 Updated procedural animation and retargeting use the credited DJMaesen glove poses and the existing equipment models. The handling sounds, room reflections and sensor effects are generated in code.
+
+## Field Build 10
+
+Hit volumes, gesture response, the constrained body simulation, door dynamics, debris, synthesized ambience and local bot matches are original game code. All character and equipment artwork retains the licenses above.

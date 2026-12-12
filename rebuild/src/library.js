@@ -14,8 +14,8 @@ export class Library {
     this.decals = {};
   }
   ready() {
-    // 1 operator, 8 models, 6 variants, motion info, 10 materials, 9 props, 3 decals.
-    this.progress(++this.loaded / 38);
+    // 1 operator, 7 models, 6 variants, motion info, 10 materials, 9 props, 3 decals.
+    this.progress(++this.loaded / 37);
   }
   async load() {
     const names = [
@@ -26,7 +26,6 @@ export class Library {
       "motion",
       "shotgun",
       "carbine",
-      "marker",
     ];
     this.operator = await this.loader.loadAsync(
       new URL("assets/operator/scene.gltf", document.baseURI).href,

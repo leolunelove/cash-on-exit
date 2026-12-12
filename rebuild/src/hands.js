@@ -110,9 +110,7 @@ export class Hands {
       d = Math.min(a + b - 0.005, Math.max(0.03, dir.length()));
     dir.normalize();
     const pole = new THREE.Vector3(side === "l" ? 0.5 : -0.5, -0.5, 0.2)
-        .applyQuaternion(
-          this.root.parent.getWorldQuaternion(new THREE.Quaternion()),
-        )
+        .applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion()))
         .add(shoulder),
       bend = pole.sub(shoulder);
     bend.addScaledVector(dir, -bend.dot(dir)).normalize();

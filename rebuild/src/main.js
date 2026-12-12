@@ -1,3 +1,5 @@
+import { Match, roster } from "./match.js";
+import { Impacts, visibleHit } from "./impacts.js";
 import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
@@ -102,11 +104,10 @@ let weapon,
   buffered = 0,
   ambientTime = 0,
   hitTime = 0,
-  paintWiping = false,
   respawnTime = 0;
 let captureWarned = false;
 const ray = new THREE.Raycaster(),
-  impacts = [];
+  impacts = new Impacts(scene);
 const light = new THREE.SpotLight("#f3eee3", 6, 18, 0.46, 0.8, 1.8);
 light.position.set(0.12, -0.07, -0.1);
 light.target.position.set(0, -0.06, -5);
@@ -115,9 +116,7 @@ light.shadow.mapSize.set(512, 512);
 light.shadow.bias = -0.001;
 camera.add(light, light.target);
 const names = {
-  paintball: "PAINTBALL / FORCE ON FORCE",
-  airsoft: "AIRSOFT / GUN GAME",
-  killhouse: "KILL HOUSE / CONTAINMENT",
+  bots: "BOT MATCH / FREE FOR ALL",
   zombies: "CLASSIC ZOMBIES / BLACKOUT",
 };
 function resize() {
@@ -211,20 +210,17 @@ function fade(action) {
 }
 function reset() {
   sound.stopCharacters();
+  scene.fog.color.set("#687780");
+  scene.fog.density = 0.008;
   distractions.clear();
   actors.clear();
   world.clear();
-  for (const impact of impacts) {
-    impact.geometry.dispose();
-    impact.material.dispose();
-  }
-  impacts.length = 0;
+  impacts.reset();
   buffered = 0;
-  paintWiping = false;
-  sensor.uniforms.uPulse.value = sensor.uniforms.uHurt.value = 0;
-  document.querySelector("#paint").classList.remove("smear");
   respawnTime = 0;
-  document.querySelector("#paint").innerHTML = "";
+  game.match = null;
+  ambientTime = 1.5;
+  sensor.uniforms.uPulse.value = sensor.uniforms.uHurt.value = 0;
   game.recordTime = 0;
   game.failure = null;
   game.spawnPending = 0;
@@ -297,23 +293,26 @@ function depart() {
   });
 }
 function startTraining(mode) {
+  if (!Object.hasOwn(names, mode)) return;
   close();
   fade(() => {
     reset();
     game.session.begin(JOBS[1], mode);
     game.session.phase = "training";
     game.trainingName = names[mode];
-    actors.practiceWeapon = mode === "paintball" ? "marker" : "carbine";
+    if (mode === "bots") game.match = new Match();
     game.wave = 0;
     game.nextWave = 3;
     game.points = 0;
-    game.platform = 0;
+
     game.trainingTime = 0;
     player.place(world.arena(mode));
+    scene.fog.color.set(mode === "zombies" ? "#354747" : "#566667");
+    scene.fog.density = mode === "zombies" ? 0.049 : 0.017;
     distractions.stock("arena");
     game.exerciseEntry = player.pos.clone();
     light.visible = true;
-    weapon.equip(mode === "paintball" ? "marker" : "pistol");
+    weapon.equip(mode === "bots" ? "carbine" : "pistol");
     weapon.drawn = true;
     game.session.ready = true;
     sound.gear("catch");
@@ -356,7 +355,7 @@ function station(page) {
 function action(a) {
   if (transitioning) return;
   sound.start();
-  if (a === "training") open("training");
+
   if (a === "enter") {
     close();
   }
@@ -384,12 +383,7 @@ function action(a) {
     game.controlsFrom = ui.page;
     open("controls");
   }
-  if (a === "back")
-    open(
-      ui.page === "training" || game.controlsFrom === "start"
-        ? "start"
-        : "pause",
-    );
+  if (a === "back") open(game.controlsFrom === "start" ? "start" : "pause");
   if (a === "talk-next") {
     if (weapon.drawn) ui.toast("Holster your weapon to continue.", 2);
     else if (game.utterance && !game.utterance.finished) {
@@ -478,22 +472,22 @@ function objective() {
         Math.min(100, Math.floor((s.extraction / 2) * 100)) +
         "%";
   } else if (s.phase === "training") {
-    text =
-      game.wave === 0 && ["killhouse", "zombies"].includes(s.mode)
-        ? "Preparing the first release"
-        : s.mode === "paintball"
-          ? `Confirmed eliminations · ${s.kills} / 12`
-          : s.mode === "airsoft"
-            ? `Weapon platform · ${game.platform + 1} / 3`
-            : `Release ${game.wave} · ${actors.list.filter((a) => !a.dead).length} active`;
-    hint =
-      s.mode === "zombies"
-        ? "HOLD E AT BOARDS TO REBUILD"
-        : s.mode === "paintball"
-          ? "V WIPES THE VISOR"
-          : s.mode === "airsoft"
-            ? "CONFIRMED ELIMINATIONS ADVANCE YOUR PLATFORM"
-            : "1 PISTOL · 2 SHOTGUN · 3 CARBINE";
+    if (s.mode === "bots") {
+      const [leader, score] = game.match.table.filter(([n]) => n !== "You")[0];
+      text = "You " + s.kills + "   /   " + leader + " " + score;
+      hint = "First to " + game.match.limit + "   ·   1 2 3  Switch";
+    } else {
+      const count = actors.list.filter((a) => !a.dead).length;
+      text =
+        game.wave === 0
+          ? "Listen at the windows"
+          : "Wave " +
+            game.wave +
+            "   /   " +
+            (count + game.spawnPending) +
+            " left";
+      hint = "Hold E at boards to rebuild";
+    }
   }
   if (destination) {
     const dx = destination.x - player.pos.x,
@@ -516,7 +510,7 @@ function objective() {
   if (
     game.interaction ||
     weapon.reach ||
-    (s.phase === "training" && game.trainingTime > 7)
+    (s.mode === "zombies" && game.trainingTime > 7)
   )
     hint = "";
   return { label, text, hint };
@@ -722,34 +716,19 @@ function use() {
   game.interaction = offer();
   if (game.interaction && !game.interaction.hold) game.interaction.use();
 }
-function splat() {
-  if (paintWiping) return;
-  const element = document.createElement("i");
-  element.className = "splat";
-  const size = 90 + Math.random() * 180;
-  element.style.cssText = `left:${15 + Math.random() * 60}%;top:${10 + Math.random() * 65}%;width:${size}px;height:${size * 0.9}px;--rotation:${Math.random() * 360}deg;--paint:${["#c7a43a", "#768e3a", "#b7703d"][Math.floor(Math.random() * 3)]}`;
-  const parent = document.querySelector("#paint");
-  parent.append(element);
-  while (parent.children.length > 8) parent.firstChild.remove();
-}
-function wipe() {
-  if (
-    game.session.mode !== "paintball" ||
-    paintWiping ||
-    ui.open ||
-    distractions.occupied
-  )
+function score(name, victim) {
+  const match = game.match;
+  if (!match || match.winner) return;
+  match.point(name);
+  if (match.winner) {
+    open("drill-end");
     return;
-  if (
-    !weapon.interact("wipe", null, () => {
-      document.querySelector("#paint").classList.add("smear");
-      sound.noise(0.48, 0.14, 700);
-    })
-  )
-    return;
-  paintWiping = true;
-  trigger = aim = false;
-  buffered = 0;
+  }
+  if (name === "You")
+    ui.toast(
+      victim + " down   /   " + game.session.kills + " of " + match.limit,
+      1.25,
+    );
 }
 function shoot(held = false) {
   if (weapon.reach || weapon.swapTo) return;
@@ -765,7 +744,6 @@ function shoot(held = false) {
     s.dead ||
     (!["inside", "training"].includes(s.phase) &&
       !(s.phase === "entry" && game.briefed)) ||
-    paintWiping ||
     (held && !weapon.mag.weapon.auto)
   )
     return;
@@ -783,6 +761,7 @@ function shoot(held = false) {
       buffered = 0.11;
     return;
   }
+  hudTime = 0.1;
   buffered = 0;
   player.bump(
     { pistol: 0.43, carbine: 0.37, shotgun: 0.91, marker: 0.075 }[weapon.id],
@@ -795,6 +774,10 @@ function shoot(held = false) {
         : 0.52;
   actors.noise(weapon.id, player.pos);
   camera.getWorldDirection(player.forward);
+  const force = { pistol: 1, shotgun: 0.44, carbine: 0.78 }[weapon.id];
+  let confirmed = false,
+    scuff = false;
+  world.root.updateMatrixWorld(true);
   for (let i = 0; i < (weapon.mag.weapon.pellets ?? 1); i++) {
     const direction = player.forward.clone(),
       spread = (weapon.mag.weapon.spread ?? 0.007) * (aim ? 0.45 : 1);
@@ -802,8 +785,12 @@ function shoot(held = false) {
     direction.y += (Math.random() - 0.5) * spread;
     direction.normalize();
     ray.set(camera.position, direction);
-    const geometryHit = ray.intersectObjects(world.root.children, true)[0],
-      personHit = actors.rayHit(camera.position, direction);
+    const geometryHit = visibleHit(ray, world),
+      personHit = actors.rayHit(
+        camera.position,
+        direction,
+        geometryHit?.distance,
+      );
     if (
       personHit &&
       (!geometryHit || personHit.distance < geometryHit.distance)
@@ -815,10 +802,16 @@ function shoot(held = false) {
         weapon.mag.weapon.damage * personHit.multiplier,
         personHit.point,
         direction,
+        personHit.zone,
+        force,
       );
       hitTime = 0.13;
       document.querySelector("#crosshair").classList.add("hit");
-      sound.hit();
+      if (!confirmed) {
+        sound.hit();
+        sound.surface("body", personHit.point);
+        confirmed = true;
+      }
       if (a.dead && wasAlive) {
         if (a.kind === "civilian" || a.kind === "contact") {
           s.dead = true;
@@ -828,53 +821,23 @@ function shoot(held = false) {
         }
         s.kills++;
         game.points += 50;
-        if (s.mode === "paintball" || s.mode === "airsoft") {
-          if (s.mode === "airsoft") {
-            game.platform++;
-            if (game.platform >= 3) {
-              open("drill-end");
-              return;
-            }
-            weapon.swap(["pistol", "shotgun", "carbine"][game.platform]);
-            weapon.drawn = true;
-            ui.toast("Next  /  " + WEAPONS[weapon.swapTo].name);
-          }
-          if (s.kills >= 12) {
-            open("drill-end");
-            return;
-          }
+        if (s.mode === "bots") {
           a.respawn = 2.5;
+          score("You", a.name);
+          if (game.match.winner) return;
         }
       }
     } else if (geometryHit) {
-      const impact = new THREE.Mesh(
-        new THREE.CircleGeometry(s.mode === "paintball" ? 0.12 : 0.018, 8),
-        new THREE.MeshBasicMaterial({
-          color: s.mode === "paintball" ? "#b6a23c" : "#1c211d",
-          transparent: true,
-          opacity: 0.8,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -3,
-        }),
+      impacts.strike(
+        geometryHit,
+        direction,
+        force,
+        world,
+        distractions,
+        sound,
+        !scuff,
       );
-      impact.position
-        .copy(geometryHit.point)
-        .addScaledVector(geometryHit.face.normal, 0.002);
-      impact.quaternion.setFromUnitVectors(
-        new THREE.Vector3(0, 0, 1),
-        geometryHit.face.normal
-          .clone()
-          .transformDirection(geometryHit.object.matrixWorld),
-      );
-      world.root.add(impact);
-      impacts.push(impact);
-      if (impacts.length > 60) {
-        const m = impacts.shift();
-        m.removeFromParent();
-        m.geometry.dispose();
-        m.material.dispose();
-      }
+      scuff = true;
     }
   }
 }
@@ -889,11 +852,17 @@ function onAttack(actor, damage) {
     150,
   );
   sound.hit();
-  if (s.mode === "paintball") splat();
+
   if (s.dead) {
-    if (s.mode === "paintball" || s.mode === "airsoft") {
+    if (s.mode === "bots") {
       respawnTime = 2;
-      ui.toast("Marked out. Redeploying…", 2);
+      game.match.deaths++;
+      score(actor.name, "You");
+      if (!game.match.winner)
+        ui.toast(actor.name + " got you   /   Returning in 2", 2);
+      trigger = aim = false;
+      buffered = 0;
+      weapon.holster();
     } else {
       game.failure =
         s.mode === "contracts"
@@ -906,55 +875,38 @@ function onAttack(actor, damage) {
 function training(dt) {
   const s = game.session;
   game.trainingTime += dt;
-  if (respawnTime > 0) {
-    respawnTime -= dt;
-    if (respawnTime <= 0) {
-      s.hp = 100;
-      s.dead = false;
-      player.place({ spawn: new THREE.Vector3(0, 0, 5.5) });
-      distractions.clearHeld();
-      trigger = aim = false;
-      buffered = 0;
-      weapon.equip(
-        s.mode === "airsoft"
-          ? ["pistol", "shotgun", "carbine"][game.platform]
-          : weapon.id,
-      );
-      weapon.drawn = true;
-      document.querySelector("#paint").innerHTML = "";
-    }
-    return;
-  }
-  if (s.mode === "paintball" || s.mode === "airsoft") {
-    if (!actors.list.length && game.trainingTime > 2) {
-      world.spawns.forEach((p, i) =>
-        actors.add(
-          "bot",
-          p.clone(),
-          "Trainee " + (i + 1),
-          ["worker", "female", "resident"][i % 3],
-        ),
-      );
-    }
-    for (const a of actors.list) {
-      if (a.dead && a.respawn) {
-        a.respawn -= dt;
-        if (a.respawn <= 0) {
-          const at =
-              world.spawns[
-                Math.floor(Math.random() * world.spawns.length)
-              ].clone(),
-            index = actors.list.indexOf(a);
-          actors.list.splice(index, 1);
-          actors.dispose(a);
-          actors.add(
-            "bot",
-            at,
-            "Trainee",
-            Math.random() < 0.5 ? "female" : "resident",
-          );
-        }
+  if (s.mode === "bots") {
+    const match = game.match;
+    if (match.winner) return;
+    const alive = () => actors.list.filter((a) => !a.dead).map((a) => a.pos);
+    if (respawnTime > 0) {
+      respawnTime -= dt;
+      if (respawnTime <= 0) {
+        s.hp = 100;
+        s.dead = false;
+        const spawn = match.spawn(world, alive());
+        player.place({ spawn, yaw: Math.atan2(spawn.x, spawn.z) });
+        distractions.clearHeld();
+        trigger = aim = false;
+        buffered = 0;
+        weapon.equip(weapon.id);
+        weapon.drawn = true;
       }
+    }
+    const add = (name, pos) =>
+      actors.add(
+        "bot",
+        pos,
+        name,
+        ["worker", "female", "resident", "contact"][roster.indexOf(name) - 1],
+      );
+    if (!actors.list.length)
+      roster.slice(1).forEach((name, i) => add(name, world.spawns[i].clone()));
+    for (const a of [...actors.list]) {
+      if (!a.dead || (a.respawn -= dt) > 0) continue;
+      actors.list.splice(actors.list.indexOf(a), 1);
+      actors.dispose(a);
+      add(a.name, match.spawn(world, [...alive(), player.pos]));
     }
     return;
   }
@@ -962,38 +914,29 @@ function training(dt) {
   if (!active.length && !(game.spawnPending > 0)) {
     game.nextWave -= dt;
     if (game.nextWave <= 0) {
-      if (game.wave >= 10 && s.mode === "killhouse") {
-        open("drill-end");
-        return;
-      }
       game.wave++;
       game.repairsThisWave = 0;
       game.nextWave = 5;
       const n = Math.min(3 + game.wave, 9);
       for (const a of actors.list) actors.dispose(a);
       actors.list = [];
-      if (s.mode === "zombies") {
-        game.spawnPending = n;
-        game.spawnTimer = 0.8;
-      } else
-        for (let i = 0; i < n; i++)
-          actors.add(
-            "infected",
-            world.spawns[i % 3]
-              .clone()
-              .add(
-                new THREE.Vector3((i % 2) * 0.3, 0, Math.floor(i / 3) * 0.3),
-              ),
-            "Infected",
-            ["worker", "female", "resident"][i % 3],
-          );
-      ui.toast("RELEASE " + game.wave + " / " + n + " CONTACTS", 3);
-      if (s.mode === "killhouse") {
-        // A fixed entry buzzer draws the release into the arena, never to live player coordinates.
-        actors.noise("release", game.exerciseEntry);
-        sound.tone(160, 0.32, 0.1, "triangle", 95);
-      }
+      game.spawnPending = n;
+      game.spawnTimer = 0.8;
+      ui.toast("WAVE " + game.wave, 2);
+      if (game.wave > 1)
+        weapon.mag.reserve = Math.min(
+          weapon.mag.weapon.reserve,
+          weapon.mag.reserve + weapon.mag.weapon.capacity,
+        );
     }
+  }
+  if (s.mode === "zombies") {
+    for (const a of active)
+      if (a.awareness?.state === "idle") {
+        a.awareness.state = "investigate";
+        a.awareness.remaining = 22;
+        a.awareness.target = game.exerciseEntry.clone();
+      }
   }
   if (s.mode === "zombies" && game.spawnPending > 0) {
     game.spawnTimer -= dt;
@@ -1003,17 +946,23 @@ function training(dt) {
         board = w.boards.find((b) => b.visible);
       if (board) {
         board.visible = false;
+        sound.surface("wood", board.position);
         sound.latch();
       } else {
         game.spawnPending--;
-        actors.add(
+        const entrant = actors.add(
           "infected",
           new THREE.Vector3(w.x, 0, -5.7),
           "Infected worker",
           ["worker", "female", "resident"][game.spawnPending % 3],
         );
-        actors.noise("release", game.exerciseEntry);
-        sound.tone(160, 0.14, 0.035, "triangle", 95);
+        // The breach gives a first destination even across several sound-occluding walls.
+        const brain = entrant.awareness;
+        brain.state = "investigate";
+        brain.target = game.exerciseEntry.clone();
+        brain.remaining = 26;
+        entrant.speed = 1.08 + Math.min(0.64, game.wave * 0.065);
+        sound.creature("call", entrant, true);
       }
       game.nextWave = 5;
     }
@@ -1038,6 +987,28 @@ function training(dt) {
     }
   } else for (const w of world.windows) w.progress = 0;
 }
+function ambience(dt, s) {
+  if (s.mode === "bots" || s.phase === "safehouse") return;
+  const t = game.recordTime;
+  for (const [i, lamp] of world.lights.entries()) {
+    if (lamp.broken || !lamp.tube) continue;
+    if (lamp.position.z > 0 && s.mode === "contracts") continue;
+    const slow = 0.5 + 0.5 * Math.sin(t * 1.17 + i * 7.2);
+    const dip = player.reduced
+      ? 0
+      : Math.pow(slow, 19) * (0.42 + 0.16 * Math.sin(t * 12.7));
+    const gain = (s.mode === "zombies" ? 0.86 : 0.74) * (1 - dip);
+    lamp.intensity = lamp.powerLevel * gain;
+    lamp.tube.material.emissiveIntensity = 2 * gain;
+  }
+  ambientTime -= dt;
+  if (ambientTime > 0) return;
+  ambientTime = 5 + Math.random() * 5.5;
+  const source = player.pos
+    .clone()
+    .add(new THREE.Vector3(Math.random() < 0.5 ? -2.8 : 2.8, 2.4, -2));
+  sound.unease(source, s.phase === "arrival" || s.phase === "contact");
+}
 function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(0.16, (now - last) / 1000);
@@ -1059,7 +1030,8 @@ function tick(now) {
   distractions.update(paused ? 0 : dt, player.pos, { paused });
   sound.listen(player.pos, player.viewYaw, paused);
   if (!paused) {
-    world.update(dt, player.pos);
+    world.update(dt, player.pos, actors.list);
+    impacts.update(dt, world, sound);
     if (s.phase === "arrival" && s.ready && player.pos.z < 5.5)
       s.phase = "contact";
     if (s.phase === "entry" && player.pos.z < -0.3) {
@@ -1108,6 +1080,8 @@ function tick(now) {
       drawn: weapon.drawn,
       mode: s.mode,
       onAttack,
+      playerAlive: !s.dead,
+      onScore: score,
     });
     game.interaction = offer();
     if (
@@ -1144,11 +1118,7 @@ function tick(now) {
         player.pos,
       );
     }
-    ambientTime -= dt;
-    if (s.phase === "inside" && s.job.id === "debt" && ambientTime <= 0) {
-      ambientTime = 10 + Math.random() * 8;
-      sound.noise(0.25, 0.025, 220);
-    }
+    ambience(dt, s);
   }
   weapon.root.visible = !distractions.occupied;
   let wall = 0;
@@ -1175,12 +1145,6 @@ function tick(now) {
     lean: player.lean,
     phase: s.phase,
   });
-  if (paintWiping && !weapon.reach) {
-    const paint = document.querySelector("#paint");
-    paint.innerHTML = "";
-    paint.classList.remove("smear");
-    paintWiping = false;
-  }
   hitTime -= dt;
   if (hitTime <= 0)
     document.querySelector("#crosshair").classList.remove("hit");
@@ -1254,7 +1218,7 @@ addEventListener("keydown", (e) => {
     e.preventDefault();
   if (e.code === "Escape" && !e.repeat) {
     e.preventDefault();
-    if (ui.page === "controls" || ui.page === "training") action("back");
+    if (ui.page === "controls") action("back");
     else if (
       ui.open &&
       !["start", "settled", "failed", "drill-end"].includes(ui.page)
@@ -1305,12 +1269,12 @@ addEventListener("keydown", (e) => {
     }
   }
   if (e.code === "KeyF" && !e.repeat) light.visible = !light.visible;
-  if (e.code === "KeyV" && !e.repeat) wipe();
+
   if (
     /^Digit[1-3]$/.test(e.code) &&
     !e.repeat &&
     !distractions.occupied &&
-    ["killhouse", "zombies"].includes(game.session.mode)
+    ["bots", "zombies"].includes(game.session.mode)
   ) {
     buffered = 0;
     trigger = false;
@@ -1337,6 +1301,8 @@ export async function launch(menu, audio, choice) {
   library.progress = (p) => ui.progress(p);
   await Promise.all([library.load(), library.surfaces()]);
   weapon = new Weapon(camera, library, sound);
+  weapon.onEject = (kind, origin) =>
+    impacts.eject(kind, origin, camera.quaternion);
   actors = new Actors(scene, library, world, sound);
   distractions = new Distractions(
     world,
@@ -1360,7 +1326,7 @@ export async function launch(menu, audio, choice) {
     wave: 0,
     nextWave: 3,
     points: 0,
-    platform: 0,
+
     trainingName: "",
     spawnPending: 0,
     spawnTimer: 0,

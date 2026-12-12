@@ -48,7 +48,11 @@ export class Player {
     this.update(0.001, new Set(), true);
   }
   bump(amount) {
-    if (!this.reduced) this.impact.v += amount;
+    if (!this.reduced) {
+      this.impact.v += amount * 1.21;
+      this.bank.v += amount * 0.38;
+      this.suspension.v -= amount * 0.105;
+    }
   }
   // Only bend the camera toward a live interaction. Look input stays independent.
   reach(action) {

@@ -29,23 +29,23 @@ export const envelope = (t, start, inEnd, outStart, end) =>
   smooth(t, start, inEnd) * (1 - smooth(t, outStart, end));
 export const profiles = {
   pistol: {
-    rise: 0.043,
-    push: 0.019,
+    rise: 0.079,
+    push: 0.035,
     rate: 37,
     settle: 23,
     mass: 1,
     bank: 0.018,
   },
   shotgun: {
-    rise: 0.158,
-    push: 0.073,
+    rise: 0.184,
+    push: 0.083,
     rate: 24,
     settle: 11,
     mass: 1.48,
     bank: -0.053,
   },
   carbine: {
-    rise: 0.061,
+    rise: 0.071,
     push: 0.034,
     rate: 35,
     settle: 18,
@@ -109,6 +109,9 @@ export class Handling {
     this.profile = profiles[id];
     const { rate, settle } = this.profile;
     this.kick = new Spring(rate, settle);
+    this.follow = new Spring(18, 13);
+    this.roll = new Spring(27, 18);
+    this.round = 0;
     this.turn.reset();
     this.pitch.reset();
     this.heave.reset();
@@ -122,6 +125,8 @@ export class Handling {
   }
   impulse() {
     const { rate, settle } = this.profile;
+    this.follow.v += 18;
+    this.roll.v += Math.sin(++this.round * 2.4) * 19;
     const t = Math.atan(rate / settle) / rate;
     this.kick.v += (rate * Math.exp(settle * t)) / Math.sin(rate * t);
   }
@@ -177,6 +182,8 @@ export class Handling {
       push,
       breath,
       pulse,
+      follow: this.follow.step(dt) * strength,
+      roll: this.roll.step(dt) * strength,
       sway: Math.sin(phase) * 0.009 * stride,
       bob: -Math.cos(phase * 2 - 0.62) * 0.005 * stride,
     };

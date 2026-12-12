@@ -202,3 +202,70 @@ export function reportPCM(kind, rate = 22050) {
   }
   return out;
 }
+
+// Short reflections and material resonances share the spatial character bus.
+export function contactPCM(kind, seed = 71, rate = 22050) {
+  const [length, freq, bright, pitch] = {
+    wood: [0.32, 173, 0.54, 440],
+    metal: [0.58, 895, 0.76, 2140],
+    body: [0.22, 89, 0.19, 125],
+    plaster: [0.24, 370, 0.89, 1210],
+    case: [0.32, 2400, 0.62, 3910],
+    bot: [0.31, 116, 0.94, 187],
+  }[kind];
+  const out = new Float32Array(Math.ceil(rate * length)),
+    rand = random(seed);
+  const steel = kind === "metal" || kind === "case";
+  let lp = 0,
+    phase = 0;
+  const shift = 0.94 + rand() * 0.12;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate,
+      u = t / length,
+      n = rand() * 2 - 1;
+    lp += (n - lp) * 0.17;
+    phase +=
+      (TAU * freq * shift * (steel ? 1 : 1 + 0.8 * Math.exp(-t * 82))) / rate;
+    const ring =
+      (Math.sin(phase) + 0.42 * Math.sin(TAU * t * pitch * shift)) *
+      Math.exp(-u * (steel ? 6 : 16));
+    const grit = (lp * 1.8 + bright * n) * Math.exp(-u * 11);
+    let y = ring * (steel ? 0.32 : 0.52) + grit;
+    if (kind === "case" && t > 0.105)
+      y += 0.32 * out[i - Math.round(0.105 * rate)];
+    if (t > 0.047) y += 0.18 * out[i - Math.round(0.047 * rate)];
+    out[i] = Math.tanh(y * 1.55) * Math.min(1, (out.length - i) / 175);
+  }
+  return out;
+}
+export function roomPCM(seed, rate = 22050) {
+  const rand = random(seed),
+    out = new Float32Array(rate * 4);
+  const hz = 44 + rand() * 16;
+  let low = 0,
+    hiss = 0,
+    phase = 0;
+  const spacing = 0.33 + rand() * 0.2;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate,
+      air = rand() * 2 - 1;
+    low += (air - low) * 0.023;
+    hiss += (air - hiss) * 0.27;
+    phase += (TAU * (hz + Math.sin(t * 2) * 2)) / rate;
+    const wind =
+      Math.sin((t * Math.PI) / 4) ** 2 *
+      (Math.sin(phase) * 0.29 + Math.sin(phase * 1.027) * 0.27 + low * 0.85);
+    const tick = t - 1.14,
+      beat = tick % spacing;
+    const footsteps =
+      tick > 0 && tick < spacing * 3
+        ? (low * 2.3 + Math.sin(t * 440) * 0.4) * Math.exp(-beat * 24)
+        : 0;
+    const hinge =
+      (hiss * 0.27 + Math.sin(phase * 6 + 0.6 * Math.sin(t * 16)) * 0.1) *
+      Math.exp(-((t - 2.85) ** 2) * 10);
+    out[i] =
+      Math.tanh(wind + footsteps + hinge) * Math.min(1, (out.length - i) / 200);
+  }
+  return out;
+}

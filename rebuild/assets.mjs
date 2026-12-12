@@ -7,7 +7,6 @@ export const assets = {
   "models/motion.glb": "people/field-04/motion.glb",
   "models/shotgun.glb": "weapons/shotgun.glb",
   "models/carbine.glb": "weapons/m4a1.glb",
-  "models/marker.glb": "weapons/paintball.glb",
   "fonts/OFL.txt": "fonts/OFL-BarlowCondensed.txt",
 };
 for (const name of [

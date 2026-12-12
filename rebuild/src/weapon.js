@@ -230,7 +230,7 @@ export class Weapon {
     if (interrupt && this.lastSupport) this.recover = 0.145;
 
     this.muzzle.position.set(0, 0.045, this.id === "pistol" ? -0.13 : -0.9);
-    this.muzzle.intensity = this.id === "marker" ? 0 : 3.5;
+    this.muzzle.intensity = this.id === "shotgun" ? 6.4 : 4.6;
     this.sound.shot(this.id);
     return true;
   }
@@ -317,6 +317,16 @@ export class Weapon {
         });
       }
     }
+    const clink = this.id === "shotgun" ? 0.235 : 0.035;
+    if (prior < clink && this.shotAge >= clink)
+      this.onEject?.(
+        this.id,
+        this.root.localToWorld(
+          this.id === "pistol"
+            ? v(0.016, 0.04, -0.015)
+            : v(0.036, -0.013, -0.38),
+        ),
+      );
     if (this.id === "shotgun") {
       if (prior < 0.19 && this.shotAge >= 0.19) this.sound.gear?.("release");
       if (prior < 0.43 && this.shotAge >= 0.43) this.sound.gear?.("catch");
@@ -344,13 +354,14 @@ export class Weapon {
     const ready = this.drawn && !reload && !a && !this.swapTo;
     this.motion.stride += speed * dt * 4.55;
     const m = this.motion;
-    const { lag, lift, push, breath, pulse, sway, bob } = m.update(dt, {
-      ...opts,
-      phase: stride ?? m.stride,
-      aim: aim && ready,
-      run: speed > 2.35 && ready,
-      wall: ready ? wall : 0,
-    });
+    const { lag, lift, push, breath, pulse, sway, bob, follow, roll } =
+      m.update(dt, {
+        ...opts,
+        phase: stride ?? m.stride,
+        aim: aim && ready,
+        run: speed > 2.35 && ready,
+        wall: ready ? wall : 0,
+      });
     const f = m.focus * (marker ? 0.13 : 1),
       kick = m.profile;
     const relaxed =
@@ -372,6 +383,7 @@ export class Weapon {
     const raised = m.clearance * (1 - tilt);
     this.root.position.set(
       base.x * (1 - f) +
+        roll * 0.008 +
         lag +
         sway +
         dip * 0.09 +
@@ -391,14 +403,14 @@ export class Weapon {
         0.025 * raised,
       (pistol ? -0.345 - 0.065 * f : this.id === "shotgun" ? -0.024 : -0.034) -
         0.022 * f +
-        kick.push * pulse +
+        kick.push * (pulse + 0.45 * follow) +
         push +
         0.052 * raised +
         0.035 * m.run +
         0.042 * dip,
     );
     this.root.rotation.set(
-      kick.rise * pulse +
+      kick.rise * (pulse + 0.34 * follow) +
         breath +
         lift * 0.82 -
         0.65 * dip -
@@ -408,12 +420,14 @@ export class Weapon {
         0.72 * raised +
         0.017 * comingUp,
       lag * 1.8 +
+        roll * 0.022 +
         (pistol ? 0.035 : 0.078) * (1 - f) +
         sway * 0.5 +
         0.34 * m.run +
         0.185 * tilt +
         0.21 * raised,
-      kick.bank * pulse -
+      kick.bank * pulse +
+        roll * 0.038 -
         lean * 0.08 -
         0.038 * m.cant -
         sway * 1.2 -
@@ -467,7 +481,7 @@ export class Weapon {
     right.position.set(0.22, -0.41, -0.32);
     left.rotation.set(0, 0, 0);
     right.rotation.set(0, 0, 0);
-    let grip = 0.8;
+    let grip = clamp(0.73 + 0.23 * pulse + 0.16 * follow, 0.62, 1);
     if (!pistol && this.grips?.[1]) {
       right.position
         .copy(at(this.grips[1]))
@@ -482,7 +496,12 @@ export class Weapon {
           shotgun ? 0.102 + pump : 0.045,
         ).applyQuaternion(this.root.quaternion),
       );
-      left.rotation.set(0.09, -0.04, marker ? -0.7 : 0.18);
+      left.rotation.set(
+        0.09 - 0.14 * follow - (shotgun ? pump * 1.7 : 0),
+        -0.04,
+        marker ? -0.7 : 0.18 + roll * 0.11,
+      );
+      right.rotateX(-0.095 * follow);
       left.quaternion.premultiply(this.root.quaternion);
       if (pose.palm || this.recover > 0) {
         const t = pose.palm || this.recover / 0.145;
@@ -582,6 +601,10 @@ export class Weapon {
     }
     this.photoHands.pose(this.palms);
     this.photoHands.fingerGrip("l", grip);
+    if (!a)
+      this.photoHands.trigger(
+        envelope(this.shotAge, -0.014, 0.015, 0.047, 0.12),
+      );
     if (a?.kind === "case")
       this.photoHands.fingerGrip("r", smooth(a.time, 0.6, 0.745));
   }

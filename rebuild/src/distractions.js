@@ -180,6 +180,27 @@ export class Distractions {
     this.held = null;
     this.sound.noise(0.11, 0.045, 1200);
   }
+  strike(object, point, direction) {
+    const item = this.items.find(
+      (i) => i.mesh === object && ["loose", "flying"].includes(i.state),
+    );
+    if (!item) return false;
+    this.sound.distraction?.(item.kind, 8, point);
+    if (item.kind === "bottle") {
+      this.break(item, { position: point });
+      this.emit("glass", point);
+    } else {
+      const velocity = direction
+        .clone()
+        .multiplyScalar(item.kind === "can" ? 6.8 : 4.2);
+      velocity.y = Math.max(1.6, velocity.y + 2.2);
+      item.body = launchBody(item.kind, item.mesh.position, velocity);
+      item.body.spin.multiplyScalar(2);
+      item.state = "flying";
+      this.emit(THROWABLES[item.kind].noise, point);
+    }
+    return true;
+  }
   break(item, hit) {
     item.state = "broken";
     item.mesh.visible = false;
@@ -188,6 +209,7 @@ export class Distractions {
         new THREE.TetrahedronGeometry(0.009 + (i % 4) * 0.004),
         this.art.materials.glass,
       );
+      mesh.raycast = () => {};
       mesh.scale.set(1, 0.2, 1.6);
       mesh.position.copy(hit.position);
       const angle = i * 2.399;

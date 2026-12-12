@@ -1,3 +1,4 @@
+import { createBody, settleBody } from "./dynamics.js";
 import * as THREE from "three";
 import { clamp, damp, angleDelta } from "./math.js";
 
@@ -139,7 +140,28 @@ export function reactionPose(a, dt) {
       forward,
       Math.sin(a.phase * 2.15 + a.id) * 0.025,
     );
-    rotateBoneWorld(a.bones.get("spine_01"), right, 0.055);
+    const reach = a.lunge ?? 0,
+      side = a.id % 2 ? "r" : "l";
+    const breath = 0.5 + 0.5 * Math.cos(a.phase * 3.2 + a.id);
+    rotateBoneWorld(a.bones.get("spine_01"), right, 0.085 + 0.13 * reach);
+    if (!a.swing) {
+      rotateBoneWorld(
+        a.bones.get("upperarm_" + side),
+        right,
+        -0.13 - reach * (0.5 + breath * 0.39),
+      );
+      rotateBoneWorld(
+        a.bones.get("lowerarm_" + side),
+        right,
+        -0.24 - reach * 0.44,
+      );
+      rotateBoneWorld(a.bones.get("hand_" + side), right, 0.22 * breath);
+      rotateBoneWorld(
+        a.bones.get("spine_03"),
+        forward,
+        (side === "r" ? 1 : -1) * (0.04 + reach * 0.09),
+      );
+    }
     const tic = a.tic > 0 ? Math.sin(Math.PI * Math.min(1, a.tic / 0.42)) : 0;
     rotateBoneWorld(
       a.bones.get("neck_01"),
@@ -166,23 +188,6 @@ export function reactionPose(a, dt) {
         Math.sin(a.phase * 1.8) * a.speech.accent * 0.018,
       );
   }
-  if (a.impact) {
-    a.impact.time += dt;
-    const t = a.impact.time,
-      envelope = Math.sin(Math.min(1, t / 0.36) * Math.PI) * Math.exp(-t * 3);
-    rotateBoneWorld(
-      a.bones.get("spine_02"),
-      right,
-      a.impact.forward * envelope * 0.34,
-    );
-    rotateBoneWorld(
-      a.bones.get("spine_03"),
-      forward,
-      -a.impact.side * envelope * 0.22,
-    );
-    rotateBoneWorld(a.head, right, (a.impact.head ? -0.31 : -0.1) * envelope);
-    if (t > 0.7) a.impact = null;
-  }
   if (a.swing)
     rotateBoneWorld(
       a.bones.get("spine_02"),
@@ -191,66 +196,13 @@ export function reactionPose(a, dt) {
     );
 }
 
-export function beginCollapse(a, direction) {
+export function beginCollapse(a, direction, world, point, force) {
   if (!a.visual) return;
-  a.collapse = {
-    time: 0,
-    side:
-      direction.x * Math.cos(a.root.rotation.y) -
-        direction.z * Math.sin(a.root.rotation.y) <
-      0
-        ? -1
-        : 1,
-    baseY: a.visual.position.y,
-  };
-  a.finalPose = new Map(
-    [...a.bones].map(([name, bone]) => [name, bone.quaternion.clone()]),
-  );
-  a.mixer.stopAllAction();
-  const rest =
-    a.clips[a.variant === "female" ? "femaleIdle" : "idle"] ?? a.clips.idle;
-  rest?.reset().play();
-  a.mixer.update(0);
-  a.relaxedPose = new Map(
-    [...a.bones].map(([name, bone]) => [name, bone.quaternion.clone()]),
-  );
-  for (const action of Object.values(a.clips)) action.paused = true;
+  a.collapse = { time: 0, body: createBody(a, world, point, direction, force) };
+  if (a.gear) a.gear.visible = false;
 }
-
 export function collapsePose(a, dt) {
-  if (!a.collapse || !a.visual || a.collapse.time > 2.1) return;
-  const c = a.collapse;
-  c.time += dt;
-  const t = c.time,
-    buckle = Math.min(1, t / 0.4),
-    fall = THREE.MathUtils.smoothstep(t, 0.2, 1.25);
-  for (const [name, rotation] of a.finalPose)
-    a.bones
-      .get(name)
-      .quaternion.copy(rotation)
-      .slerp(a.relaxedPose.get(name) ?? rotation, fall);
-  a.visual.rotation.z = -c.side * fall * 1.55;
-  a.visual.rotation.x = fall * 0.1;
-  a.visual.position.y =
-    c.baseY - Math.sin(buckle * Math.PI * 0.5) * 0.19 * (1 - fall);
-  a.root.updateMatrixWorld(true);
-  const right = new THREE.Vector3(
-    Math.cos(a.root.rotation.y),
-    0,
-    -Math.sin(a.root.rotation.y),
-  );
-  rotateBoneWorld(a.bones.get("spine_01"), right, buckle * 0.18 * (1 - fall));
-  rotateBoneWorld(a.bones.get("calf_l"), right, -buckle * (0.62 - fall * 0.48));
-  rotateBoneWorld(a.bones.get("calf_r"), right, -buckle * (0.8 - fall * 0.62));
-  rotateBoneWorld(a.bones.get("thigh_l"), right, buckle * 0.35 * (1 - fall));
-  rotateBoneWorld(a.bones.get("upperarm_l"), right, buckle * 0.18 * (1 - fall));
-  a.root.updateMatrixWorld(true);
-  const bounds = new THREE.Box3();
-  a.visual.traverse((n) => {
-    if (n.isSkinnedMesh) {
-      n.computeBoundingBox();
-      bounds.expandByObject(n);
-    }
-  });
-  if (!bounds.isEmpty()) a.visual.position.y += 0.018 - bounds.min.y;
+  if (!a.collapse || a.collapse.body.asleep) return;
+  a.collapse.time += dt;
+  settleBody(a, dt);
 }

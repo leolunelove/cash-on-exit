@@ -204,3 +204,17 @@ test("paused pickup does not commit, clear cancels ownership, and a set-down rem
   assert.equal(s.action, null);
   assert.equal(s.handRoot.visible, false);
 });
+test("an impact breaks loose glass once and gives a tin recoverable momentum", async () => {
+  const { s, noises } = await system();
+  const origin = vec(0.1, 0.13, -0.5),
+    direction = vec(0, 0, -1);
+  const bottle = s.add("bottle", ...origin.toArray());
+  assert.ok(s.strike(bottle.mesh, origin, direction));
+  assert.equal(s.strike(bottle.mesh, origin, direction), false);
+  assert.equal(bottle.state, "broken");
+  assert.equal(noises.length, 1);
+  const can = s.add("can", ...origin.toArray());
+  s.strike(can.mesh, origin, direction);
+  assert.ok(can.body.velocity.z < 0 && can.body.velocity.y > 0);
+  assert.equal(can.state, "flying");
+});
