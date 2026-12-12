@@ -29,7 +29,7 @@ export const envelope = (t, start, inEnd, outStart, end) =>
   smooth(t, start, inEnd) * (1 - smooth(t, outStart, end));
 export const profiles = {
   pistol: {
-    rise: 0.079,
+    rise: 0.089,
     push: 0.035,
     rate: 37,
     settle: 23,
@@ -45,7 +45,7 @@ export const profiles = {
     bank: -0.053,
   },
   carbine: {
-    rise: 0.071,
+    rise: 0.084,
     push: 0.034,
     rate: 35,
     settle: 18,
@@ -125,8 +125,10 @@ export class Handling {
   }
   impulse() {
     const { rate, settle } = this.profile;
-    this.follow.v += 18;
-    this.roll.v += Math.sin(++this.round * 2.4) * 19;
+    // First frame transmits the strike. A slower spring carries the weight back.
+    this.kick.x += 0.24;
+    this.follow.v += 21;
+    this.roll.v += Math.sin(++this.round * 2.4) * 24;
     const t = Math.atan(rate / settle) / rate;
     this.kick.v += (rate * Math.exp(settle * t)) / Math.sin(rate * t);
   }

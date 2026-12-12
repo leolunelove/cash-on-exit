@@ -170,35 +170,76 @@ export function impactPCM(
 
 // A dry transient, a pitched body and short, damped room reflections.
 // Build one reusable mono buffer per sound and vary playback subtly per event.
-export function reportPCM(kind, rate = 22050) {
-  const [duration, fundamental, edge, weight, seed] = {
+// The leading edge stays centred. Only the wall returns and late wash
+// diverge between ears, keeping the initial hit intact in mono.
+export function reportPCM(
+  kind,
+  rate = 22050,
+  take = 0,
+  side = 0,
+  space = "room",
+) {
+  const [duration, pitch, crack, weight, seed] = {
     marker: [0.14, 190, 0.23, 0.28, 137],
-    pistol: [0.34, 100, 1, 0.8, 119],
-    carbine: [0.29, 116, 1.15, 0.7, 39],
-    shotgun: [0.55, 72, 1.3, 1, 93],
+    pistol: [0.49, 102, 1.15, 0.86, 119],
+    carbine: [0.39, 117, 1.32, 0.79, 39],
+    shotgun: [0.69, 76, 1.21, 1.14, 93],
   }[kind];
-  const out = new Float32Array(Math.ceil(duration * rate)),
-    rand = random(seed);
+  const hall = space === "hall",
+    street = space === "street";
+  const span = duration * (hall ? 1.42 : street ? 0.78 : 1);
+  const out = new Float32Array(Math.ceil(span * rate));
+  const dry = new Float32Array(out.length);
+  const rand = random(seed + take * 5081);
+  const scatter = random(seed * 5557 + take * 873 + side * 45689);
+  const bounce = street
+    ? [0.054, 0.105, 0.157]
+    : hall
+      ? [0.021, 0.039, 0.067, 0.104, 0.151]
+      : [0.011, 0.019, 0.032, 0.046, 0.072];
+  const delays = bounce.map((t) =>
+    Math.round(rate * t * (0.87 + scatter() * 0.25)),
+  );
+  const fundamental = pitch * (0.97 + 0.07 * rand());
   let low = 0,
     body = 0,
-    phase = 0;
-  const a = Math.round(rate * 0.031),
-    b = Math.round(rate * 0.068);
+    phase = 0,
+    grit = 0,
+    wash = 0,
+    wall = 0,
+    bass = 0;
   for (let i = 0; i < out.length; i++) {
     const t = i / rate,
       air = rand() * 2 - 1;
-    low += 0.42 * (air - low);
-    body += 0.108 * (low - body);
-    phase += (TAU * fundamental * (0.73 + 1.9 * Math.exp(-t * 92))) / rate;
-    const snap = (air * 0.67 + low) * edge * Math.exp(-t * 102);
-    const punch = weight * Math.sin(phase) * Math.exp(-t * 38);
-    const room =
-      weight * (body * 2.75 + 0.42 * low) * Math.exp((-6 * t) / duration);
-    const reflections =
-      (i >= a ? out[i - a] * 0.235 : 0) + (i >= b ? out[i - b] * 0.12 : 0);
+    low += 0.48 * (air - low);
+    body += 0.11 * (low - body);
+    bass += 0.037 * (body - bass);
+    phase += (TAU * fundamental * (0.68 + 2.9 * Math.exp(-t * 99))) / rate;
+    const snap =
+      crack *
+      ((air - low * 0.55) * Math.exp(-t * 189) +
+        low * 0.82 * Math.exp(-t * 78));
+    const sub = 0.78 * Math.sin(phase) * Math.exp((-t * 32) / weight);
+    const knock = 0.4 * Math.sin(phase * 2.32 + 0.2) * Math.exp(-t * 69);
+    const tear =
+      (body * 3.3 + low * 0.42 + bass * 4.8) * Math.exp((-t * 17) / weight);
+    dry[i] = Math.tanh(1.65 * (snap + weight * (sub + knock + tear)));
+    let echo = 0;
+    for (let k = 0; k < delays.length; k++) {
+      if (i >= delays[k]) echo += dry[i - delays[k]] * (0.38 / (1 + k * 0.42));
+    }
+    wall += 0.42 * (echo - wall);
+    grit += 0.18 * (scatter() * 2 - 1 - grit);
+    wash += 0.049 * (grit - wash);
+    const tail =
+      (grit * 0.56 + wash * 2.85) *
+      weight *
+      Math.exp((-5.1 * t) / span) *
+      Math.min(1, Math.max(0, (t - delays[0] / rate) * 25));
+    const wet = street ? 0.35 : hall ? 1.12 : 0.91;
     out[i] =
-      Math.tanh(1.62 * (punch + snap + room) + reflections) *
-      Math.min(1, (out.length - i) / 240);
+      Math.tanh(1.32 * dry[i] + wet * (wall + tail)) *
+      Math.min(1, (out.length - i - 1) / 220);
   }
   return out;
 }
@@ -266,6 +307,131 @@ export function roomPCM(seed, rate = 22050) {
       Math.exp(-((t - 2.85) ** 2) * 10);
     out[i] =
       Math.tanh(wind + footsteps + hinge) * Math.min(1, (out.length - i) / 200);
+  }
+  return out;
+}
+
+// Location cues recorded on the same clock as the failing light. No
+// dialogue or creature samples here, so those remain identifiable by ear.
+export function locationPCM(site, seed, rate = 22050) {
+  if (site === "overhead") return roomPCM(seed, rate);
+  const rng = random(seed),
+    span = site === "mic" ? 1.88 : site === "approach" ? 4.2 : 4.75;
+  const out = new Float32Array(Math.round(span * rate));
+  const tune = 0.965 + rng() * 0.07;
+  const timing = rng() * 0.31;
+  let air = 0,
+    low = 0,
+    hum = 0,
+    whine = 0,
+    drag = 0;
+  const a = Math.round(rate * 0.044),
+    b = Math.round(rate * 0.098);
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate;
+    const noise = 2 * rng() - 1;
+    air += 0.29 * (noise - air);
+    low += 0.027 * (air - low);
+    drag += 0.006 * (low - drag);
+    const thud = (at, hz, decay = 16) => {
+      const u = t - at;
+      return u < 0
+        ? 0
+        : (Math.sin(TAU * hz * tune * u) + low * 3.8 + air * 0.41) *
+            Math.exp(-u * decay);
+    };
+    const swell = (at, w) => Math.exp(-(((t - at) / w) ** 2));
+    const power =
+      1 -
+      0.91 *
+        Math.min(1, Math.max(0, (t - 0.86) * 10)) *
+        Math.min(1, Math.max(0, (2.13 - t) * 2.6));
+    hum += (TAU * tune * (48 + 0.46 * Math.sin(t * 4.2))) / rate;
+    whine +=
+      (TAU * (314 + 7 * Math.cos(t * 5.6) + 19 * Math.sin(t * 2.3))) / rate;
+    const motor =
+      (Math.sin(hum) * 0.25 + Math.sin(2.02 * hum + 0.14) * 0.11 + low) * power;
+    const cut = thud(0.89, 162, 37) * 0.32 + thud(1.92, 131, 42) * 0.19;
+    let tone = 0;
+    switch (site) {
+      case "mic":
+        tone =
+          (low * 2.55 + air * 0.47) * swell(0.37, 0.17) +
+          (low * 1.97 + drag * 4 + air * 0.11) * swell(0.98 + timing, 0.34) +
+          drag * 5.1 * swell(0.74, 0.11);
+        break;
+      case "market":
+        tone =
+          motor +
+          cut +
+          0.63 * swell(2.28, 0.34) * (air * 0.56 + Math.sin(hum * 1.1) * 0.4) +
+          0.19 * thud(3.1 + timing, 770, 7) +
+          0.12 * thud(3.25 + timing, 612, 9);
+        break;
+      case "wash": {
+        const drum = 0.5 + 0.5 * Math.cos(t * 17 + 2 * Math.sin(2 * t));
+        tone =
+          0.53 * motor +
+          cut +
+          (0.3 + drum) * power * (low + 0.17 * Math.sin(whine * 0.31)) +
+          0.37 * thud(0.74, 80) +
+          0.5 * thud(1.16, 63) +
+          0.29 * thud(1.85, 55);
+        break;
+      }
+      case "clinic":
+        tone =
+          0.38 * motor +
+          cut +
+          0.13 *
+            Math.sin(whine * 2.54) *
+            (swell(0.42, 0.072) + swell(2.74 + timing, 0.16)) +
+          swell(3.21, 0.55) * (air * 0.45 + low * 1.65) +
+          0.3 * thud(3.75, 190);
+        break;
+      case "press":
+        tone =
+          motor * 0.73 +
+          cut +
+          power * swell(2.87, 0.59) * (air * 0.94 + Math.sin(whine) * 0.077) +
+          0.57 * thud(2.24, 75) +
+          0.32 * thud(2.43, 133) +
+          0.51 * thud(3.16, 75);
+        break;
+      case "relay":
+        tone =
+          motor * 0.61 +
+          cut +
+          (air * 0.5 + drag * 2) * swell(2.88, 0.9) +
+          Math.sin(whine * 1.4) *
+            (0.12 * swell(2.63, 0.1) + 0.11 * swell(2.93, 0.23)) +
+          0.59 * thud(3.74, 49, 5);
+        break;
+      case "flat":
+        tone =
+          low * 0.51 +
+          0.47 * thud(0.88, 82, 8) +
+          0.38 * thud(1.18, 85, 10) +
+          0.32 * thud(2.59 + timing, 77, 7) +
+          swell(3.16, 0.54) * (0.13 * Math.sin(whine * 0.7) + low);
+        break;
+      case "approach":
+        tone =
+          (low * 1.27 + 0.11 * Math.sin(hum * 1.24)) * swell(1.91, 1.38) +
+          0.56 * thud(0.48, 91, 9) +
+          0.42 * thud(0.95, 80, 9) +
+          0.58 * thud(2.32 + timing, 63, 6);
+        break;
+      default:
+        tone =
+          (low * 2.3 + 0.12 * Math.sin(whine * 0.46)) * swell(1.14, 0.44) +
+          0.14 * thud(1.96, 420, 6) +
+          0.42 * thud(3.31 + timing, 75, 9);
+    }
+    const reflections =
+      (i >= a ? out[i - a] * 0.27 : 0) + (i >= b ? out[i - b] * 0.15 : 0);
+    out[i] =
+      Math.tanh(tone + reflections) * Math.min(1, t * 3.6, (span - t) * 1.65);
   }
   return out;
 }

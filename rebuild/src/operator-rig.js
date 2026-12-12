@@ -125,6 +125,67 @@ export class OperatorRig {
     }
     this.limbs[left ? 0 : 1].wrist.updateMatrixWorld(true);
   }
+  // Fit a glove once, then blend its local joint rotations. Directions are
+  // in the art frame so changing camera attitude never moves a fingertip.
+  fitGloves(id, frame) {
+    const shotgun = id === "shotgun";
+    const pose = [];
+    const shape = (prefix, ...directions) => {
+      const chain = [...this.bones]
+        .filter(([name]) => name.startsWith(prefix))
+        .map(([, bone]) => bone);
+      directions.forEach(([x, y, z], i) => {
+        const joint = chain[i],
+          rest = joint.quaternion.clone();
+        const target = new THREE.Vector3(x, y, z)
+          .applyQuaternion(frame)
+          .add(joint.getWorldPosition(point()));
+        this.turn(joint, chain[i + 1], target);
+        pose.push({
+          joint,
+          rotation: joint.quaternion.clone(),
+          rest,
+          left: prefix[0] === "L",
+          index: prefix === "R_point",
+        });
+      });
+    };
+    shape("L_thumb", [27, 21, -26], [6, 9, -21], [0, 4, -32]);
+    shape("L_point", [25, 15, -4], [11, 21, -2], [-4, 26, 4]);
+    shape("L_middle", [19, 27, -3], [5, 24, -2], [-2, 29, 1]);
+    shape("L_ring", [13, 27, -1], [4, 24, -2], [-1, 27, 1]);
+    shape("L_pink", [10, 19, 2], [4, 17, -1], [0, 20, -2]);
+    if (shotgun) {
+      shape("R_middle", [-27, -17, 9], [-24, 2, 1], [-8, 25, 4]);
+      shape("R_ring", [-23, -18, 11], [-23, 5, 3], [-6, 25, 0]);
+      shape("R_pink", [-16, -10, 9], [-16, 7, 1], [-1, 21, -4]);
+      shape("R_thumb", [-24, -7, -34], [0, -6, -22], [1, -7, -33]);
+      shape("R_point", [-1, -2, -30], [-10, -3, -22], [-25, -2, -8]);
+    } else {
+      shape("R_point", [1, -8, -29], [-14, -4, -19], [-25, 1, -5]);
+      shape("R_middle", [-26, -12, -16], [-22, -2, 8], [-4, 0, 27]);
+      shape("R_ring", [-24, -1, -14], [-22, 2, 11], [-2, 3, 26]);
+      shape("R_pink", [-17, 1, -8], [-14, 4, 10], [-3, 3, 20]);
+    }
+    for (const { joint, rest } of pose) joint.quaternion.copy(rest);
+    return pose;
+  }
+  seatGloves(id, prop, support, press, weight) {
+    this.shapes ??= new Map();
+    if (!this.shapes.has(id)) {
+      if (support < 1 || weight < 1) return;
+      this.fingerGrip("l", 0.75);
+      this.shapes.set(
+        id,
+        this.fitGloves(id, prop.getWorldQuaternion(new THREE.Quaternion())),
+      );
+    }
+    for (const { joint, rotation, left, index } of this.shapes.get(id)) {
+      joint.quaternion.slerp(rotation, weight * (left ? support : 1));
+      if (index) joint.rotateY(-0.095 * press * weight);
+    }
+    for (const limb of this.limbs) limb.wrist.updateMatrixWorld(true);
+  }
   trigger(amount) {
     for (const [name] of this.fingerRest) {
       if (!name.startsWith("R_point")) continue;

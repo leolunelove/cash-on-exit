@@ -1,3 +1,4 @@
+import { RoomTone, dustField } from "./atmosphere.js";
 import { Match, roster } from "./match.js";
 import { Impacts, visibleHit } from "./impacts.js";
 import * as THREE from "three";
@@ -69,6 +70,9 @@ scene.environmentIntensity = 0.15;
 pmrem.dispose();
 const camera = new THREE.PerspectiveCamera(sourceFov(1), 1, 0.04, 80);
 scene.add(camera);
+const atmosphere = new RoomTone();
+const dust = dustField();
+scene.add(dust);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 // Contact occlusion grounds furniture and preserves the building's depth at rest.
@@ -109,7 +113,6 @@ let weapon,
   last = performance.now(),
   hudTime = 0,
   buffered = 0,
-  ambientTime = 0,
   hitTime = 0,
   respawnTime = 0;
 let captureWarned = false;
@@ -223,7 +226,8 @@ function reset() {
   buffered = 0;
   respawnTime = 0;
   game.match = null;
-  ambientTime = 1.5;
+  atmosphere.reset();
+  dust.visible = false;
   sensor.uniforms.uPulse.value = sensor.uniforms.uHurt.value = 0;
   game.recordTime = 0;
   game.failure = null;
@@ -261,6 +265,7 @@ function depart() {
   fade(() => {
     reset();
     game.session.begin(game.accepted);
+    sound.prepareRoom(game.accepted.location);
     player.place(world.site(game.accepted));
     distractions.stock(game.accepted.location ?? "site");
     light.visible = false;
@@ -297,6 +302,7 @@ function startTraining(mode) {
   fade(() => {
     reset();
     game.session.begin(JOBS[1], mode);
+    sound.prepareRoom(mode === "bots" ? "bots" : "relay");
     game.session.phase = "training";
     if (mode === "bots") game.match = new Match();
     game.wave = 0;
@@ -740,6 +746,12 @@ function shoot(held = false) {
     (held && !weapon.mag.weapon.auto)
   )
     return;
+  weapon.space =
+    s.mode === "contracts" && player.pos.z >= -0.18
+      ? "street"
+      : s.mode === "zombies"
+        ? "hall"
+        : "room";
   if (!weapon.fire()) {
     if (!weapon.mag.ammo) trigger = false;
     if (
@@ -757,7 +769,7 @@ function shoot(held = false) {
   hudTime = 0.1;
   buffered = 0;
   player.bump(
-    { pistol: 0.43, carbine: 0.37, shotgun: 0.91, marker: 0.075 }[weapon.id],
+    { pistol: 0.54, carbine: 0.46, shotgun: 1.04, marker: 0.075 }[weapon.id],
   );
   sensor.uniforms.uPulse.value =
     player.reduced || weapon.id === "marker"
@@ -982,26 +994,17 @@ function training(dt) {
   } else for (const w of world.windows) w.progress = 0;
 }
 function ambience(dt, s) {
-  if (s.mode === "bots" || s.phase === "safehouse") return;
-  const t = game.recordTime;
-  for (const [i, lamp] of world.lights.entries()) {
-    if (lamp.broken || !lamp.tube) continue;
-    if (lamp.position.z > 0 && s.mode === "contracts") continue;
-    const slow = 0.5 + 0.5 * Math.sin(t * 1.17 + i * 7.2);
-    const dip = player.reduced
-      ? 0
-      : Math.pow(slow, 19) * (0.42 + 0.16 * Math.sin(t * 12.7));
-    const gain = (s.mode === "zombies" ? 0.86 : 0.74) * (1 - dip);
-    lamp.intensity = lamp.powerLevel * gain;
-    lamp.tube.material.emissiveIntensity = 2 * gain;
-  }
-  ambientTime -= dt;
-  if (ambientTime > 0) return;
-  ambientTime = 5 + Math.random() * 5.5;
-  const source = player.pos
-    .clone()
-    .add(new THREE.Vector3(Math.random() < 0.5 ? -2.8 : 2.8, 2.4, -2));
-  sound.unease(source, s.phase === "arrival" || s.phase === "contact");
+  atmosphere.update(
+    dt,
+    s,
+    player,
+    world,
+    sound,
+    !ui.open && weapon.shotAge > 1.1,
+  );
+  dust.visible = atmosphere.indoor && !player.reduced;
+  dust.material.uniforms.clock.value = elapsed;
+  dust.material.uniforms.beam.value = light.visible ? 1 : 0;
 }
 function tick(now) {
   requestAnimationFrame(tick);
@@ -1148,6 +1151,10 @@ function tick(now) {
   sensor.uniforms.uSourceTan.value =
     Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
   sensor.uniforms.uExposure.value = meter.exposure;
+  sensor.uniforms.uRoom.value.set(atmosphere.shade, atmosphere.signal);
+  sensor.uniforms.uAfter.value = player.reduced
+    ? 0
+    : Math.min(1, weapon.shotAge * 22) * Math.exp(-weapon.shotAge * 6);
   sensor.uniforms.uVelocity.value.set(player.shutterYaw, player.shutterPitch);
   sensor.uniforms.uHurt.value *= Math.exp(-dt * 4);
   hudTime += dt;

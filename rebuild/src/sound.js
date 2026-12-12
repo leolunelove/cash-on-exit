@@ -5,13 +5,14 @@ import {
   impactPCM,
   reportPCM,
   contactPCM,
-  roomPCM,
+  locationPCM,
 } from "./sound-design.js";
 export class Sound {
   constructor() {
     this.ctx = null;
     this.muted = false;
     this.reports = new Map();
+    this.shotTakes = new Map();
     this.characterSources = new Set();
     this.characterCache = new Map();
     this.listener = null;
@@ -27,6 +28,65 @@ export class Sound {
       this.characterBus.connect(this.master);
     }
     this.ctx.resume();
+  }
+  prepareRoom(site) {
+    if (!this.ctx || typeof Worker === "undefined") return;
+    this.generator?.terminate();
+    let generator;
+    try {
+      generator = new Worker(new URL("./audio-worker.js", import.meta.url), {
+        type: "module",
+      });
+    } catch {
+      return;
+    } // On-demand synthesis remains available.
+    this.generator = generator;
+    const tasks = [];
+    const sites =
+      site === "bots" ? [] : site === "relay" ? [site] : ["approach", site];
+    if (sites.length) sites.push("overhead", "settling", "mic");
+    for (let take = 0; take < 4; take++) {
+      for (const space of site === "relay"
+        ? ["hall"]
+        : site === "bots"
+          ? ["room"]
+          : ["room", "street"]) {
+        for (const kind of ["pistol", "carbine", "shotgun"]) {
+          tasks.push({
+            key: kind + ":" + space + ":" + take,
+            kind,
+            space,
+            take,
+          });
+        }
+      }
+      if (take < 2)
+        for (const name of sites)
+          tasks.push({ site: name, key: name + ":" + take });
+    }
+    const waiting = tasks.filter((t) => !this.reports.has(t.key));
+    let pending = waiting.length;
+    const finish = () => {
+      generator.terminate();
+      if (this.generator === generator) this.generator = null;
+    };
+    if (!pending) return finish();
+    generator.onerror = finish;
+    generator.onmessage = ({ data: { key, channels } }) => {
+      if (!this.reports.has(key))
+        this.reports.set(
+          key,
+          channels.length === 1 ? channels[0] : this.stereo(channels),
+        );
+      if (--pending === 0) finish();
+    };
+    for (const task of waiting) generator.postMessage(task);
+  }
+  stereo([left, right]) {
+    const buffer = this.ctx.createBuffer(2, left.length, 22050);
+    buffer.copyToChannel(left, 0);
+    buffer.copyToChannel(right, 1);
+    return buffer;
   }
   mute() {
     this.muted = !this.muted;
@@ -208,43 +268,39 @@ export class Sound {
               : 0.47,
     });
   }
-  unease(origin, blocked) {
+  unease(origin, blocked, site) {
     if (!this.ctx || this.muted || this.characterPaused) return;
-    this.character(roomPCM(1000 + Math.floor(Math.random() * 65535)), {
+    const key = site + ":" + Math.floor(Math.random() * 2);
+    if (!this.reports.has(key))
+      this.reports.set(
+        key,
+        locationPCM(site, 1000 + Math.floor(Math.random() * 65535)),
+      );
+    this.character(this.reports.get(key), {
       origin,
       blocked,
-      volume: blocked ? 0.29 : 0.18,
-      group: "room",
+      volume: site === "mic" ? 0.105 : blocked ? 0.47 : 0.255,
+      group: site === "mic" ? "operator" : "room",
     });
   }
-  shot(kind) {
+  shot(kind, space = "room") {
     if (!this.ctx || this.muted) return;
-    if (!this.reports.has(kind)) {
-      const samples = reportPCM(kind);
-      const buffer = this.ctx.createBuffer(1, samples.length, 22050);
-      buffer.copyToChannel(samples, 0);
-      this.reports.set(kind, buffer);
+    const take = this.shotTakes.get(kind) ?? 0;
+    this.shotTakes.set(kind, (take + 1) % 4);
+    const key = kind + ":" + space + ":" + take;
+    if (!this.reports.has(key)) {
+      this.reports.set(
+        key,
+        this.stereo(
+          [0, 1].map((side) => reportPCM(kind, 22050, take, side, space)),
+        ),
+      );
     }
     const source = this.ctx.createBufferSource();
-    source.buffer = this.reports.get(kind);
-    source.playbackRate.value = 0.975 + Math.random() * 0.05;
+    source.buffer = this.reports.get(key);
+    source.playbackRate.value = 0.982 + Math.random() * 0.036;
     source.connect(this.master);
     source.start();
-    this.tone(
-      kind === "shotgun" ? 95 : 155,
-      kind === "shotgun" ? 0.21 : 0.12,
-      0.24,
-      "sine",
-      38,
-    );
-    // Early wall bounce without a timer or a second playback source.
-    const delay = this.ctx.createDelay(0.2),
-      filter = this.ctx.createBiquadFilter(),
-      gain = this.ctx.createGain();
-    delay.delayTime.value = 0.042 + Math.random() * 0.023;
-    filter.frequency.value = 1760;
-    gain.gain.value = 0.29;
-    source.connect(delay).connect(filter).connect(gain).connect(this.master);
   }
   gear(kind) {
     const pitch = 0.93 + Math.random() * 0.14;

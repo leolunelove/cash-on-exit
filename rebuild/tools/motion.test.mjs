@@ -204,3 +204,59 @@ test("procedural impact tails are finite, bounded and decay to silence", () => {
     assert.ok(Math.abs(pcm.at(-1)) < 0.001);
   }
 });
+
+test("glove contact stays fixed relative to the animated art across recoil, cycling and focus", () => {
+  for (const id of ["carbine", "shotgun"]) {
+    const { w } = prepare(id);
+    const sample = () => {
+      const rig = w.photoHands;
+      const near = w.parts.Pump?.part ?? w.gun;
+      return [
+        near.worldToLocal(position(rig.bones.get("L_thumb4_07"))),
+        near.worldToLocal(position(rig.bones.get("L_middle4_015"))),
+        w.gun.worldToLocal(position(rig.bones.get("R_pink4_049"))),
+      ];
+    };
+    const held = sample();
+    assert.ok(w.fire());
+    for (let i = 0; i < 40; i++) {
+      w.update(1 / 60, { turn: 0.55, aim: i > 6, lean: 0.4 });
+      sample().forEach((v, j) => close(v.distanceTo(held[j]), 0, 0.0005));
+    }
+    w.reload();
+    w.update(0.42);
+    w.update(3.1);
+    sample().forEach((v, j) => close(v.distanceTo(held[j]), 0, 0.0005));
+  }
+});
+test("flash aligns with the first frame and the haze stays behind when turning", () => {
+  for (const id of ["pistol", "carbine", "shotgun"]) {
+    const { w } = prepare(id);
+    assert.ok(w.fire());
+    w.update(1 / 30);
+    assert.ok(w.muzzle.intensity > 0 && w.discharge.card.visible);
+    close(w.discharge.origin.distanceTo(position(w.muzzle)), 0);
+    const at = position(w.discharge.card);
+    w.camera.rotation.y += 0.32;
+    w.update(0.09);
+    assert.equal(w.muzzle.intensity, 0);
+    assert.ok(position(w.discharge.card).distanceTo(at) < 0.04);
+    w.update(1);
+    assert.ok(!w.discharge.card.visible);
+    assert.ok(w.fire());
+    w.update(0.016, { reduced: true });
+    assert.ok(!w.discharge.card.visible);
+    assert.equal(w.muzzle.intensity, 0);
+  }
+});
+test("stereo centre is stable, reflections differ and repeated takes vary", () => {
+  for (const id of ["pistol", "carbine", "shotgun"]) {
+    const l = reportPCM(id),
+      r = reportPCM(id, 22050, 0, 1);
+    assert.deepEqual(l.subarray(0, 180), r.subarray(0, 180));
+    assert.ok(l.some((v, i) => Math.abs(v - r[i]) > 0.08));
+    assert.notEqual(l[71], reportPCM(id, 22050, 1)[71]);
+    assert.ok(reportPCM(id, 22050, 0, 0, "hall").length > l.length);
+    assert.ok(reportPCM(id, 22050, 0, 0, "street").length < l.length);
+  }
+});

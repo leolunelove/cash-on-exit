@@ -88,3 +88,7 @@ Northway Market, the fictional packaging designs, the infection material effects
 ## Field Build 12
 
 The Wick House, Rinse, St Anne, Rowe Print, Dispatch, Pump Room and Relay 9 layouts, fixtures, signs, dressing and material effects were built for Cash on Exit with the existing credited props and photographed materials. Relay 9 is an original signal station.
+
+## Field Build 13
+
+The glove poses adapt the credited operator rig. The stereo shot sounds, light and smoke effects are procedural and original to Cash on Exit.

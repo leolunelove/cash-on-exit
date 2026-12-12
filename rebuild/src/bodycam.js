@@ -87,6 +87,9 @@ export function createBodycam() {
       uHurt: { value: 0 },
       uGrain: { value: reduced ? 0.015 : 0.049 },
       uPulse: { value: 0 },
+      uRoom: { value: new THREE.Vector2() },
+      uAfter: { value: 0 },
+      uMotion: { value: reduced ? 0 : 1 },
       uVelocity: { value: new THREE.Vector2() },
       uResolution: { value: new THREE.Vector2(1, 1) },
     },
@@ -94,7 +97,8 @@ export function createBodycam() {
     fragmentShader: `
       uniform sampler2D tDiffuse;
       uniform float uTime,uAspect,uHalf,uSourceTan,uExposure,uGrain,uHurt,uPulse;
-      uniform vec2 uVelocity,uResolution;
+      uniform vec2 uVelocity,uResolution,uRoom;
+      uniform float uMotion,uAfter;
       varying vec2 vUv;
       float hash(vec2 p){vec3 v=fract(vec3(p.xyx)*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);}
       // Keep the corners inside the source frame without wasting centre pixels.
@@ -112,9 +116,17 @@ export function createBodycam() {
         float frame=floor(uTime*30.);
         // Top and bottom rows expose at slightly different instants on a turn.
         q+=uVelocity*sensor.y*.44;
+        // Underexposed rows pick up the mains cycle. A ballast sag
+        // disturbs a few horizontal blocks before the gain recovers.
+        float room=uRoom.x;
+        float fault=uRoom.y;
+        float row=floor(gl_FragCoord.y/13.);
+        float slip=step(.84,hash(vec2(row,frame)))*fault;
+        q.x+=(hash(vec2(row,frame+7.))-.5)*.018*slip;
         vec2 uv=lens(q);
         vec2 motion=uVelocity*vec2(1.,uAspect)*(.115+.24*edge);
-        vec2 fringe=(uv-.5)*(.0006+.006*edge);
+        motion+=uPulse*(vec2(.0008,.0026)+(uv-.5)*.009);
+        vec2 fringe=(uv-.5)*(.0006+.006*edge+.004*uPulse);
         vec2 pixel=1./uResolution;
         vec3 core=tap(uv);
         vec3 trail=.5*(tap(uv-motion)+tap(uv+motion));
@@ -123,13 +135,18 @@ export function createBodycam() {
         vec3 nearLight=(tap(uv+vec2(pixel.x,0.))+tap(uv-vec2(pixel.x,0.))+
           tap(uv+vec2(0.,pixel.y))+tap(uv-vec2(0.,pixel.y)))*.25;
         c+=clamp(core-nearLight,-.09,.09)*(.58-.46*edge);
-        c=max(c,vec3(0.))*uExposure;
+        float band=cos(sensor.y*11.6+uTime*3.15);
+        float gain=1.-.21*uAfter-.066*fault+room*uMotion*.018*band;
+        c=max(c,vec3(0.))*uExposure*gain;
         // Short highlight shoulder, slight green cast in underexposed areas,
         // tungsten roll-off around the practical lights and soft lens falloff.
         float falloff=1./(1.+.27*r2+.51*r2*r2);
         float l=dot(c,vec3(.2126,.7152,.0722));
         c*=falloff;
-        c=mix(vec3(l*falloff),c,.71);
+        float shade=room*(1.-smoothstep(.013,.29,l));
+        c=mix(vec3(l*falloff),c,.71-.23*shade);
+        c*=1.-room*(.09*edge+.06*r2);
+        c*=mix(vec3(1.),vec3(.79,.958,.96),shade);
         c*=mix(vec3(.82,1.014,1.09),vec3(1.065,1.,.915),smoothstep(.035,.62,l));
         c=c/(1.+.78*c);
         c=pow(max(c,vec3(.0)),vec3(.459));
@@ -141,11 +158,16 @@ export function createBodycam() {
         float amount=uGrain*mix(1.,.35,smoothstep(0.,.55,l));
         c+=amount*(grain+.19*(hash(floor(gl_FragCoord.xy/8.)+frame*3.7)-.5));
         c+=(hash(vec2(floor(gl_FragCoord.y/2.),frame))-.5)*amount*.27;
+        // Shadow chroma noise is coarser and updates more slowly than luma.
+        vec2 block=floor(gl_FragCoord.xy/vec2(7.,5.))+floor(frame*.34);
+        c.rb+=amount*shade*(vec2(hash(block),hash(block+44.))-.5)*.57;
+        c+=slip*(grain*.071-.022);
+        c+=vec3(.014,.022,.027)*shade*edge;
         vec2 grid=q*13.;
         float fleck=hash(floor(grid)+.19);
         float dirt=(1.-smoothstep(.03,.21,length(fract(grid)-.5)))*smoothstep(.91,.995,fleck);
         c+=dirt*edge*.036;
-        c+=vec3(.095,.055,.029)*uPulse;
+        c+=vec3(.056,.032,.014)*uPulse*(1.-.7*edge);
         c=mix(c,vec3(c.r*.8+.21,c.g*.22,c.b*.18),uHurt*edge*.63);
         // A physical lens hood, strongest in the corners, independent of aspect.
         float rim=length(sensor*vec2(1.,.84));

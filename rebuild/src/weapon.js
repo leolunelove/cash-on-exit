@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { damp, clamp } from "./math.js";
 import { Magazine } from "./state.js";
+import { Discharge } from "./discharge.js";
 import { OperatorRig } from "./operator-rig.js";
 import { screenToCamera } from "./optics.js";
 import { firstPersonSurface } from "./weapon-surface.js";
@@ -30,6 +31,7 @@ export class Weapon {
     this.muzzle = new THREE.PointLight("#ffb86d", 0, 3);
     this.muzzle.position.set(0, 0.01, -0.8);
     this.root.add(this.muzzle);
+    this.discharge = new Discharge(camera);
     this.makeHands();
     this.equip("pistol");
   }
@@ -111,6 +113,8 @@ export class Weapon {
     this.motion.reset(id);
     this.lower = 1;
     this.muzzle.intensity = 0;
+    this.discharge.card.visible = false;
+    this.muzzle.position.set(0, 0.049, -0.132);
     this.recover = 0;
     this.reloadBlend = 0;
     this.magGrip = null;
@@ -183,6 +187,13 @@ export class Weapon {
     }
     this.shotAge = 10;
     this.gun.position.set(0, -0.025, -0.28);
+    const socket = model.getObjectByName("MuzzleSocket");
+    if (socket) {
+      this.muzzle.position.copy(
+        this.root.worldToLocal(socket.getWorldPosition(v())),
+      );
+      this.muzzle.position.z -= 0.031;
+    }
     this.magGrip = model.getObjectByName("MagazineGripSocket");
     if (id === "shotgun") {
       // A tiny painted prop that stays in the support hand until each cue.
@@ -229,9 +240,8 @@ export class Weapon {
     this.motion.impulse();
     if (interrupt && this.lastSupport) this.recover = 0.145;
 
-    this.muzzle.position.set(0, 0.045, this.id === "pistol" ? -0.13 : -0.9);
-    this.muzzle.intensity = this.id === "shotgun" ? 6.4 : 4.6;
-    this.sound.shot(this.id);
+    this.discharge.start(this.muzzle.getWorldPosition(v()), this.id);
+    this.sound.shot(this.id, this.space);
     return true;
   }
   reload() {
@@ -331,8 +341,13 @@ export class Weapon {
       if (prior < 0.19 && this.shotAge >= 0.19) this.sound.gear?.("release");
       if (prior < 0.43 && this.shotAge >= 0.43) this.sound.gear?.("catch");
     }
-    this.muzzle.intensity =
-      this.shotAge > 0.05 ? 0 : this.muzzle.intensity * Math.exp(-dt * 39);
+    const suppressed = opts.reduced || this.id === "marker" || !this.drawn;
+    const first = prior === 0 && this.shotAge < 0.09;
+
+    this.muzzle.intensity = suppressed
+      ? 0
+      : (this.id === "shotgun" ? 5.8 : 3.4) *
+        (first ? 1 : 1 - smooth(this.shotAge, 0.01, 0.061));
     const reload = this.mag.plan,
       pistol = this.id === "pistol",
       marker = this.id === "marker";
@@ -402,7 +417,8 @@ export class Weapon {
         0.028 * tilt -
         0.025 * raised,
       (pistol ? -0.345 - 0.065 * f : this.id === "shotgun" ? -0.024 : -0.034) -
-        0.022 * f +
+        0.022 * f -
+        0.046 * tilt +
         kick.push * (pulse + 0.45 * follow) +
         push +
         0.052 * raised +
@@ -439,6 +455,8 @@ export class Weapon {
       "YXZ",
     );
     this.camera.updateWorldMatrix(true, false);
+    if (first) this.muzzle.getWorldPosition(this.discharge.origin);
+    this.discharge.update(this.camera, this.shotAge, first, suppressed);
     const shown = this.root.visible && this.lower < 0.92;
     this.gun.visible = shown && !pistol;
     this.pistolRig.root.visible = shown && pistol;
@@ -483,28 +501,32 @@ export class Weapon {
     right.rotation.set(0, 0, 0);
     let grip = clamp(0.73 + 0.23 * pulse + 0.16 * follow, 0.62, 1);
     if (!pistol && this.grips?.[1]) {
+      const shotgun = this.id === "shotgun";
       right.position
         .copy(at(this.grips[1]))
-        .add(v(0.012, -0.023, 0.038).applyQuaternion(this.root.quaternion));
-      right.quaternion.copy(this.root.quaternion);
-      left.position.copy(at(this.grips[0]));
-      const shotgun = this.id === "shotgun";
-      left.position.add(
-        v(
-          -0.019,
-          marker ? -0.006 : -0.032,
-          shotgun ? 0.102 + pump : 0.045,
-        ).applyQuaternion(this.root.quaternion),
-      );
-      left.rotation.set(
-        0.09 - 0.14 * follow - (shotgun ? pump * 1.7 : 0),
-        -0.04,
-        marker ? -0.7 : 0.18 + roll * 0.11,
-      );
-      right.rotateX(-0.095 * follow);
+        .add(
+          (shotgun
+            ? v(0.015, -0.024, 0.014)
+            : v(0.009, -0.034, 0.027)
+          ).applyQuaternion(this.root.quaternion),
+        );
+      right.rotation.set(shotgun ? -0.77 : 0.06, 0, 0);
+      right.quaternion.premultiply(this.root.quaternion);
+      left.position
+        .copy(at(this.grips[0]))
+        .add(
+          (marker
+            ? v(-0.019, -0.006, 0.045)
+            : shotgun
+              ? v(-0.026, -0.048, 0.032 + pump)
+              : v(-0.032, -0.018, 0.024)
+          ).applyQuaternion(this.root.quaternion),
+        );
+      left.rotation.set(-0.14, -0.92, -0.42, "YXZ");
+      if (marker) left.rotation.set(0.09, -0.04, -0.7);
       left.quaternion.premultiply(this.root.quaternion);
       if (pose.palm || this.recover > 0) {
-        const t = pose.palm || this.recover / 0.145;
+        const t = this.recover ? smooth(this.recover / 0.145) : pose.palm;
         const target = shotgun
           ? local(-0.052, -0.162 + 0.098 * pose.lift, -0.05 - 0.097 * pose.lift)
           : marker
@@ -519,12 +541,20 @@ export class Weapon {
         if (this.recover > 0) target.copy(this.lastSupport);
         left.position.lerp(target, t);
         left.quaternion.slerp(
-          new THREE.Quaternion().setFromEuler(
-            new THREE.Euler(-0.38, -0.25, shotgun ? 0.52 : -0.8),
-          ),
+          this.recover
+            ? this.lastSupportRotation
+            : new THREE.Quaternion().setFromEuler(
+                new THREE.Euler(
+                  -0.38 + 0.17 * pose.lift,
+                  -0.25,
+                  shotgun ? 0.52 - 0.17 * pose.lift : -0.8,
+                ),
+              ),
           t,
         );
-        grip = pose.grip;
+        grip = this.recover
+          ? THREE.MathUtils.lerp(grip, this.lastGrip, t)
+          : pose.grip;
         if (
           shotgun &&
           reload &&
@@ -534,12 +564,19 @@ export class Weapon {
           this.shellProp.visible = true;
           this.shellProp.position
             .copy(left.position)
-            .add(v(0.027, 0.026, -0.04));
-          this.shellProp.rotation.set(-1.32, 0, -0.08);
+            .add(v(0.023, 0.026, -0.038).applyQuaternion(left.quaternion));
+          this.shellProp.quaternion.copy(left.quaternion);
+          this.shellProp.rotateX(-1.17);
         }
       }
       this.lastSupport ??= v();
-      if (!this.recover) this.lastSupport.copy(left.position);
+      this.lastSupportRotation ??= new THREE.Quaternion();
+      if (!this.recover) {
+        this.lastSupport.copy(left.position);
+        this.lastSupportRotation.copy(left.quaternion);
+        this.lastGrip = grip;
+        this.lastRelease = pose.palm;
+      }
     }
     if (a) {
       const t = a.time,
@@ -601,10 +638,19 @@ export class Weapon {
     }
     this.photoHands.pose(this.palms);
     this.photoHands.fingerGrip("l", grip);
-    if (!a)
-      this.photoHands.trigger(
-        envelope(this.shotAge, -0.014, 0.015, 0.047, 0.12),
+    const press = envelope(this.shotAge, -0.014, 0.015, 0.047, 0.12);
+    if (!pistol && !marker) {
+      const release = this.recover
+        ? this.lastRelease * smooth(this.recover / 0.145)
+        : pose.palm;
+      this.photoHands.seatGloves(
+        this.id,
+        this.gun,
+        1 - smooth(release, 0, 0.46),
+        press,
+        1 - reach,
       );
+    } else if (!a) this.photoHands.trigger(press);
     if (a?.kind === "case")
       this.photoHands.fingerGrip("r", smooth(a.time, 0.6, 0.745));
   }
