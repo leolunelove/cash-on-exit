@@ -1,3 +1,4 @@
+import { plans, shell, fitWing } from "./floorplans.js";
 import { fitRearDoor, fitBulkhead } from "./van.js";
 import { polishFloor } from "./practicals.js";
 import { approach } from "./approaches.js";
@@ -50,6 +51,7 @@ export class World {
     this.glassClock = null;
     this.paperMaterial = null;
     this.machine = null;
+    this.plan = this.incident = null;
     this.cargo =
       this.cabin =
       this.tailLights =
@@ -1468,6 +1470,7 @@ export class World {
         : ["wash", "clinic", "market", "pool", "diner"].includes(job.location)
           ? "tile"
           : "concrete";
+    const depth = plans[job.location].depth ?? 10;
     if (["clinic", "wash", "market", "pool", "diner"].includes(job.location)) {
       const tiles = buildingSurface(
         this,
@@ -1479,22 +1482,22 @@ export class World {
       this.box(
         0,
         -0.1,
-        -5,
+        -depth * 0.5,
         9,
         0.2,
-        10,
-        wornFloor(this, tiles, job.location, 9, 10, -5),
+        depth,
+        wornFloor(this, tiles, job.location, 9, depth, -depth * 0.5),
       );
     } else {
       const base = this.library.materials[job.floor ?? "concrete"];
       this.box(
         0,
         -0.1,
-        -5,
+        -depth * 0.5,
         9,
         0.2,
-        10,
-        wornFloor(this, base, job.location, 9, 10, -5),
+        depth,
+        wornFloor(this, base, job.location, 9, depth, -depth * 0.5),
       );
     }
     if (
@@ -1505,10 +1508,10 @@ export class World {
       this.box(
         0,
         2.72,
-        -5,
+        -depth * 0.5,
         9,
         0.1,
-        10,
+        depth,
         buildingSurface(
           this,
           this.library.materials.plaster,
@@ -1517,52 +1520,11 @@ export class World {
           0.97,
         ),
       );
-    } else this.ceiling(0, -5, 9, 10);
-    for (const side of [-1, 1]) {
-      if (
-        ["market", "storage", "studio", "motel", "chapel"].includes(
-          job.location,
-        )
-      )
-        this.wall(side * 4.5, -5, 0.18, 10);
-      else {
-        const openings = side < 0 ? [-8.37, -2.57] : [-8.72, -2.04];
-        this.windowWall(side * 4.5, -10, 0, openings);
-        for (const z of openings) {
-          this.window(
-            4.39 * side,
-            1.65,
-            z,
-            1.65,
-            1.2,
-            (-side * Math.PI) / 2,
-            true,
-            true,
-          );
-          // Service yards are lit from one side. The opposite windows
-          // face another tenement, with no spotlight through the blinds.
-          if (
-            side ===
-            (job.location === "wash" || job.location === "clinic" ? 1 : -1)
-          )
-            this.windowLight(
-              5 * side,
-              2.36,
-              z,
-              1.9 * side,
-              z + 0.65,
-              job.location === "clinic" ? 9 : 14,
-            );
-        }
-      }
-    }
-    this.wall(0, -10, 9, 0.18);
-    this.wall(-2.55, 0, 3.9, 0.22, 3.2);
-    this.wall(2.55, 0, 3.9, 0.22, 3.2);
-    for (const x of [-2.8, 2.8])
-      this.grime(x, 1.25, -9.89, 2.6, 2.4, 0, "leaking006", 0.22);
+    } else this.ceiling(0, -depth * 0.5, 9, depth);
+    shell(this, job.location);
     this.street = approach(this, job.location);
     contractInterior(this, job);
+    fitWing(this, job.location);
     this.loose = [["bottle", 1.35, 0.13, 1.1], ...job.loose];
     // Park each van relative to the kerb, moving its hardware and collision
     // data together before batching the static surfaces.

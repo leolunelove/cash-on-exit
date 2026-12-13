@@ -1,5 +1,11 @@
+import { headwear, outfit } from "./wardrobe.js";
+import { insidePlan } from "./floorplans.js";
 import { dress, followBody } from "./drape.js";
-import { fitCharacter, selectCharacterDetail } from "./cast.js";
+import {
+  fitCharacter,
+  releaseCharacter,
+  selectCharacterDetail,
+} from "./cast.js";
 import { characterSurface } from "./infection.js";
 import { loseBalance, recover } from "./recovery.js";
 import { findOpponent } from "./match.js";
@@ -47,7 +53,8 @@ function dressContact(a, id) {
     wash: "#96a08d",
     flat: "#c2b19c",
   }[id];
-  a.beard = id === "press" ? 0.95 : id === "wash" ? 0.45 : 0;
+  a.beard =
+    id === "press" ? 0.95 : id === "pool" ? 0.88 : id === "wash" ? 0.45 : 0;
   a.visual.traverse((n) => {
     if (n.material?.name !== "Fabric" || !dye) return;
     // The fabric atlas also includes bare skin. Exclude the forearms,
@@ -136,6 +143,7 @@ function dressContact(a, id) {
         );
     };
   });
+  headwear(a, id);
   if (id !== "press" || !a.head) return;
   const frame = new THREE.Group();
   const metal = new THREE.MeshStandardMaterial({
@@ -191,6 +199,7 @@ export class Actors {
     return this.hearing.emit(kind, origin, owner);
   }
   dispose(a) {
+    releaseCharacter(a);
     a.root.removeFromParent();
     const owned = new Set();
     if (a.flash) {
@@ -205,7 +214,7 @@ export class Actors {
     });
     owned.forEach((m) => m.dispose());
   }
-  add(kind, pos, name = "", variant = "resident") {
+  add(kind, pos, name = "", variant = "resident", slot = 0) {
     const source = this.library.models[variant] ?? this.library.models.resident;
     const visual = clone(source.scene),
       root = new THREE.Group();
@@ -238,6 +247,7 @@ export class Actors {
     clips[initial]?.play();
     const actor = {
       id: this.nextId++,
+      slot,
       kind,
       name,
       root,
@@ -283,9 +293,8 @@ export class Actors {
           const copy = m.clone();
           copy.userData.actorOwned = true;
           if (kind === "infected") {
-            const maps =
-              this.library.infected?.[variant] ??
-              this.library.infected?.resident;
+            // Only replace maps authored for this rig's UV transform.
+            const maps = this.library.infected?.[variant];
             if (m.name === "Face" && maps) copy.map = maps.head;
             if (m.name === "Fabric" && maps) copy.map = maps.body;
             if (m.name === "Face") copy.roughness = 0.88;
@@ -296,8 +305,21 @@ export class Actors {
       }
     });
     root.updateMatrixWorld(true);
-    fitCharacter(actor, this.world.siteId, this.library.portraits);
+    fitCharacter(
+      actor,
+      this.world.siteId,
+      this.library.portraits,
+      this.library,
+    );
     if (kind === "contact") dressContact(actor, this.world.siteId);
+    if (this.world.plan && actor.faceIndex !== undefined) {
+      const h = 1 + 0.041 * Math.sin(2.07 * actor.faceIndex);
+      actor.stature *= h;
+      visual.scale.multiplyScalar(h);
+      visual.position.y *= h;
+      root.updateMatrixWorld(true);
+    }
+    outfit(actor, this.world.siteId);
     characterSurface(actor);
     dress(actor);
     // A conservative envelope for the whole animated body, expressed in each
@@ -442,23 +464,46 @@ export class Actors {
         z: Math.round(p.z / cell),
       }),
       grid = (x, z) =>
-        Math.abs(x * cell) < 5.4 &&
-        z * cell > -9.7 &&
+        (this.world.plan
+          ? insidePlan(this.world.plan, x * cell, z * cell)
+          : Math.abs(x * cell) < 5.4 && z * cell > -9.7) &&
         z * cell < 9 &&
         !(
           this.world.navigationBlocked?.(x * cell, z * cell, 0.23) ??
           this.world.blocked(x * cell, z * cell, 0.23)
         );
-    const nearest = (p) => {
+    const nearest = (p, from) => {
       const at = toGrid(p);
       if (grid(at.x, at.z)) return at;
-      for (let r = 1; r <= 3; r++)
-        for (let x = -r; x <= r; x++)
-          for (let z = -r; z <= r; z++)
-            if (grid(at.x + x, at.z + z)) return { x: at.x + x, z: at.z + z };
-      return at;
+      let best = null,
+        score = Infinity;
+      for (let r = 1; r <= 3; r++) {
+        for (let i = -r; i <= r; i++)
+          for (let j = -r; j <= r; j++) {
+            if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+            const x = at.x + i,
+              z = at.z + j;
+            if (!grid(x, z)) continue;
+            const cost =
+              Math.hypot(x * cell - p.x, z * cell - p.z) +
+              0.51 * Math.hypot(x * cell - from.x, z * cell - from.z);
+            if (cost < score) {
+              best = { x, z };
+              score = cost;
+            }
+          }
+        if (best && r >= 2) return best;
+      }
+      return best ?? at;
     };
-    const points = route(grid, nearest(a.pos), nearest(goal));
+    // A solid objective can sit flush against a wall. End the search on
+    // the first reachable side, never on a disconnected patch behind it.
+    const end = toGrid(goal),
+      start = nearest(a.pos, goal);
+    const points =
+      this.world.plan && !grid(end.x, end.z)
+        ? route(grid, start, end, 2)
+        : route(grid, start, nearest(goal, a.pos));
     return points
       .slice(1)
       .map((p) => new THREE.Vector3(p.x * cell, 0, p.z * cell));

@@ -1,12 +1,12 @@
 # Cash on Exit
 
-[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 19 · Desktop mouse and keyboard · WebGL 2
+[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 20 · Desktop mouse and keyboard · WebGL 2
 
 Take a private contract, meet the contact and get out alive. Payment clears when you extract.
 
 **Getting out** — Bring the recovered case back through the building and look for the van’s red lamps. Open the rear doors if needed, climb all the way in and stop moving. Hold **E** for two seconds to signal the driver. Release E or move to cancel. Clear the doorway and any infected inside the van before trying again. Once both doors lock and the hold completes, payment clears and the driver pulls away.
 
-**Field Build 19** — Six more addresses are on the desk. Try **Late checkout** for a first-floor motel quarantine. The visor comes down when equipped and briefed, on entering training or when danger takes you by surprise. Use **V** to lift or lower it and **F** to switch the headlight. The seal and glint are visual effects. They don't change incoming damage.
+**Field Build 20** — All eleven contracts now have their own floor plan, cast and local incident. Listen for the filing drawer at Rowe Print or follow the wet shoe prints past the showers at Marsh. The visor comes down when equipped and briefed, on entering training or when danger takes you by surprise. Use **V** to lift or lower it and **F** to switch the headlight. The seal and glint are visual effects. They don't change incoming damage.
 
 The title screen cuts between three live views of the infected at Sundown. You can start a game immediately. Data saver keeps the still cover where supported. Reduced motion holds one shot and skips the visor pull and the headlight reach.
 
@@ -29,17 +29,17 @@ Use **Next contract** at the safehouse desk to cycle through all eleven offers.
 
 | Contract | Location | Objective |
 | --- | --- | --- |
-| Rent day | Wick House | Meet Daniel and collect the case from his bedroom. |
-| Cold chain | Northway Market | Clear four infected and recover the stockroom file. |
-| Spin cycle | Rinse laundrette | Retrieve the deposit through the yellow boiler room door. You can avoid every infected. |
-| No visitors | St Anne urgent care | Clear five infected and collect the triage samples. |
+| Rent day | Wick House | Meet Daniel and collect the case from the bay window in his bedroom. |
+| Cold chain | Northway Market | Clear four infected and recover the file at Dock 2. |
+| Spin cycle | Rinse laundrette | Retrieve the deposit beside the hot return in the service passage. You can avoid every infected. |
+| No visitors | St Anne urgent care | Clear five infected and collect the samples from Specimens. |
 | Paper trail | Rowe Print | Speak to Luis and take the ledger from the archive. |
 | Late checkout | Sundown motel | Clear the first floor and recover the register from room 104. |
 | Short change | Bluebird night grill | Ask Ana about the missing deposit, then search the cold store. |
 | Lot 39 | Keel self storage | Recover the deeds from the open bay at the back. |
-| Private viewing | Lowe & Sons chapel | Clear the funeral home and collect the personal effects. |
-| Dead air | Room Tone studio | Speak to Sam and take the reels from the vocal booth. |
-| Deep end | Marsh municipal baths | Cross the changing room and retrieve the inspection kit from the showers. |
+| Private viewing | Lowe & Sons chapel | Clear the funeral home and collect the personal effects in the preparation room. |
+| Dead air | Room Tone studio | Speak to Sam and take the reels from the tape room beyond the baffles. |
+| Deep end | Marsh municipal baths | Cross the changing room and retrieve the inspection kit in the service lane behind the showers. |
 
 Bot matches rotate between **Dispatch** and **Pump Room**. Classic Zombies takes place in **Relay 9**, a ruined concrete signal station with four repairable breaches. The stairs lead to a raised gallery with its own breach.
 

@@ -232,10 +232,10 @@ function motel(w, { cabinet }) {
   w.light(3.31, 2.54, -6.65, "#ffbc74", 6, 0.48);
   w.light(-3.2, 2.46, -2.56, "#94bdb2", 5, 0.62);
 }
-function diner(w, { across, cabinet }) {
+function diner(w, { cabinet }) {
   const b = w.box.bind(w),
     m = w.library.materials;
-  across(w, -6.84, -4.44, 4.44, -2.59, "cold store", "#296350");
+
   b(-2.025, 0.527, -3.2, 0.784, 1.054, 4.66, "#30605b", true);
   b(-2.025, 1.096, -3.2, 0.963, 0.09, 4.79, cream);
   for (const h of [0.12, 0.78, 0.86, 1.04])
@@ -270,7 +270,7 @@ function diner(w, { across, cabinet }) {
       );
     w.prop("pendant", 2.92, 1.791, z, { height: 0.881 });
   }
-  for (let i = 0; i < 3; i++)
+  for (let i = 0; i < 2; i++)
     cabinet(w, -3.92, -1.46 - i * 1.81, 0.804, 0.88, 1.73, m.metal, 2);
   b(1.217, 1.329, -6.731, 2.62, 1.43, 0.064, dark);
   for (const [i, t] of [
@@ -319,14 +319,9 @@ function diner(w, { across, cabinet }) {
     w.cylinder(-2.021, 1.158 + 0.023 * i, -5.099, 0.157, 0.021, cream);
   for (let i = 0; i < 3; i++)
     w.paper(-0.247 + 0.22 * i, 0.011, -4.699 + 0.43 * i, i * 1.42);
-  tag(w, "COLD STORE", -2.59, 2.55, -6.733, 0.81);
-  w.shelf(0.43, -9.51);
-  w.shelf(2, -9.51);
-  bags(w, -4, -7.82, 2);
   w.light(0.25, 2.54, -1.77, "#cee9d8", 10, 1.45);
   w.light(2.91, 1.79, -3.27, "#ffb475", 6, 0.38);
   w.light(-2, 2.48, -5.39, "#ffca85", 7, 0.66);
-  w.light(-1.34, 2.45, -8.86, "#aeddd9", 7, 1.19);
 }
 function storage(w) {
   const b = w.box.bind(w),
@@ -342,7 +337,7 @@ function storage(w) {
           b(x - s * 0.051, 0.1 + j * 0.094, z, 0.027, 0.019, 2.154, "#63321f");
         b(x - s * 0.075, 0.776, z, 0.051, 0.169, 0.36, iron);
         w.cylinder(x - s * 0.108, 0.687, z, 0.049, 0.12, brass);
-      }
+      } else b(x, 2.29, z, 0.217, 0.49, 2.21, iron, true);
       b(x, 1.24, z + 1.126, 0.22, 2.48, 0.14, iron, true);
       tag(
         w,
@@ -393,15 +388,10 @@ function storage(w) {
   bags(w, -0.49, -9.52, 3);
   tag(w, "39", 3.68, 1.77, -9.87, 0.923, 0, "#853b23");
 }
-function chapel(w, { across }) {
+function chapel(w) {
   const b = w.box.bind(w),
     wood = "#463026",
     m = w.library.materials;
-  across(w, -7.14, -4.44, 4.44, -3.166, "preparation", "#46302c");
-  const prep = w.doors.at(-1);
-  prep.angle = prep.target = 1.47;
-  prep.pivot.rotation.y = prep.angle;
-  prep.open = true;
   for (const s of [-1, 1]) {
     for (let i = 0; i < 4; i++) {
       const z = -2.236 - i * 1.055,
@@ -413,7 +403,7 @@ function chapel(w, { across }) {
       b(x, 0.994, z + 0.251, 2.137, 0.044, 0.108, wood);
       if (i % 2) w.paper(x + 0.224, 0.525, z, 0.13);
     }
-    for (let i = 0; i < 22; i++)
+    for (let i = 0; i < (s === -1 ? 18 : 22); i++)
       b(
         s * 4.32,
         1.282,
@@ -480,13 +470,12 @@ function chapel(w, { across }) {
         : 2.91 + 0.35 * Math.sin(t * 5) + 0.21 * Math.cos(t * 17);
     },
   };
-  w.desk(1.25, -9.31);
-  w.shelf(-0.44, -9.46);
+
   for (const z of [-1.94, -4.96])
     w.prop("pendant", 0, 1.966, z, { height: 0.71 });
   w.light(0, 1.964, -1.94, "#ffd397", 5, 0.31);
   w.light(0, 1.964, -4.96, "#ffa767", 6, 0.31);
-  w.light(-2.12, 2.45, -8.26, "#bcd9dc", 8, 1.3);
+  w.light(-3.46, 2.42, -5.94, "#9baec1", 2, 0.38);
 }
 function studio(w, { across }) {
   const b = w.box.bind(w),

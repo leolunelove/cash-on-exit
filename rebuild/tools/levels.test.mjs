@@ -190,3 +190,35 @@ test("each approach has its own parking and footprint, with the gear, doors and 
   assert.equal(widths.size, JOBS.length);
   assert.equal(contacts.size, 4);
 });
+
+test("each job extends into a different wing and plays its local incident only once", () => {
+  const w = setup(),
+    shapes = new Set();
+  for (const job of JOBS)
+    for (let i = 0; i < 2; i++) {
+      w.site(job);
+      const [x, z] = job.goal,
+        [l, b, r, f] = w.plan.wing;
+      assert.ok(x >= l && x <= r && z >= b && z <= f, job.location);
+      shapes.add(JSON.stringify(w.plan.wing));
+      const event = w.incident;
+
+      let events = 0;
+      const sound = {
+        unease(at) {
+          events++;
+          assert.equal(at, event.origin);
+        },
+      };
+      event.update(0.016, point(0, 2), sound, false);
+      assert.equal(events, 0);
+      for (let j = 0; j < 310; j++)
+        event.update(0.016, event.origin, sound, i === 1);
+      assert.equal(events, 1);
+
+      w.clear();
+      assert.equal(w.incident, null);
+      assert.equal(w.plan, null);
+    }
+  assert.equal(shapes.size, JOBS.length);
+});

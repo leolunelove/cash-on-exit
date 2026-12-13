@@ -63,3 +63,6 @@ for (const file of [
   assets[`operator/${file}`] = `rig/pistol/${file}`;
 
 assets["people/portraits.webp"] = "people/portraits.webp";
+
+for (const sheet of ["night-shift", "coast"])
+  assets[`people/${sheet}.webp`] = `people/${sheet}.webp`;

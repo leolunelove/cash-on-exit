@@ -50,7 +50,7 @@ export function advanceReload(plan, dt) {
   }
   return added;
 }
-export function route(grid, start, goal) {
+export function route(grid, start, goal, tolerance = 1) {
   const key = (x, z) => `${x},${z}`,
     open = [{ x: start.x, z: start.z, g: 0 }],
     seen = new Map([[key(start.x, start.z), null]]),
@@ -65,7 +65,7 @@ export function route(grid, start, goal) {
         (b.g + Math.abs(b.x - goal.x) + Math.abs(b.z - goal.z)),
     );
     const p = open.shift();
-    if (Math.abs(p.x - goal.x) + Math.abs(p.z - goal.z) <= 1) {
+    if (Math.abs(p.x - goal.x) + Math.abs(p.z - goal.z) <= tolerance) {
       end = p;
       break;
     }

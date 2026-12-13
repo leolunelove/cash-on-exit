@@ -447,6 +447,10 @@ function wash(w) {
   }
   washerGlass(w, centers);
   across(w, -7.44, -4.5, 4.5, -2.24, "boiler", "#b78d36");
+  const boiler = w.doors.at(-1);
+  boiler.open = true;
+  boiler.angle = boiler.target = 1.49;
+  boiler.pivot.rotation.y = boiler.angle;
   stripe(w, -7.344, 0.995, 6.645, mint);
   w.label("STAFF   /   BOILER", -2.26, 2.356, -7.35, 1.28, 0, "#4e4633");
   for (let j = 0; j < 3; j++) {
@@ -531,7 +535,7 @@ function wash(w) {
   }
   linen(w, -1.157, 1.161, -2.531, 0.387, 0.174, 0.466, "#666267");
   linen(w, -1.17, 1.253, -2.56, 0.37, 0.083, 0.38, "#c0b6a3").rotation.y = 0.19;
-  w.prop("trash", -3.27, 0, -6.891, { height: 0.5 });
+  w.prop("trash", -3.29, 0, -6.057, { height: 0.5 });
   for (let n = 0; n < 3; n++)
     w.paper(-2.802 + 0.213 * n, 0.012 + n * 0.001, -3.15 + 0.117 * n, n * 1.81);
   w.grime(0.52, 1.386, -7.31, 2.1, 2.26, 0, "leaking006", 0.33);
@@ -690,7 +694,7 @@ function clinic(w) {
     wardDivider(w, z);
     w.boxes.push({ x: 3.732, z, w: 1.245, d: 0.114, minY: 0.388, maxY: 2.41 });
   }
-  cabinet(w, -3.698, -9.602, 1.191, 1.941, 0.466, "#a3afa8", 5);
+  cabinet(w, -3.948, -9.602, 0.753, 1.941, 0.466, "#a3afa8", 5);
   w.prop("trash", -0.005, 0, -4.21, { height: 0.435 });
   for (let i = 0; i < 10; i++)
     w.paper(

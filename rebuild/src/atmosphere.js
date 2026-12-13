@@ -218,6 +218,8 @@ export class RoomTone {
       this.signal = Math.max(this.signal, sag * loss * 0.35);
     }
     const equipment = this.kind === location ? this.age : 99;
+    if (indoor && dt > 0)
+      world.incident?.update(dt, player.pos, sound, player.reduced);
     world.machine?.update(
       this.clock,
       1 - 0.58 * drop,

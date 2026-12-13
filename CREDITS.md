@@ -118,3 +118,7 @@ The barrier faces use new cuts of the credited weathered timber, with procedural
 ## Field Build 19
 
 The six new addresses, menu camera sequence, visor, headlight, fabric response and impact effects use original code and the credited character, prop, audio and material libraries. The menu renders in real time.
+
+## Field Build 20
+
+OpenAI image generation supplied original fictional adult portraits and location photographs on the night-shift and coast texture sheets. In-game characters use the existing credited rigs, fitted meshes, hand-placed facial landmarks, cloth shaders and accessories. The wings, entrances, objects and local incidents were built for Cash on Exit using the existing material and sound libraries.

@@ -382,6 +382,7 @@ function depart() {
         new THREE.Vector3(x, 0, z),
         "Infected",
         job.cast?.[i] ?? ["worker", "female", "resident"][i % 3],
+        i,
       );
       const headings = {
         market: [-1.77, 1.8, 0.04, 2.9],

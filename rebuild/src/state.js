@@ -69,8 +69,8 @@ export const JOBS = [
     personAt: [-2.45, -3.37],
     find: "Speak to Daniel in the sitting room",
     answer:
-      "It’s under the window in the bedroom. Down the hall on your right. Take it and go.",
-    goal: [2.97, -8.92],
+      "It’s in the little window bay behind the bed. Down the hall on your right. Take it and go.",
+    goal: [3.46, -11.238],
     objective: "Collect the bedroom case",
     item: "payment",
     floor: "wood",
@@ -82,16 +82,17 @@ export const JOBS = [
   {
     id: "clear",
     location: "market",
+    cast: ["worker", "female", "resident", "contact"],
     name: "Cold chain",
     site: "NORTHWAY MARKET",
     type: "CONTAINMENT",
     fee: 1100,
     brief:
-      "Only the dairy chillers are still running. Clear four infected from the shop, collect the incident file in the stockroom and get out.",
+      "Only the dairy chillers are still running. Clear four infected from the shop, collect the incident file at the receiving dock and get out.",
     contact: "The night manager",
     lines: [
       "I locked up when they stopped answering. Four of my staff are still inside.",
-      "The stockroom door is past the freezers on the right. The file is in there.",
+      "The stockroom door is past the freezers on the right. Turn right again. Look for the loading shutter.",
     ],
     spawns: [
       [-2.3, -5.98],
@@ -100,8 +101,8 @@ export const JOBS = [
       [-1.13, -8.71],
     ],
     area: "market",
-    goal: [2.9, -8.9],
-    objective: "Recover the stockroom file",
+    goal: [6.19, -6.033],
+    objective: "Recover the file at Dock 2",
     item: "file",
     loose: [
       ["bottle", 1.92, 1.063, -0.58],
@@ -113,6 +114,7 @@ export const JOBS = [
   {
     id: "recover",
     location: "wash",
+    cast: ["resident", "female", "contact"],
     name: "Spin cycle",
     site: "24H / RINSE",
     type: "RECOVERY",
@@ -122,15 +124,15 @@ export const JOBS = [
     contact: "The attendant",
     lines: [
       "They followed the courier inside. I can still hear them behind the dryers.",
-      "The deposit is in the boiler room, through the yellow door. Just get the case.",
+      "Left past the last dryer. Follow the red pipes to the hot return. The case is there.",
     ],
     spawns: [
       [-2.78, -4.95],
       [2.31, -6.41],
       [-0.25, -8.84],
     ],
-    goal: [-3.38, -8.95],
-    objective: "Get the boiler room deposit",
+    goal: [-5.47, -4.799],
+    objective: "Get the deposit by the red pipes",
     item: "deposit",
     loose: [
       ["can", 0.44, 0.065, -1.09],
@@ -141,6 +143,7 @@ export const JOBS = [
   {
     id: "clear",
     location: "clinic",
+    cast: ["contact", "female", "resident", "contact", "resident"],
     name: "No visitors",
     site: "ST ANNE / URGENT CARE",
     type: "CONTAINMENT",
@@ -150,7 +153,7 @@ export const JOBS = [
     contact: "The duty nurse",
     lines: [
       "The waiting room leads to the ward on the right. They’ve been moving between the beds.",
-      "There’s a sample case in triage at the far end. Bring it out once it’s safe.",
+      "Go left at the last bed. The case is in the specimen room behind triage.",
     ],
     spawns: [
       [-2.83, -2.78],
@@ -160,8 +163,8 @@ export const JOBS = [
       [-2.32, -8.52],
     ],
     area: "clinic",
-    goal: [-3.59, -9.07],
-    objective: "Recover the triage samples",
+    goal: [-2.16, -12.047],
+    objective: "Recover the case in Specimens",
     item: "samples",
     loose: [
       ["can", 0.48, 0.065, -1.25],
@@ -186,8 +189,8 @@ export const JOBS = [
     personAt: [2.86, -4.51],
     find: "Find Luis on the print floor",
     answer:
-      "The ledger’s in the archive. Go past the cutting table, then left through the green door.",
-    goal: [-3.52, -8.34],
+      "The ledger’s in the archive. Go past the cutting table, left through the green door, then right behind the files. Under M to Z.",
+    goal: [1.84, -10.651],
     objective: "Take the archive ledger",
     item: "ledger",
     floor: "damagedFloor",

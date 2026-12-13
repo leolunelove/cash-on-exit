@@ -3,7 +3,7 @@
 export const nightJobs = [
   {
     location: "motel",
-    cast: ["female", "worker", "resident", "worker"],
+    cast: ["female", "worker", "resident", "contact"],
     headings: [1.67, 2.51, -1.6, 0.89],
     id: "clear",
     name: "Late checkout",
@@ -15,7 +15,7 @@ export const nightJobs = [
     contact: "Jean, night clerk",
     lines: [
       "Four of them upstairs. I locked the lift. You can get straight onto the first floor from this side of the hill.",
-      "The register’s in 104. Last room on your right. Nobody signed out.",
+      "The register’s in 104. Last door on your right. Through to the linen room. Nobody signed out.",
     ],
     spawns: [
       [-0.16, -4.38],
@@ -24,8 +24,8 @@ export const nightJobs = [
       [2.09, -7.47],
     ],
     area: "motel floor",
-    objective: "Take the register from room 104",
-    goal: [3.42, -9.15],
+    objective: "Take the register behind room 104",
+    goal: [1.29, -11.95],
     item: "register",
     floor: "wood",
     loose: [
@@ -53,11 +53,11 @@ export const nightJobs = [
     answer:
       "I put the bag in the cold store. Green door, past the stools on your left. Please count it somewhere else.",
     objective: "Collect the cold-store deposit",
-    goal: [-3.56, -9.01],
+    goal: [-6.08, -4.181],
     item: "deposit",
     loose: [
       ["can", 0.5, 0.065, -2.26],
-      ["nut", -3.16, 0.044, -7.65],
+      ["nut", -3.16, 0.044, -6.18],
     ],
   },
   {
@@ -73,7 +73,7 @@ export const nightJobs = [
       "A storage unit sold twice at auction. Retrieve the title deeds from bay 39 before the buyer arrives. Three infected are loose in the aisles.",
     contact: "Oren, auctioneer",
     lines: [
-      "Follow the orange shutters to the back right. Bay 39 is open.",
+      "Follow the orange shutters to the back right. Bay 39 is open. He was sleeping in there.",
       "Something’s loose between the rows. The doors just rattle on their own now.",
     ],
     spawns: [
@@ -83,7 +83,7 @@ export const nightJobs = [
     ],
     area: "units",
     objective: "Retrieve the deeds from bay 39",
-    goal: [3.51, -8.95],
+    goal: [8.524, -8.151],
     item: "titles",
     floor: "damagedFloor",
     loose: [
@@ -93,7 +93,7 @@ export const nightJobs = [
   },
   {
     location: "chapel",
-    cast: ["resident", "female", "worker", "resident"],
+    cast: ["resident", "female", "contact", "resident"],
     headings: [-2.86, -1.22, 2.54, -0.51],
     id: "clear",
     name: "Private viewing",
@@ -111,16 +111,16 @@ export const nightJobs = [
       [0.08, -5.82],
       [3.66, -3.54],
       [-3.58, -5.37],
-      [-1.4, -8.24],
+      [-6.12, -3.97],
     ],
     area: "funeral home",
     objective: "Recover the personal effects",
-    goal: [-3.64, -9.17],
+    goal: [-5.43, -2.582],
     item: "effects",
     floor: "wood",
     loose: [
       ["bottle", 0.4, 0.13, -3.19],
-      ["can", -1.25, 0.065, -8.8],
+      ["can", -5.73, 0.065, -6.36],
     ],
   },
   {
@@ -141,9 +141,9 @@ export const nightJobs = [
     personAt: [2.97, -4.66],
     find: "Speak to Sam by the mixing desk",
     answer:
-      "Listen. That loop is still going. The reels are through the red door on the right, next to the mic.",
+      "Listen. That loop is still going. The reels are through the red door. Turn left past the mic. Last booth, by the tape deck.",
     objective: "Collect the master reels",
-    goal: [3.47, -8.82],
+    goal: [-6.298, -7.357],
     item: "reels",
     floor: "wood",
     loose: [
@@ -165,7 +165,7 @@ export const nightJobs = [
     contact: "Sol, caretaker",
     lines: [
       "The pool’s drained. That running water is coming from the showers.",
-      "Go round the blue lockers on your left and through the white door. The kit’s against the back wall.",
+      "Go round the blue lockers on your left and through the white door. Turn right and follow the wet footprints into the plant passage.",
     ],
     spawns: [
       [-2.38, -3.98],
@@ -173,8 +173,8 @@ export const nightJobs = [
       [1.12, -8.82],
     ],
     area: "baths",
-    objective: "Find the kit in the showers",
-    goal: [-0.38, -9.21],
+    objective: "Find the kit past the showers",
+    goal: [6.43, -3.164],
     item: "kit-baths",
     loose: [
       ["bottle", -1.68, 0.13, -1.58],

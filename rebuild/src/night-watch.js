@@ -35,7 +35,13 @@ export function nightWatch(library, environment) {
     ["resident", -0.248, -6.81, 1.44],
     ["worker", 0.668, -8.749, 1.82],
   ].map(([role, x, z, yaw], i) => {
-    const a = people.add("infected", new T.Vector3(x, 0, z), "", role);
+    const a = people.add(
+      "infected",
+      new T.Vector3(x, 0, z),
+      "",
+      role,
+      [0, 2, 1][i],
+    );
     people.action(a, i === 1 ? "idle" : "cough");
     a.phase = 2 + i * 3.38;
     a.root.rotation.y = yaw;

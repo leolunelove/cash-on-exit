@@ -173,7 +173,7 @@ const nightStreets = {
   ],
   diner: [
     0.83,
-    "worker",
+    "resident",
     -1.92,
     1.72,
     "#3c5254",
@@ -229,7 +229,7 @@ const nightStreets = {
   ],
   pool: [
     1.22,
-    "worker",
+    "contact",
     -1.71,
     2.03,
     "#35485b",
@@ -380,37 +380,76 @@ export function approach(w, id) {
   const s = streets[id],
     m = w.library.materials;
   const leaf = w.doorway(-0.56, 0, "z", 1.12, "entry", s.door).leaf;
-  // Steel kick plate and offset mail slot / inspection panel.
-  w.box(0.56, 0.196, 0.057, 0.98, 0.255, 0.015, iron, false, leaf);
-  if (id === "flat") {
-    w.box(0.56, 0.86, 0.068, 0.32, 0.09, 0.023, ink, false, leaf);
-    w.box(0.56, 0.88, 0.084, 0.29, 0.041, 0.009, aluminium, false, leaf);
-  } else {
-    w.box(0.39, 1.69, 0.065, 0.356, 0.611, 0.036, aluminium, false, leaf);
-    w.box(
-      0.39,
-      1.69,
-      0.087,
-      0.31,
-      0.566,
-      0.016,
-      id === "clinic" ? "#808f8e" : "#17201e",
-      false,
-      leaf,
+  // Hardware travels with the leaf, including on a partial opening.
+  const panel = (x, y, wid, h, c, z = 0.062) =>
+    w.box(x, y, z, wid, h, 0.023, c, false, leaf);
+  const port = (r, z, c) => {
+    w.cylinder(0.542, 1.527, z, r, 0.029, c, leaf).rotation.x = Math.PI / 2;
+  };
+  if (id === "diner") {
+    port(0.227, 0.064, aluminium);
+    port(0.196, 0.082, ink);
+    port(0.162, 0.099, "#485957");
+    panel(0.564, 0.236, 1.053, 0.39, aluminium);
+  } else if (id === "chapel" || id === "motel") {
+    const wood = id === "chapel";
+    for (const x of [0.316, 0.785]) {
+      panel(x, 1.11, 0.436, 1.968, wood ? "#625041" : "#9c4b3e");
+      for (const y of [0.593, 1.588])
+        panel(x, y, 0.356, 0.875, wood ? "#372b22" : "#652f2a", 0.083);
+    }
+    if (!wood) port(0.033, 0.114, yellow);
+  } else if (id === "storage" || id === "pool") {
+    panel(0.56, 0.447, 0.82, 0.592, ink);
+    for (let j = 0; j < 8; j++)
+      panel(0.56, 0.212 + 0.067 * j, 0.79, 0.05, aluminium, 0.082);
+    panel(0.56, 1.46, 1.08, 0.117, id === "storage" ? yellow : bone);
+  } else if (id === "studio" || id === "market" || id === "wash") {
+    const soft = id === "studio";
+    panel(
+      0.486,
+      1.562,
+      soft ? 0.52 : 0.236,
+      0.781,
+      soft ? "#42222b" : aluminium,
     );
-    if (id === "press")
-      for (let i = 0; i < 5; i++)
-        w.box(
-          0.39,
-          1.46 + i * 0.11,
-          0.104,
-          0.324,
-          0.014,
-          0.019,
-          iron,
-          false,
-          leaf,
-        );
+    panel(0.486, 1.562, soft ? 0.442 : 0.166, 0.695, ink, 0.083);
+    if (id === "wash")
+      for (let j = 0; j < 5; j++)
+        panel(0.56, 0.14 + j * 0.082, 1.04, 0.048, iron);
+    else panel(0.56, 0.238, 1.047, 0.364, soft ? ink : aluminium);
+  } else {
+    w.box(0.56, 0.196, 0.057, 0.98, 0.255, 0.015, iron, false, leaf);
+    if (id === "flat") {
+      w.box(0.56, 0.86, 0.068, 0.32, 0.09, 0.023, ink, false, leaf);
+      w.box(0.56, 0.88, 0.084, 0.29, 0.041, 0.009, aluminium, false, leaf);
+    } else {
+      w.box(0.39, 1.69, 0.065, 0.356, 0.611, 0.036, aluminium, false, leaf);
+      w.box(
+        0.39,
+        1.69,
+        0.087,
+        0.31,
+        0.566,
+        0.016,
+        id === "clinic" ? "#808f8e" : "#17201e",
+        false,
+        leaf,
+      );
+      if (id === "press")
+        for (let i = 0; i < 5; i++)
+          w.box(
+            0.39,
+            1.46 + i * 0.11,
+            0.104,
+            0.324,
+            0.014,
+            0.019,
+            iron,
+            false,
+            leaf,
+          );
+    }
   }
   w.floor(0, 4.7, 11, 9.4, "damagedFloor");
   const back = id === "clinic" || id === "market" ? 2.3 : s.height;

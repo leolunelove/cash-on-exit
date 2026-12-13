@@ -1,4 +1,5 @@
-import { selectCharacterDetail } from "../src/cast.js";
+import { JOBS } from "../src/state.js";
+import { casting, selectCharacterDetail } from "../src/cast.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -490,7 +491,7 @@ test("the contact wardrobe leaves the skin atlas alone and spectacles remain att
   system.clear();
 });
 
-test("the five fitted contacts have distinct faces, working skin weights and preserved speech shapes", async () => {
+test("the eleven fitted contacts have distinct faces, working skin weights and preserved speech shapes", async () => {
   const ids = new Set(),
     meshes = new Set();
   for (const [site, role] of Object.entries({
@@ -499,6 +500,12 @@ test("the five fitted contacts have distinct faces, working skin weights and pre
     wash: "resident",
     clinic: "female",
     press: "contact",
+    motel: "female",
+    diner: "resident",
+    pool: "contact",
+    chapel: "contact",
+    studio: "female",
+    storage: "resident",
   })) {
     const { system } = await actor(role);
     system.world.siteId = site;
@@ -540,6 +547,28 @@ test("the five fitted contacts have distinct faces, working skin weights and pre
     selectCharacterDetail(contact, 4);
     assert.equal(face.geometry, g);
   }
-  assert.equal(ids.size, 5);
-  assert.equal(meshes.size, 5);
+  assert.equal(ids.size, JOBS.length);
+  assert.equal(meshes.size, JOBS.length);
+});
+
+test("each contract role gets a separate fitted face independent of spawn history", () => {
+  const seen = new Set();
+  for (const { location, person, spawns, cast } of JOBS) {
+    function unique(kind, i = 0) {
+      const face = casting(kind, location, cast?.[i], 0, i);
+      assert.equal(face, casting(kind, location, cast?.[i], 31, i));
+      assert.ok(
+        face >= 0 && face < 43 && !seen.has(face),
+        location + " duplicate face " + face,
+      );
+      seen.add(face);
+    }
+    unique("contact");
+    if (person) unique("civilian");
+    if (spawns) {
+      assert.equal(spawns.length, cast.length);
+      spawns.forEach((_, i) => unique("infected", i));
+    }
+  }
+  assert.equal(seen.size, 41);
 });

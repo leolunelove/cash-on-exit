@@ -1,4 +1,4 @@
-import { Vector4 } from "three";
+import { Color, Vector4 } from "three";
 import { angleDelta, damp, clamp } from "./math.js";
 import { Spring } from "./motion.js";
 
@@ -28,10 +28,12 @@ export function dress(a) {
     mat.customProgramCacheKey = () => key + "-drape";
     mat.onBeforeCompile = (s, r) => {
       previous(s, r);
+      s.uniforms.clothTone = { value: a.outfit?.color ?? new Color() };
+      s.uniforms.clothCut = { value: a.outfit?.cut ?? -1 };
       s.uniforms.fabricMotion = { value: motion };
       s.uniforms.fabricUnit = { value: mesh.geometry.userData.unit };
       s.vertexShader =
-        "attribute vec4 drape; uniform vec4 fabricMotion; uniform float fabricUnit; varying vec2 hemShade;\n" +
+        "attribute vec4 drape; uniform vec4 fabricMotion; uniform float fabricUnit; varying vec3 clothPos; varying vec2 hemShade;\n" +
         s.vertexShader.replace(
           "#include <skinning_vertex>",
           `
@@ -48,16 +50,33 @@ export function dress(a) {
        vec3 fold=vec3(.010*hem*fabricMotion.x,.004*slack*drag,
          -.014*drag*hem+.009*fabricMotion.z*chest+.008*fabricMotion.w*side*knee-.009*drag*sleeve);
        transformed+=fabricUnit*drape.w*(fold+normalize(objectNormal)*crease);
-       hemShade=vec2(drape.w*slack*wav,drape.w);
+       clothPos=drape.xyz;hemShade=vec2(drape.w*slack*wav,drape.w);
        #include <skinning_vertex>
      `,
         );
       s.fragmentShader =
-        "varying vec2 hemShade;\n" +
+        "uniform vec3 clothTone; uniform int clothCut; varying vec3 clothPos; varying vec2 hemShade;\n" +
         s.fragmentShader.replace(
           "#include <roughnessmap_fragment>",
           `
        #include <roughnessmap_fragment>
+       if(clothCut>=0){
+         vec2 uv=clothPos.xy+vec2(.006*sin(clothPos.y*31.),.007*sin(clothPos.x*22.));
+         float shirt=smoothstep(.135,.201,uv.y)*(1.-smoothstep(.642,.686,uv.y));
+         vec3 tint=clothTone;
+         if(clothCut==1){
+           float stripe=1.-smoothstep(.015,.021,min(abs(uv.y-.487),abs(uv.y-.54)));
+           tint=mix(tint,vec3(.69,.67,.51),stripe);
+         }else if(clothCut==2){
+           vec2 thread=smoothstep(vec2(.24),vec2(.4),abs(fract(uv*12.)-.5));
+           tint*=.69+.44*thread.x+.4*thread.y;
+         }else if(clothCut==3){
+           float piping=1.-smoothstep(.004,.008,abs(uv.x));
+           tint*=1.-.62*piping;
+         }
+         float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+         diffuseColor.rgb=mix(diffuseColor.rgb,tint*(lum*3.3+.038),hemShade.y*shirt*.72);
+       }
        diffuseColor.rgb*=1.+.126*hemShade.x;
        roughnessFactor=mix(roughnessFactor,.87+.07*hemShade.x,.43*hemShade.y);
      `,

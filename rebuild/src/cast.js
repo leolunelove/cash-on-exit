@@ -33,15 +33,93 @@ const sites = {
   wash: 2,
   clinic: 3,
   press: 4,
-  motel: 7,
-  diner: 6,
-  storage: 5,
-  chapel: 8,
-  studio: 3,
-  pool: 0,
+
+  motel: 9,
+  diner: 10,
+  storage: 11,
+  chapel: 12,
+  studio: 13,
+  pool: 14,
 };
-export function casting(kind, site, variant, id) {
+// Pixel landmarks measured on the two additional sheets. In the last five
+// columns the coordinates are jaw, cheek, bridge, torso width and depth.
+profiles.push(
+  [117, 74, 47, 133, 177, 0.94, 1.08, 2, 1.11, 1.16],
+  [345, 68, 43, 126, 160, 1.19, 1.17, -2, 1.2, 1.29],
+  [573, 72, 43, 130, 174, 0.89, 0.96, 6, 0.9, 0.89],
+  [805, 72, 45, 130, 177, 1.16, 1.03, 5, 1.01, 1.14],
+  [1030, 80, 48, 140, 180, 0.92, 0.96, 1, 0.96, 1],
+  [115, 294, 44, 348, 391, 1.19, 1.07, 4, 1.14, 1.15],
+  [346, 294, 43, 352, 392, 0.88, 0.94, 7, 0.92, 0.93],
+  [574, 299, 41, 351, 384, 1.14, 1.14, -1, 1.14, 1.22],
+  [804, 305, 41, 357, 398, 1.06, 1.1, 2, 1.17, 1.15],
+  [1032, 302, 41, 355, 391, 0.95, 0.96, 4, 0.99, 0.97],
+);
+names.push(
+  "Jean",
+  "Kit",
+  "Oren",
+  "Lowe",
+  "Liv",
+  "Sol",
+  "Daniel",
+  "Luis",
+  "Ana",
+  "Sam",
+);
+const sick = [
+  [116, 539, 43, 591, 633],
+  [346, 526, 43, 580, 622],
+  [573, 529, 45, 589, 628],
+  [804, 529, 43, 582, 622],
+  [1032, 529, 43, 583, 627],
+  [115, 768, 42, 821, 862],
+  [344, 764, 44, 820, 854],
+  [574, 762, 43, 815, 852],
+  [805, 760, 42, 814, 851],
+  [1031, 763, 42, 818, 857],
+  [115, 998, 43, 1054, 1090],
+  [347, 983, 40, 1042, 1083],
+  [573, 984, 43, 1036, 1071],
+  [803, 982, 41, 1039, 1077],
+  [1030, 985, 43, 1038, 1078],
+  [118, 1222, 42, 1277, 1317],
+  [346, 1218, 43, 1277, 1311],
+  [574, 1211, 42, 1270, 1309],
+  [802, 1215, 43, 1274, 1314],
+  [1031, 1221, 41, 1276, 1315],
+  [160, 122, 70, 219, 275],
+  [474, 126, 72, 220, 278],
+  [785, 109, 69, 212, 273],
+  [1107, 107, 70, 206, 276],
+];
+for (const [i, row] of sick.entries()) {
+  const breadth = 0.9 + 0.061 * ((i * 5) % 6);
+  profiles.push([
+    ...row,
+    0.91 + 0.054 * (i % 6),
+    0.95 + 0.04 * ((i * 3) % 5),
+    (i % 11) - 4,
+    breadth,
+    breadth + 0.07 * Math.sin(i),
+  ]);
+  names.push("patient-" + (i + 1));
+}
+const tenants = { flat: 15, press: 16, diner: 17, studio: 18 };
+const patients = {
+  market: [20, 19, 21, 22],
+  wash: [23, 24, 25],
+  clinic: [26, 29, 27, 41, 28],
+  motel: [39, 30, 31, 32],
+  storage: [42, 33, 34],
+  chapel: [35, 40, 36, 37],
+  pool: [38, 6, 7],
+};
+export function casting(kind, site, variant, id, slot = 0) {
   if (kind === "contact" && sites[site] !== undefined) return sites[site];
+  if (kind === "civilian" && tenants[site] !== undefined) return tenants[site];
+  if (kind === "infected" && patients[site]?.[slot] !== undefined)
+    return patients[site][slot];
   if (variant === "female") return 7;
   if (variant === "worker") return 6;
   if (variant === "contact") return 8;
@@ -49,6 +127,22 @@ export function casting(kind, site, variant, id) {
 }
 const cache = new WeakMap();
 const distant = new WeakMap();
+// Keep a few recent fittings per source mesh. Active actors can share a
+// fitting across the title, field and waves. Never retire a live one.
+export function releaseCharacter(a) {
+  for (const { models, entry } of a.fittings ?? []) {
+    entry.refs--;
+    if (models.size <= 4) continue;
+    for (const [key, candidate] of models) {
+      if (candidate.refs) continue;
+      models.delete(key);
+      distant.get(candidate.geo)?.dispose();
+      candidate.geo.dispose();
+      if (models.size <= 4) break;
+    }
+  }
+  a.fittings = null;
+}
 
 // Every original vertex is the prefix of its fitted high-detail mesh.
 // Reuse the same fitted silhouette and UVs, but skip curved edge samples
@@ -114,6 +208,13 @@ function shape(point, profile, index, part) {
     point.z -= top * front * (index === 4 ? 0.029 : 0.009);
     if (index === 0) point.x *= 1 - 0.11 * top;
   }
+  if (index >= 9) {
+    const crown = smooth(y, 0.019, 0.106);
+    point.y += crown * (0.009 * Math.sin(index * 3.72) - 0.01);
+    point.z -= crown * front * (0.009 + 0.009 * Math.cos(index * 2.16));
+    point.x += front * chin * 0.0038 * Math.sin(index);
+    point.y += front * cheekPad * 0.002 * Math.sin(index * 3.11);
+  }
   if (part !== "Fabric") return;
   const chest =
     smooth(-y, 0.114, 0.294) *
@@ -141,6 +242,14 @@ function rebuild(mesh, origin, index, variant, detail) {
     xyz = sizes.position,
     n = xyz.count;
   const profile = profiles[index];
+  const shift = index >= 9 && index < 39,
+    coast = index >= 39;
+  const tileSize = shift ? 229 : coast ? 313.5 : 418;
+  const width = shift ? 1145 : 1254,
+    height = shift ? 1374 : 1254;
+  const [center, eyes] = profile;
+  const column = Math.floor(center / tileSize),
+    line = Math.floor(eyes / tileSize);
   const geo = new T.BufferGeometry(),
     edges = [],
     pairs = new Map(),
@@ -323,10 +432,10 @@ function rebuild(mesh, origin, index, variant, detail) {
             : nose + ((mouth - nose) * (dy - noseY)) / (lipY - noseY);
       const col = cx + (x * span) / eyeWidth;
       const margin = Math.min(
-        col % 418,
-        418 - (col % 418),
-        row % 418,
-        418 - (row % 418),
+        col % tileSize,
+        tileSize - (col % tileSize),
+        row % tileSize,
+        tileSize - (row % tileSize),
       );
       const mouthInside =
         (1 - smooth(Math.abs(x), 0.021, 0.031)) *
@@ -341,12 +450,15 @@ function rebuild(mesh, origin, index, variant, detail) {
         (1 - smooth(dy, 0.09, 0.114)) *
         (1 - smooth(y, 0.039, 0.063));
       const tile =
-        Math.floor(row / 418) === Math.floor(index / 3) &&
-        Math.floor(col / 418) === index % 3;
+        Math.floor(row / tileSize) === line &&
+        Math.floor(col / tileSize) === column;
       const mask = tile
-        ? smooth(margin, 4, 28) * front * (1 - mouthInside) * (1 - 0.97 * orbit)
+        ? smooth(margin, 3, tileSize * 0.067) *
+          front *
+          (1 - mouthInside) *
+          (1 - 0.97 * orbit)
         : 0;
-      portrait.setXYZ(i, col / 1254, row / 1254, mask);
+      portrait.setXYZ(i, col / width, row / height, mask);
     }
     cloth?.setXYZ(i, x, -y, z);
     if (fabric) {
@@ -380,15 +492,17 @@ function rebuild(mesh, origin, index, variant, detail) {
   return geo;
 }
 
-export function fitCharacter(a, site, atlas) {
+export function fitCharacter(a, site, atlas, library) {
   const eye = a.bones.get("face_LEye");
   if (!eye) return;
   const origin = eye
     .getWorldPosition(v())
     .lerp(a.bones.get("face_REye").getWorldPosition(v()), 0.5);
-  const index = casting(a.kind, site, a.variant, a.id);
+  const index = casting(a.kind, site, a.variant, a.id, a.slot);
   a.identity = names[index];
-  a.portraits = atlas;
+  a.portraits =
+    index >= 39 ? library?.coast : index >= 9 ? library?.shift : atlas;
+  a.faceIndex = index;
   a.visual.traverse((mesh) => {
     if (!mesh.isSkinnedMesh) return;
     const part = mesh.material.name;
@@ -399,12 +513,25 @@ export function fitCharacter(a, site, atlas) {
     if (!cache.has(source)) cache.set(source, new Map());
     const models = cache.get(source),
       key = index + ":" + detail;
-    if (!models.has(key))
-      models.set(key, rebuild(mesh, origin, index, a.variant, detail));
-    mesh.geometry = models.get(key);
+    const entry = models.get(key) ?? {
+      geo: rebuild(mesh, origin, index, a.variant, detail),
+      refs: 0,
+    };
+    models.delete(key);
+    models.set(key, entry);
+    entry.refs++;
+    (a.fittings ??= []).push({ models, entry });
+    mesh.geometry = entry.geo;
     if (detail) (a.lods ??= []).push({ mesh, near: mesh.geometry, source });
     mesh.boundingBox = null;
     mesh.boundingSphere = null;
+    if (part === "Hair" && index >= 9) {
+      const tone =
+        [0.45, 0.22, 1.23, 1.89, 0.14, 0.26, 0.32, 0.54, 0.17, 0.33][
+          index - 9
+        ] ?? 0.25 + 0.55 * (1 + Math.sin(index * 2.28));
+      mesh.material.color.setRGB(tone * 1.04, tone, tone * 0.92);
+    }
     if (part === "Hair" && (index === 0 || index === 4))
       mesh.material.color.setScalar(1.35);
   });
