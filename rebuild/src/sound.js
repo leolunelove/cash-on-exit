@@ -92,7 +92,71 @@ export class Sound {
     this.muted = !this.muted;
     if (this.master) this.master.gain.value = this.muted ? 0 : 0.35;
   }
-  listen(position, yaw, paused = false) {
+  // A filtered microphone floor changes with the enclosure. Give the
+  // street a long tail through the doorway, with almost no air in the van.
+  space(zone, location, bunker) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    if (!this.air) {
+      const n = ctx.sampleRate * 3,
+        buffer = ctx.createBuffer(1, n, ctx.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for (let i = 0; i < n; i++) samples[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource(),
+        filter = ctx.createBiquadFilter(),
+        gain = ctx.createGain();
+      src.loop = true;
+      src.buffer = buffer;
+      filter.type = "lowpass";
+      gain.gain.value = 0;
+      src.connect(filter).connect(gain).connect(this.characterBus);
+      src.start();
+      this.air = { filter, gain };
+    }
+    const [hz, level] =
+      zone === "yard"
+        ? [832, 0.116]
+        : zone === "van"
+          ? [142, 0.07]
+          : bunker
+            ? [226, 0.074]
+            : ({
+                wash: [334, 0.084],
+                flat: [187, 0.041],
+                market: [376, 0.069],
+                clinic: [280, 0.047],
+                press: [160, 0.065],
+              }[location] ?? [170, 0.035]);
+    this.air.filter.frequency.setTargetAtTime(hz, ctx.currentTime, 0.28);
+    this.air.gain.gain.setTargetAtTime(level, ctx.currentTime, 0.26);
+  }
+  // Keep one low continuous source at the working appliance. The
+  // synthesised interruption and the actual loss of hum share a clock.
+  motor(site, origin, age) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    if (!this.plant) {
+      const source = ctx.createOscillator(),
+        gain = ctx.createGain(),
+        pan = ctx.createStereoPanner();
+      source.type = "triangle";
+      source.frequency.value = site === "market" ? 51 : 71;
+      gain.gain.value = 0;
+      source.connect(gain).connect(pan).connect(this.characterBus);
+      source.start();
+      this.plant = { source, gain, pan };
+    }
+    const { pan, gain } = this.plant;
+    const mix = spatialMix(origin, this.listener?.position, this.listener?.yaw);
+    const off = age > 0.88 && age < 2.02;
+    gain.gain.setTargetAtTime(
+      off ? 0 : 0.058 * mix.volume,
+      ctx.currentTime,
+      off ? 0.024 : 0.17,
+    );
+    pan.pan.setTargetAtTime(mix.pan, ctx.currentTime, 0.072);
+  }
+  listen(position, yaw, paused = false, world) {
     this.listener = { position, yaw };
     this.characterPaused = paused;
     if (this.characterBus)
@@ -102,7 +166,16 @@ export class Sound {
         0.015,
       );
     for (const e of this.characterSources) {
+      if (world && e.origin && this.ctx.currentTime >= (e.checkAt ?? 0)) {
+        e.blocked = !world.sightClear(position, e.origin);
+        e.checkAt = this.ctx.currentTime + 0.085;
+      }
       const mix = spatialMix(e.origin, position, yaw, e.blocked);
+      e.filter.frequency.setTargetAtTime(
+        mix.cutoff,
+        this.ctx.currentTime,
+        0.067,
+      );
       e.gain.gain.setTargetAtTime(
         e.volume * mix.volume,
         this.ctx.currentTime,
@@ -112,6 +185,13 @@ export class Sound {
     }
   }
   stopCharacters(group) {
+    if ((!group || group === "room") && this.plant) {
+      this.plant.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
+      this.plant.source.stop(this.ctx.currentTime + 0.11);
+      this.plant = null;
+    }
+    if (!group && this.air)
+      this.air.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.045);
     for (const entry of [...this.characterSources])
       if (!group || entry.group === group) {
         entry.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.006);
@@ -153,7 +233,7 @@ export class Sound {
       .connect(gain)
       .connect(pan)
       .connect(this.characterBus);
-    const entry = { source, gain, pan, group, origin, blocked, volume };
+    const entry = { source, filter, gain, pan, group, origin, blocked, volume };
     this.characterSources.add(entry);
     source.onended = () => {
       this.characterSources.delete(entry);
@@ -320,12 +400,18 @@ export class Sound {
     );
   }
   step(material = "floor", run = false, quiet = false) {
-    this.noise(
-      0.09,
-      quiet ? 0.025 : run ? 0.15 : 0.085,
-      material === "outside" ? 800 : 450,
-    );
-    this.tone(90, 0.055, quiet ? 0.018 : 0.07, "sine", 45);
+    const pitch = 0.93 + Math.random() * 0.14;
+    const [scuff, hz, length] = {
+      outside: [820, 87, 0.084],
+      wood: [430, 129, 0.125],
+      van: [1130, 166, 0.112],
+      tile: [1340, 109, 0.063],
+    }[material] ?? [594, 97, 0.076];
+    const gain = quiet ? 0.022 : run ? 0.15 : 0.082;
+    this.noise(length, gain, scuff * pitch);
+    this.tone(hz * pitch, length, gain * 0.78, "sine", 45);
+    if (material === "van" || material === "wood")
+      this.tone(2.36 * hz, length * 1.22, gain * 0.24, "triangle", hz * 1.97);
   }
   latch() {
     this.noise(0.13, 0.2, 1700);

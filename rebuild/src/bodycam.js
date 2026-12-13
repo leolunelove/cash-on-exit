@@ -15,12 +15,13 @@ export class ExposureMeter extends Pass {
     this.material = new THREE.ShaderMaterial({
       uniforms: { tDiffuse: { value: null } },
       vertexShader: vertex,
-      fragmentShader: `uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;float l=dot(c,vec3(.2126,.7152,.0722));gl_FragColor=vec4(clamp((log2(max(.00001,l))+14.)/20.,0.,1.),0.,0.,1.);}`,
+      fragmentShader: `uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;float l=dot(c,vec3(.2126,.7152,.0722));gl_FragColor=vec4(clamp((log2(max(.00001,l))+14.)/20.,0.,1.),clamp(.5+.5*(c.r-c.b)/(.025+c.r+c.b),0.,1.),0.,1.);}`,
       depthTest: false,
       depthWrite: false,
     });
     this.quad = new FullScreenQuad(this.material);
     this.pixels = new Uint8Array(24 * 14 * 4);
+    this.balance = this.tint = 0;
     this.exposure = 1.25;
     this.want = 1.25;
     this.wait = 0;
@@ -29,6 +30,7 @@ export class ExposureMeter extends Pass {
   }
   render(renderer, writeBuffer, readBuffer, dt = 0.016) {
     this.exposure = adaptExposure(this.exposure, this.want, dt);
+    this.balance += (this.tint - this.balance) * (1 - Math.exp(-dt * 0.71));
     this.wait -= dt;
     if (this.wait > 0 || this.pending || !this.supported) return;
     this.wait = 0.16;
@@ -42,6 +44,7 @@ export class ExposureMeter extends Pass {
       .readRenderTargetPixelsAsync(this.target, 0, 0, 24, 14, this.pixels)
       .then(() => {
         let sum = 0,
+          cast = 0,
           weights = 0;
         const bright = [];
         for (let y = 0; y < 14; y++)
@@ -51,9 +54,15 @@ export class ExposureMeter extends Pass {
               -5 * ((x / 23 - 0.5) ** 2 + (y / 13 - 0.5) ** 2),
             );
             sum += v * w;
+            cast += w * (this.pixels[(x + y * 24) * 4 + 1] / 255 - 0.5);
             weights += w;
             bright.push(2 ** v);
           }
+        this.tint = THREE.MathUtils.clamp(
+          (cast / weights) * 1.15,
+          -0.095,
+          0.095,
+        );
         bright.sort((a, b) => b - a);
         this.want = exposureTarget(
           sum / weights,
@@ -88,6 +97,7 @@ export function createBodycam() {
       uGrain: { value: reduced ? 0.015 : 0.042 },
       uPulse: { value: 0 },
       uRoom: { value: new THREE.Vector2() },
+      uBalance: { value: 0 },
       uAfter: { value: 0 },
       uMotion: { value: reduced ? 0 : 1 },
       uVelocity: { value: new THREE.Vector2() },
@@ -98,7 +108,7 @@ export function createBodycam() {
       uniform sampler2D tDiffuse;
       uniform float uTime,uAspect,uHalf,uSourceTan,uExposure,uGrain,uHurt,uPulse;
       uniform vec2 uVelocity,uResolution,uRoom;
-      uniform float uMotion,uAfter;
+      uniform float uMotion,uAfter,uBalance;
       varying vec2 vUv;
       float hash(vec2 p){vec3 v=fract(vec3(p.xyx)*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);}
       // Keep the corners inside the source frame without wasting centre pixels.
@@ -138,6 +148,10 @@ export function createBodycam() {
         float band=cos(sensor.y*11.6+uTime*3.15);
         float gain=1.-.21*uAfter-.066*fault+room*uMotion*.018*band;
         c=max(c,vec3(0.))*uExposure*gain;
+        c.rb*=vec2(1.-uBalance,1.+uBalance);
+        // Hot reflections briefly scatter across neighbouring photosites.
+        float scatter=smoothstep(.78,3.,max(nearLight.g,core.g)*uExposure);
+        c+=scatter*nearLight*.076;
         // Short highlight shoulder, slight green cast in underexposed areas,
         // tungsten roll-off around the practical lights and soft lens falloff.
         float falloff=1./(1.+.27*r2+.51*r2*r2);
@@ -155,7 +169,10 @@ export function createBodycam() {
         // Fixed lens stain, temporal luma grain, very faint codec blocks.
         vec2 cell=floor(gl_FragCoord.xy/1.28);
         float grain=hash(cell+frame*17.13)-.5;
-        float amount=uGrain*mix(1.,.35,smoothstep(0.,.55,l));
+        float amount=uGrain*mix(.74+shade*.45,.27,smoothstep(0.,.55,l));
+        float codec=smoothstep(.003,.018,length(uVelocity))*room;
+        float blockBias=hash(floor(gl_FragCoord.xy/vec2(16.,12.))+frame)-.5;
+        c=mix(c,floor(c*43.+.5+blockBias)/43.,codec*.43);
         c+=amount*(grain+.19*(hash(floor(gl_FragCoord.xy/8.)+frame*3.7)-.5));
         c+=(hash(vec2(floor(gl_FragCoord.y/2.),frame))-.5)*amount*.27;
         // Shadow chroma noise is coarser and updates more slowly than luma.
@@ -166,7 +183,7 @@ export function createBodycam() {
         vec2 grid=q*13.;
         float fleck=hash(floor(grid)+.19);
         float dirt=(1.-smoothstep(.03,.21,length(fract(grid)-.5)))*smoothstep(.91,.995,fleck);
-        c+=dirt*edge*.036;
+        c+=dirt*edge*(.004+.097*smoothstep(.11,1.05,l));
         c+=vec3(.056,.032,.014)*uPulse*(1.-.7*edge);
         c=mix(c,vec3(c.r*.8+.21,c.g*.22,c.b*.18),uHurt*edge*.63);
         // A physical lens hood, strongest in the corners, independent of aspect.

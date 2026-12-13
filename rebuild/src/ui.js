@@ -28,7 +28,7 @@ const keys = [
   ["Throw / Set down", "G / X"],
   ["Aim / Fire", "RMB / LMB"],
   ["Reload / Holster", "R / B"],
-  ["Torch", "F"],
+  ["Torch / Check status", "F / Tab"],
   ["Arena weapons", "1 2 3"],
   ["Pause / Audio", "Esc / M"],
 ];
@@ -93,7 +93,7 @@ function pageContent(page, game) {
             : s.mode === "contracts"
               ? s.job.site
               : game.trainingName,
-          "Paused",
+          "Recording held",
         ) +
         options([
           ["Resume", "resume"],
@@ -256,6 +256,7 @@ export class UI {
   close() {
     this.page = null;
     this.panel.hidden = true;
+    this.recall = 3.5;
     delete this.panel.dataset.page;
     delete document.body.dataset.menu;
     delete document.body.dataset.cover;
@@ -269,9 +270,10 @@ export class UI {
       this.page === "loading"
         ? ""
         : `<kbd>↑</kbd><kbd>↓</kbd> Select <kbd>Enter</kbd> Confirm ${back ? "<kbd>Esc</kbd> Back" : ""}`;
+    get("location").hidden = false;
     get("location").innerHTML = nav;
     get("meta").innerHTML =
-      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 14</span>`;
+      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 15</span>`;
   }
   show(page, game) {
     const prev = this.page;
@@ -359,6 +361,22 @@ export class UI {
     setText("heading", String(angle).padStart(3, "0") + "°");
     setText("timecode", clock(game.recordTime ?? s.time));
     const o = game.objective();
+    const inside = s.phase === "inside";
+    if (this.lastTask !== o.text || this.lastPhase !== s.phase) {
+      this.lastTask = o.text;
+      this.lastPhase = s.phase;
+      this.recall = 5;
+    }
+    this.recall = Math.max(0, (this.recall ?? 0) - dt);
+    const quiet = inside && !this.recall && !s.extraction;
+    get("hud").classList.toggle("quiet", quiet);
+    get("vitals").classList.toggle("essential", s.hp < 65);
+    get("ammo").classList.toggle(
+      "essential",
+      !!held || !!mag.plan || mag.ammo < 4 || game.weapon.shotAge < 3,
+    );
+    get("heading").hidden = quiet;
+    get("location").hidden = quiet;
     this.paint(
       "objective",
       `<small>${escape(o.label)}</small>${escape(o.text)}${o.hint ? `<em>${escape(o.hint)}</em>` : ""}`,

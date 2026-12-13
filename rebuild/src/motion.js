@@ -119,6 +119,7 @@ export class Handling {
     this.run = 0;
     this.walk = 0;
     this.travel = 0;
+    this.breath = 0;
     this.stride = 0;
     this.cant = 0;
     this.clearance = 0;
@@ -144,6 +145,7 @@ export class Handling {
       strafe = 0,
       forward = 0,
       phase = 0,
+      breathing,
       wall = 0,
       reduced = false,
     },
@@ -173,7 +175,14 @@ export class Handling {
       clamp(pitch, -4, 4) * 0.011 * scale * strength,
     );
     const push = this.heave.step(dt, forward * 0.013 * strength);
-    const breath = Math.sin(this.travel * 1.64) * 0.002 * scale * strength;
+    // Hands ride the same breath as the chest mount with a short delay.
+    this.breath = damp(
+      this.breath ?? 0,
+      breathing ?? Math.sin(this.travel * 1.64) * 0.004,
+      6,
+      dt,
+    );
+    const breath = this.breath * 0.54 * scale * strength;
     const pulse =
       clamp(this.kick.step(dt), -0.22, 1.32) *
       (1 - f * 0.25) *

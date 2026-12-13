@@ -103,7 +103,9 @@ export function wornFloor(w, material, site, width, depth, centerZ) {
     ctx.restore();
   }
   if (site === "market") {
-    spill(-1.907, -2.19, 0.29, 0.435, "#fff9e0");
+    spill(-3.04, -5.74, 0.494, 0.87, "#566154");
+    spill(-2.548, -5.55, 0.335, 0.14, "#566154");
+    spill(-1.907, -2.19, 0.21, 0.39, "#ebe4cf");
     spill(-1.764, -2.52, 0.18, 0.23, "#fff9e0");
     spill(-2.08, -2.62, 0.061, 0.088, "#fff9e0");
   } else if (site === "wash") {
@@ -128,7 +130,17 @@ export function wornFloor(w, material, site, width, depth, centerZ) {
       vec4 wear=texture2D(traceMap,vMapUv*vec2(${(2 / width).toFixed(6)},${(2 / depth).toFixed(6)}));
       float wet=smoothstep(.46,.78,wear.a);
       diffuseColor.rgb=mix(diffuseColor.rgb,wear.rgb*wear.rgb*.73,wear.a*.87);
-      roughnessFactor=mix(roughnessFactor,.17,wet);
+      roughnessFactor=mix(roughnessFactor,.13,wet);
+      ${
+        site === "market"
+          ? `// Broad reflected chiller strip, broken up by the tile normal.
+        vec2 floorPos=vMapUv*2.-vec2(4.5,10.);
+        float coldPool=exp(-1.28*abs(floorPos.x+2.86)-.37*pow(abs(floorPos.y+3.24),2.));
+        diffuseColor.rgb*=1.+coldPool*.6;
+        roughnessFactor=mix(roughnessFactor,.24,coldPool*.67);
+      `
+          : ""
+      }
       `,
       );
   };
@@ -235,6 +247,19 @@ export function washerGlass(w, centers) {
     ctx.lineWidth = 2;
     ctx.stroke();
   }
+  // Mineral deposits and drops stay on the stationary glass.
+  for (let i = 0; i < 420; i++) {
+    const a = i * 2.39996,
+      r = 182 * Math.sqrt(i / 420);
+    const x = r * Math.cos(a),
+      y = r * Math.sin(a);
+    ctx.fillStyle = "#86998e52";
+    ctx.beginPath();
+    ctx.ellipse(x, y, 1 + (i % 2), 1 + (i % 4), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#e6e9dc9a";
+    ctx.fillRect(x, y, 1, 1);
+  }
   const map = w.own(new T.CanvasTexture(c));
   map.colorSpace = T.SRGBColorSpace;
   const mat = w.own(
@@ -246,6 +271,42 @@ export function washerGlass(w, centers) {
       side: T.DoubleSide,
     }),
   );
+  // One unbalanced load turns behind the enamel rim. Use instance ID
+  // so glass and laundry stay in the same draw with separate motion.
+  const spin = { value: 0 };
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.spin = spin;
+    shader.vertexShader =
+      "varying float drum;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n drum=float(gl_InstanceID);",
+      );
+    shader.fragmentShader =
+      "varying float drum;uniform float spin;\n" +
+      shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `
+      #include <map_fragment>
+      vec2 p=vMapUv-.5;
+      float a=drum*4.18+(abs(drum-3.)<.2?spin:0.);
+      vec2 f=mat2(cos(a),sin(a),-sin(a),cos(a))*p;
+      float folds=sin(42.*f.x+sin(f.y*36.)+2.*sin(f.x*13.+drum));
+      float fabric=(1.-smoothstep(.258,.346,length(p)))*(1.-smoothstep(.06,.14,f.y+.063*folds+.12*sin(12.*f.x)));
+      vec3 tint=mix(vec3(.043,.091,.089),vec3(.24,.14,.079),smoothstep(-.1,.1,f.x+.05*folds));
+      if(mod(drum,4.)>1.5)diffuseColor.rgb+=fabric*tint*(.65+.31*folds);
+    `,
+      );
+  };
+  const [x, y, z] = centers[3];
+  w.machine = {
+    origin: new T.Vector3(x, y, z),
+    update: (t, power, reduced, age, dt) => {
+      if (!reduced)
+        spin.value =
+          (spin.value + dt * power * (age < 3.24 ? 5.3 : 1.25)) % (2 * Math.PI);
+    },
+  };
   const windows = w.own(new T.InstancedMesh(geo, mat, centers.length));
   const temp = new T.Object3D();
   centers.forEach(([x, y, z, side], i) => {

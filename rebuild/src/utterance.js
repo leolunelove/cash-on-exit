@@ -49,13 +49,20 @@ export class Utterance {
               this.tone.pitch *
               (1 + Math.sin(count * 1.73 + this.tone.seed) * 0.075),
           });
-          at += duration + 0.018;
+          at +=
+            duration + 0.014 + 0.009 * Math.sin(count * 1.51 + this.tone.seed);
           count++;
         }
       } else {
         cursor += token.length;
         this.events.push({ at, cursor, sound: false });
-        at += /[.!?…]/.test(token) ? 0.34 : /[,;:—]/.test(token) ? 0.19 : 0.045;
+        at += /[.!?…]/.test(token) ? 0.41 : /[,;:—]/.test(token) ? 0.24 : 0.048;
+        if (
+          count > 3 &&
+          /\s/.test(token) &&
+          (this.tone.seed + count) % 11 === 0
+        )
+          at += 0.21;
       }
     }
     this.duration = at + 0.18;
@@ -71,12 +78,12 @@ export class Utterance {
     ) {
       const e = this.events[this.index++];
       this.cursor = e.cursor;
-      if (e.sound) latest = e;
+      if (e.sound) this.spoken = latest = e;
     }
     // Never burst out a queue of old syllables after a slow/background frame.
     if (latest && this.time - latest.at < latest.duration)
       emit(latest, this.tone);
-    const e = this.events.slice(0, this.index).findLast((e) => e.sound);
+    const e = this.spoken;
     const phase = e ? (this.time - e.at) / e.duration : 2;
     this.pose = {
       open: phase >= 0 && phase < 1 ? Math.sin(Math.PI * phase) : 0,

@@ -105,6 +105,19 @@ function depot(w) {
       0.04,
       w.library.materials.metal,
     );
+  for (const x of [-2.64, 2.64]) {
+    b(x, 1.12, -4.895, 0.128, 2.24, 0.062, iron);
+    for (let i = 0; i < 7; i++)
+      b(
+        x,
+        0.18 + i * 0.284,
+        -4.857,
+        0.125,
+        0.126,
+        0.018,
+        "#c69546",
+      ).rotation.z = 0.35;
+  }
   w.label("GOODS OUT", -0.21, 2.563, -4.899, 1.556);
   w.prop("trash", 4.07, 0, -0.049, { height: 0.739 });
   for (const x of [-2.15, 2.138])
@@ -142,7 +155,29 @@ function plant(w) {
       iron,
     );
     w.cylinder(x, 1.53, z + 0.797, 0.125, 0.067, "#b7b4a4").rotation.x = pi / 2;
-    b(x, 1.532, z + 0.842, 0.024, 0.163, 0.02, iron).rotation.z = 0.73;
+    b(x, 1.532, z + 0.842, 0.012, 0.163, 0.02, iron).rotation.z =
+      Math.sin(x * z) * 1.4;
+    for (let j = -5; j <= 5; j++) {
+      const a = j * 0.405;
+      b(
+        x + 0.098 * Math.sin(a),
+        1.53 + 0.098 * Math.cos(a),
+        z + 0.835,
+        0.009,
+        0.022,
+        0.008,
+        j > 3 ? "#9e4136" : iron,
+      ).rotation.z = -a;
+    }
+    w.label(
+      "P / 0" + Math.round(2 * x + 7),
+      x,
+      1.126,
+      z + 0.817,
+      0.32,
+      0,
+      "#584736",
+    );
   }
   b(0, 1.126, 0, 2.36, 2.252, 0.834, m.damaged, true);
   w.grime(0.18, 1.187, 0.424, 2.126, 1.956, 0, "leaking001", 0.691);
@@ -393,6 +428,17 @@ function bunker(w) {
     [-3.748, 3.597, -5.836],
   ]) {
     b(x, y, z, 0.565, 0.191, 0.144, iron);
+    for (let n = -2; n <= 2; n++)
+      b(x + 0.088 * n, y, z + 0.104, 0.012, 0.169, 0.013, iron);
+    w.cable(
+      [
+        [x + 0.15, y + 0.079, z],
+        [x + 0.15, y + 0.42, z],
+        [x + 0.41, y + 0.55, z],
+        [x + 0.48, y + 0.71, z - 0.09],
+      ],
+      0.014,
+    );
     b(x, y, z + 0.079, 0.448, 0.083, 0.035, bulb);
     const light = new T.PointLight("#fa6727", 2.25, 3.74);
     light.position.set(x, y, z + 0.241);

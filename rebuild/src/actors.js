@@ -239,7 +239,7 @@ export class Actors {
       this.sound.creature?.(kind, a);
       a.vocal = { time: 0, duration: kind === "death" ? 0.85 : 0.34 };
       a.voiceTimer = 2.5;
-      a.tic = 0;
+      a.tic = a.waitToMove = a.hesitation = 0;
       // Being struck alerts this person to the incoming direction, not an unseen live position.
       if (a.awareness) {
         a.awareness.state = "investigate";
@@ -394,16 +394,22 @@ export class Actors {
           a.repath = 0;
           a.path = [];
           if (previous === "idle" && brain.state !== "idle") {
-            this.sound.creature?.(
-              "call",
-              a,
-              !(
-                this.world.sightClear?.(a.pos, player) ??
-                this.lineOfSight(a, player.clone().setY(player.y + 1.4))
-              ),
-            );
-            a.vocal = { time: 0, duration: 1.22 };
-            a.voiceTimer = 4.5;
+            // Turn toward the disturbance first. Only the first distant
+            // encounter gets a long pause. A close threat interrupts it.
+            a.waitToMove = a.hesitation ?? 0;
+            a.hesitation = 0;
+            if (a.waitToMove < 1) {
+              this.sound.creature?.(
+                "call",
+                a,
+                !(
+                  this.world.sightClear?.(a.pos, player) ??
+                  this.lineOfSight(a, player.clone().setY(player.y + 1.4))
+                ),
+              );
+              a.vocal = { time: 0, duration: 1.22 };
+              a.voiceTimer = 4.5;
+            }
           }
         }
         target = brain.target
@@ -413,7 +419,10 @@ export class Actors {
               brain.target.z,
             )
           : null;
+        a.waitToMove =
+          distance < 1.68 ? 0 : Math.max(0, (a.waitToMove ?? 0) - dt);
         pursuit =
+          a.waitToMove <= 0 &&
           active &&
           !!target &&
           ["chase", "investigate"].includes(brain.state) &&
@@ -458,7 +467,7 @@ export class Actors {
         facing = a.awareness
           ? target
             ? Math.atan2(target.x - a.pos.x, target.z - a.pos.z)
-            : a.awareness.heading + Math.sin(a.phase * 0.32 + a.id) * 0.16
+            : a.awareness.heading + Math.sin(a.phase * 0.32 + a.id) * 0.04
           : Math.atan2(delta.x, delta.z);
       if (a.awareness?.state === "search")
         facing =
@@ -556,12 +565,27 @@ export class Actors {
           if (v.length() < 0.23) a.path.shift();
           if (v.length() > 0.1) {
             v.normalize();
-            const irregular =
-              a.kind === "infected"
-                ? a.tic > 0.19
+            let irregular = 1;
+            if (a.kind === "infected") {
+              const phase =
+                a.phase * 4.6 + a.id + 0.51 * Math.sin(a.phase * 1.44);
+              const drive =
+                a.tic > 0.19
                   ? 0
-                  : 0.75 + 0.25 * Math.sin(a.phase * 4.6 + a.id)
-                : 1;
+                  : 0.78 +
+                    0.18 * Math.sin(phase) +
+                    0.09 * Math.cos(phase * 0.46);
+              const turn = Math.abs(
+                angleDelta(a.root.rotation.y, Math.atan2(v.x, v.z)),
+              );
+              a.drive = damp(
+                a.drive ?? 0,
+                drive * (1 - 0.61 * clamp(turn / 2, 0, 1)),
+                drive ? 8 : 22,
+                dt,
+              );
+              irregular = a.drive;
+            }
             this.world.move(
               a.pos,
               v.x * a.speed * irregular * dt,
@@ -572,7 +596,7 @@ export class Actors {
           }
           if (
             v.length() > 0.1 &&
-            before.distanceToSquared(a.pos) < 0.000004 &&
+            before.distanceToSquared(a.pos) < (0.072 * dt) ** 2 &&
             !a.tic
           ) {
             const door = this.world.doors.find(
@@ -616,6 +640,7 @@ export class Actors {
         this.world.move(a.pos, away.x, away.z, 0.22);
         retreating = true;
       }
+      if (!pursuit || a.stagger) a.drive = 0;
       const actualSpeed = before.distanceTo(a.pos) / Math.max(0.001, dt),
         moved = actualSpeed > 0.025;
       if (a.kind === "infected" && moved && distance < 9) {
@@ -665,7 +690,11 @@ export class Actors {
             ? clamp(actualSpeed / Math.max(0.3, reference), 0.35, 1.6) *
                 (retreating ? -1 : 1)
             : a.kind === "infected"
-              ? 0.65
+              ? a.waitToMove > 0
+                ? 0.045
+                : a.awareness?.state === "idle"
+                  ? 0.14 + 0.08 * Math.sin(a.phase * 0.56 + a.id)
+                  : 0.65
               : 1,
         );
       }

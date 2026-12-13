@@ -152,9 +152,19 @@ function packaging(w) {
       roughness: 0.45,
     }),
   );
+  // Emitted strip light is weaker in recessed and unpowered facings.
+  cold.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <emissivemap_fragment>",
+      "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;",
+    );
+  };
   const batches = new Map();
   function stock(type, print, x, y, z, ry, scale, lit = false, fallen = false) {
-    const key = type + print + lit;
+    // The rear row is only visible through gaps between facings.
+    // Preserve its cap, shoulder and footprint, omit the mould seams.
+    const recessed = type === "milk" && x < -3.395;
+    const key = type + print + lit + recessed;
     if (!batches.has(key)) {
       let geometry;
       if (type === "milk") {
@@ -162,6 +172,9 @@ function packaging(w) {
           [0, 0],
           [0, 0.036],
           [0.008, 0.044],
+          [0.044, 0.044],
+          [0.056, 0.043],
+          [0.162, 0.043],
           [0.172, 0.044],
           [0.191, 0.04],
           [0.216, 0.019],
@@ -171,8 +184,10 @@ function packaging(w) {
           [0.245, 0],
         ];
         geometry = new T.LatheGeometry(
-          profile.map(([y, r]) => new T.Vector2(r, y)),
-          12,
+          profile
+            .filter((_, i) => !recessed || [0, 2, 6, 8, 9, 11, 12].includes(i))
+            .map(([y, r]) => new T.Vector2(r, y)),
+          recessed ? 8 : 12,
         );
         const pos = geometry.attributes.position;
         for (let k = 0; k < pos.count; k++) {
@@ -204,7 +219,9 @@ function packaging(w) {
           v = uv.getY(j);
         if (type === "milk") {
           const h = position.getY(j);
-          u = Math.abs(Math.abs(u * 2 - 0.5) - 1);
+          // Keep the brand centred on the broad faces and let the
+          // side panels fold away from camera on both sides.
+          u = Math.min(1, Math.max(0, 0.5 + position.getX(j) * 9.7));
           v = h > 0.23 ? 0.935 : Math.min(0.85, h / 0.204);
           if (h > 0.19 && h <= 0.23) v = 0.876;
         } else if (
@@ -245,7 +262,11 @@ function packaging(w) {
         group.setMatrixAt(i, m);
         const [x, y, z] = m.elements.slice(12, 15);
         const value = 0.73 + 0.22 * Math.sin(231 * z + 57 * x + 22 * y);
-        const recess = material === cold && x < -3.395 ? 0.64 : 1;
+        const recess =
+          material === cold
+            ? (x < -3.395 ? 0.31 : 1) *
+              (1 - 0.84 * T.MathUtils.smoothstep(-z, 3.69, 5.19))
+            : 1;
         group.setColorAt(i, tint.setScalar(value * recess));
       });
       group.receiveShadow = true;
@@ -254,11 +275,11 @@ function packaging(w) {
       w.root.add(group);
     }
   }
-  return { stock, finish };
+  return { stock, finish, cold };
 }
 
 export function market(w) {
-  const { stock, finish } = packaging(w);
+  const { stock, finish, cold } = packaging(w);
   let seed = 217;
   const random = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -312,7 +333,19 @@ export function market(w) {
   w.prop("trash", -2.5, 0, -9.35, { height: 0.61 });
   w.box(-1.78, 0.42, -9.35, 0.98, 0.84, 0.81, "#806747", true);
   w.desk(0.18, -9.32);
-  w.light(1.62, 2.51, -9.21, "#e1c18b", 6, 0.83);
+  w.light(1.62, 2.51, -9.21, "#e1a368", 1.4, 0.83).angle = 0.68;
+  const loosePanel = box(-1.155, 2.498, -4.47, 1.164, 0.038, 1.165, "#837d6c");
+  loosePanel.rotation.x = 0.25;
+  box(-1.155, 2.643, -4.47, 1.18, 0.016, 1.168, "#191c1b");
+  w.cable(
+    [
+      [-1.03, 2.637, -4.87],
+      [-1.36, 2.24, -4.95],
+      [-1.13, 2.112, -5.117],
+      [-0.81, 2.635, -5.25],
+    ],
+    0.012,
+  );
   // Worn ceiling grid, disconnected luminaires and floor seams.
   for (let z = -0.2; z > -7.82; z -= 1.22)
     box(0, 2.656, z, 8.8, 0.023, 0.026, steel);
@@ -350,7 +383,12 @@ export function market(w) {
     box(-3.237, y + 0.28, -3.13, 0.038, 0.024, 3.84, tube);
     for (let j = 0; j < 55; j++) {
       const z = -1.23 - j * 0.108;
-      if (random() < (j < 30 ? 0.11 : 0.42)) continue;
+      if (
+        (r === 3 && j >= 10 && j <= 15) ||
+        (r === 0 && j >= 6 && j < 11) ||
+        random() < (j < 30 ? 0.085 : 0.49)
+      )
+        continue;
       const print = (Math.floor(j / (r % 2 === 0 ? 5 : 9)) + r) % 4;
       const type = r === 2 || (r === 4 && j > 13) ? "tin" : "milk";
       for (let depth = 0; depth < 2; depth++) {
@@ -448,7 +486,11 @@ export function market(w) {
         const can = (r + i) % 3 === 1,
           step = can ? 0.109 : 0.15;
         for (let j = 0; j < Math.floor(4.19 / step); j++) {
-          if (random() < 0.18 + (r === 5 ? 0.28 : 0)) continue;
+          if (
+            random() < 0.15 + (r === 4 ? 0.34 : 0) ||
+            (j > 6 && j < 11 && r === i + 2)
+          )
+            continue;
           const print = (can ? 12 : 8) + ((Math.floor(j / 6) + r + i) % 4);
           stock(
             can ? "tin" : "carton",
@@ -484,13 +526,13 @@ export function market(w) {
         );
       }
       for (let j = 0; j < 6; j++)
-        if (random() > 0.29)
+        if (random() > 0.23 && !(i === 0 && r === 3 && j > 1))
           stock(
             "carton",
-            8 + ((r + (j % 2) + i * 2) % 4),
+            8 + ((r + (j > 3 ? 1 : 0) + i * 2) % 4),
             x - 0.352 + j * 0.14,
             y + 0.018,
-            -2.28,
+            -2.28 + random() * 0.075,
             random() * 0.31 - 0.13,
             0.95 + random() * 0.11,
           );
@@ -512,7 +554,7 @@ export function market(w) {
   }
   // Stock sheets and a torn shipping box abandoned at the aisle mouth.
   for (const [x, z] of [
-    [-0.93, -1.88],
+    [-0.846, -1.88],
     [3.04, -5.69],
   ]) {
     box(x, 0.072, z, 0.43, 0.142, 0.29, "#856344");
@@ -544,9 +586,95 @@ export function market(w) {
   w.grime(4.388, 1.4, -4.7, 4, 2.44, -Math.PI / 2, "leaking003", 0.61);
   w.label("FROZEN", 4.376, 1.78, -4.63, 1.28, -Math.PI / 2, "#314b4c");
   finish();
-  const strip = w.light(-2.88, 2.39, -3.33, "#fffccc", 11, 0.45);
+  const strip = w.light(-2.88, 2.39, -3.33, "#fff4d9", 10, 0.45);
   strip.target.position.set(-3.01, 0.44, -3.16);
-  w.light(-2.62, 2.44, -1.73, "#f7ffe7", 9, 0.37);
-  w.light(0.01, 2.53, -6.55, "#bcd5cb", 2.5, 1.13);
-  w.light(2.5, 2.529, -2.1, "#dce3dc", 5.7, 1.11);
+  strip.angle = 0.83;
+  const near = w.light(-2.62, 2.44, -1.73, "#f7ffe7", 6, 0.37);
+  near.angle = 0.75;
+  const bounce = new T.PointLight("#fff3c9", 1.16, 3.25, 1.2);
+  bounce.position.set(-2.843, 0.916, -2.946);
+  w.root.add(bounce);
+  w.machine = {
+    origin: bounce.position.clone(),
+    update: (t, load) => {
+      bounce.intensity = 1.16 * load;
+      tube.emissiveIntensity = 2.25 * load;
+      cold.emissiveIntensity = 0.72 * load;
+    },
+  };
+  // A discarded slotted hand basket and a half full trolley in the frozen aisle.
+  function basket(x, y, z, width, length, height, cart) {
+    const rim = cart ? steel : "#813b2a";
+    box(x, y, z, width, 0.018, length, rim);
+    for (const s of [-1, 1]) {
+      for (const level of [0.2, 0.65, 1]) {
+        box(
+          x + s * width * 0.5,
+          y + height * level,
+          z,
+          0.018,
+          0.019,
+          length,
+          rim,
+        );
+        box(
+          x,
+          y + height * level,
+          z + s * length * 0.5,
+          width,
+          0.019,
+          0.018,
+          rim,
+        );
+      }
+      for (let i = 0; i <= 12; i++)
+        box(
+          x + s * width * 0.5,
+          y + 0.5 * height,
+          z + length * (i / 12 - 0.5),
+          0.012,
+          height,
+          cart ? 0.011 : 0.023,
+          rim,
+        );
+      for (let i = 0; i <= 8; i++)
+        box(
+          x + width * (i / 8 - 0.5),
+          y + 0.5 * height,
+          z + s * length * 0.5,
+          cart ? 0.011 : 0.025,
+          height,
+          0.012,
+          rim,
+        );
+    }
+  }
+  basket(-1.31, 0.016, -1.76, 0.391, 0.515, 0.243, false);
+  for (const s of [-1, 1])
+    box(-1.31 + s * 0.194, 0.236, -1.76, 0.022, 0.027, 0.379, trim);
+  ground(-1.31, -1.76, 0, 0.8, 0.9);
+  basket(2.83, 0.46, -3.036, 0.51, 0.854, 0.415, true);
+  w.boxes.push({ x: 2.83, z: -3.036, w: 0.53, d: 0.92, minY: 0, maxY: 0.94 });
+  for (const s of [-1, 1]) {
+    const x = 2.83 + s * 0.24;
+    box(x, 0.174, -3.035, 0.035, 0.032, 0.894, steel);
+    box(x, 0.539, -2.593, 0.038, 0.842, 0.036, steel).rotation.x = 0.069;
+    box(x, 0.318, -3.29, 0.035, 0.344, 0.038, steel).rotation.x = 0.62;
+    for (const z of [-3.389, -2.65]) {
+      w.cylinder(x, 0.069, z, 0.067, 0.041, trim).rotation.z = Math.PI / 2;
+      box(x, 0.13, z, 0.037, 0.081, 0.048, steel);
+    }
+  }
+  box(2.83, 0.95, -2.568, 0.546, 0.043, 0.044, "#924136");
+  box(2.82, 0.593, -2.98, 0.276, 0.247, 0.347, "#827050").rotation.y = 0.23;
+  w.label(
+    "2 FOR 1",
+    -1.114,
+    1.232,
+    -2.116,
+    0.369,
+    0,
+    "#aa3924",
+    "#f4d675",
+  ).rotation.z = -0.142;
 }

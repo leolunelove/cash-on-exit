@@ -57,6 +57,7 @@ export class Impacts {
     const fixture = world.lights.find((l) => l.tube === object);
     if (fixture) {
       fixture.broken = true;
+      world.lightOrigin = null;
       fixture.intensity = 0;
       object.material.emissiveIntensity = 0;
     }

@@ -45,10 +45,18 @@ export function infection(a) {
         );
       shader.fragmentShader =
         pattern +
-        shader.fragmentShader.replace(
-          "#include <map_fragment>",
-          "#include <map_fragment>\n" + (skin ? face : cloth),
-        );
+        shader.fragmentShader
+          .replace(
+            "#include <map_fragment>",
+            "#include <map_fragment>\n" + (skin ? face : cloth),
+          )
+          .replace(
+            "#include <roughnessmap_fragment>",
+            "#include <roughnessmap_fragment>\n" +
+              (skin
+                ? "roughnessFactor=mix(roughnessFactor,.46,smoothstep(.38,.92,stain)*.71);"
+                : "roughnessFactor=mix(roughnessFactor,.47,dampness*.7);"),
+          );
     };
   });
 }
@@ -105,6 +113,10 @@ float drip=length((rp.xy-vec2(.065*side,-.29))*vec2(10.,2.55))-.63*trail;
 float spill=1.-smoothstep(.45,.96,min(collar,drip)+(.6-stain)*1.56);
 float spray=smoothstep(.70,.845,stain)*smoothstep(-.88,-.44,rp.y);
 float soil=patchNoise(skinUV*8.);
-diffuseColor.rgb*=.59+.57*soil;
+// Residual garment dye survives on dry panels, while the collar and
+// knees pick up moisture. The neutral mesh keeps marks fixed under motion.
+vec3 dye=mix(vec3(.78,.87,1.),vec3(1.06,.86,.68),.5+.5*cos(strain*2.));
+float dampness=smoothstep(.42,.93,soil+.16*stain);
+diffuseColor.rgb*=(.62+.52*soil)*mix(dye,vec3(.74),dampness*.64);
 diffuseColor.rgb=mix(diffuseColor.rgb,dried*(.19+soil*.69),max(spray,spill*smoothstep(-.10,.0,rp.z))*.88);
 `;

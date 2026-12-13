@@ -23,6 +23,7 @@ export class Player {
     this.impact = new Spring(32, 18);
     this.suspension = new Spring(18, 14);
     this.bank = new Spring(14, 13);
+    this.chest = this.respiration = this.exertion = 0;
     this.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
   place({ spawn, yaw = 0, pitch = 0 }) {
@@ -31,6 +32,7 @@ export class Player {
     this.pitch = this.viewPitch = pitch;
     this.vel.set(0, 0);
     this.phase = 0;
+    this.respiration = this.exertion = this.chest = 0;
     this.intensity =
       this.lean =
       this.focus =
@@ -49,6 +51,7 @@ export class Player {
   }
   bump(amount) {
     if (!this.reduced) {
+      this.exertion = Math.min(1, this.exertion + 0.17);
       this.impact.v += amount * 1.21;
       this.bank.v += amount * 0.38;
       this.suspension.v -= amount * 0.105;
@@ -129,14 +132,18 @@ export class Player {
     this.vel.x = damp(this.vel.x, dx, 13, dt);
     this.vel.y = damp(this.vel.y, dz, 13, dt);
     if (paused) this.vel.set(0, 0);
-    const before = this.pos.clone();
+    const before = this.pos.clone(),
+      previousSpeed = this.speed;
     this.world.move(this.pos, this.vel.x * dt, this.vel.y * dt);
     this.speed = this.pos.distanceTo(before) / Math.max(0.001, dt);
     const vx = (this.pos.x - before.x) / Math.max(0.001, dt),
       vz = (this.pos.z - before.z) / Math.max(0.001, dt);
     const lastPhase = this.phase;
     this.phase +=
-      this.speed * dt * (this.quiet ? 6.15 : this.speed > 2.35 ? 4.18 : 4.55);
+      this.speed *
+      dt *
+      (this.quiet ? 6.15 : this.speed > 2.35 ? 4.18 : 4.55) *
+      (1 + 0.023 * Math.sin(this.phase * 0.53));
     this.footfall =
       this.speed > 0.3 &&
       Math.floor((lastPhase + 1.45) / Math.PI) !==
@@ -152,7 +159,24 @@ export class Player {
     const intensity = this.intensity;
     this.strafe = (vx * Math.cos(this.yaw) - vz * Math.sin(this.yaw)) / 3.2;
     this.travel = (-vx * Math.sin(this.yaw) - vz * Math.cos(this.yaw)) / 3.2;
-    if (this.footfall && !this.reduced) this.suspension.v -= 0.17 * intensity;
+    if (this.footfall && !this.reduced)
+      this.suspension.v -= (0.17 + 0.027 * Math.sin(this.phase)) * intensity;
+    if (!this.reduced && !paused)
+      this.suspension.v -= 0.082 * Math.max(0, previousSpeed - this.speed);
+    const effort = this.speed > 2.35 ? 1 : this.speed * 0.16;
+    this.exertion = damp(
+      this.exertion,
+      effort,
+      effort > this.exertion ? 1.1 : 0.39,
+      dt,
+    );
+    this.respiration +=
+      dt *
+      (1.34 + 1.25 * this.exertion + 0.16 * Math.sin(this.respiration * 0.42));
+    this.chest = this.reduced
+      ? 0
+      : (0.0036 + this.exertion * 0.004) *
+        (Math.sin(this.respiration) - 0.17 * Math.cos(2 * this.respiration));
     const landing = this.suspension.step(dt);
     this.lean = damp(
       this.lean,
@@ -202,14 +226,19 @@ export class Player {
     const blocked = this.world.blocked(x, z, 0.14);
     this.camera.position.set(
       blocked ? this.pos.x : x,
-      this.pos.y + 1.58 - Math.cos(this.phase * 2) * 0.011 * move + landing,
+      this.pos.y +
+        1.58 +
+        this.chest -
+        Math.cos(this.phase * 2) * 0.011 * move +
+        landing,
       blocked ? this.pos.z : z,
     );
     this.camera.rotation.set(
       this.viewPitch +
         Math.sin(this.phase * 2 - 0.45) * 0.0047 * move +
         impact +
-        landing * 0.38,
+        landing * 0.38 +
+        this.chest * 0.39 * (1 - 0.8 * this.focus),
       this.viewYaw + step * 0.0028 * move,
       -this.lean * 0.069 + bank + step * 0.012 * move + impact * 0.35,
       "YXZ",

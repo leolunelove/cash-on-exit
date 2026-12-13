@@ -48,7 +48,8 @@ renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color("#687780");
 scene.fog = new THREE.FogExp2("#687780", 0.008);
-scene.add(new THREE.HemisphereLight("#b9c9dc", "#625548", 0.09));
+const sky = new THREE.HemisphereLight("#b9c9dc", "#625548", 0.09);
+scene.add(sky);
 const moon = new THREE.DirectionalLight("#d6e4f2", 1.8);
 moon.position.set(-7, 10, 8);
 moon.castShadow = true;
@@ -64,6 +65,8 @@ Object.assign(moon.shadow.camera, {
 moon.shadow.normalBias = 0.025;
 moon.shadow.bias = -0.0002;
 scene.add(moon);
+// The courtyard moon only sees roof and masonry in the enclosed arenas.
+moon.shadow.autoUpdate = false;
 const pmrem = new THREE.PMREMGenerator(renderer),
   environment = pmrem.fromScene(new RoomEnvironment(), 0.06);
 scene.environment = environment.texture;
@@ -105,7 +108,12 @@ contactAO.blendIntensity = 0.8;
 composer.addPass(contactAO);
 const meter = new ExposureMeter();
 composer.addPass(meter);
-const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.085, 0.3, 1.9);
+const bloom = new UnrealBloomPass(
+  new THREE.Vector2(512, 512),
+  0.106,
+  0.24,
+  1.65,
+);
 composer.addPass(bloom);
 const sensor = createBodycam();
 composer.addPass(sensor);
@@ -218,6 +226,10 @@ function fade(action) {
   document.querySelector("#curtain").classList.add("on");
   setTimeout(() => {
     action();
+    // Set the final light and shadow counts before the first covered
+    // frame. Otherwise entering a site compiles two sets of PBR shaders.
+    world.update(0, player.pos, actors.list);
+    moon.visible = world.mode === "site";
     ui.update(0, game);
     setTimeout(() => {
       document.querySelector("#curtain").classList.remove("on");
@@ -228,6 +240,7 @@ function fade(action) {
 function reset() {
   sound.stopCharacters();
   scene.fog.color.set("#687780");
+  scene.background.set("#485353");
   scene.fog.density = 0.008;
   distractions.clear();
   actors.clear();
@@ -238,6 +251,9 @@ function reset() {
   game.match = null;
   budget.reset();
   atmosphere.reset();
+  meter.exposure = meter.want = 1.25;
+  meter.balance = meter.tint = 0;
+  moon.shadow.needsUpdate = true;
   dust.visible = false;
   sensor.uniforms.uPulse.value = sensor.uniforms.uHurt.value = 0;
   game.recordTime = 0;
@@ -278,6 +294,7 @@ function depart() {
     game.session.begin(game.accepted);
     sound.prepareRoom(game.accepted.location);
     player.place(world.site(game.accepted));
+    scene.background.set("#29323a");
     distractions.stock(game.accepted.location ?? "site");
     light.visible = false;
     weapon.equip(game.profile.weapon);
@@ -297,13 +314,23 @@ function depart() {
         job.person,
         job.location === "press" ? "worker" : "resident",
       );
-    for (const [i, [x, z]] of (job.spawns ?? []).entries())
-      actors.add(
+    for (const [i, [x, z]] of (job.spawns ?? []).entries()) {
+      const person = actors.add(
         "infected",
         new THREE.Vector3(x, 0, z),
         "Infected",
         ["worker", "female", "resident"][i % 3],
       );
+      const headings = {
+        market: [-1.77, 1.8, 0.04, 2.9],
+        clinic: [-2.8, 1.4, 2.85, -0.19, -1.8],
+        wash: [-1.73, 0.32, 2.4],
+      };
+      person.root.rotation.y = person.awareness.heading =
+        headings[job.location]?.[i] ?? Math.PI;
+      person.hesitation = [1.67, 0.36, 0.92, 2.08, 0.64][i];
+      person.voiceTimer = 3.2 + 4.78 * i;
+    }
     sound.gear("fabric");
   });
 }
@@ -323,7 +350,7 @@ function startTraining(mode) {
     game.trainingTime = 0;
     player.place(world.arena(mode));
     scene.fog.color.set(mode === "zombies" ? "#354747" : "#566667");
-    scene.fog.density = mode === "zombies" ? 0.049 : 0.017;
+    scene.fog.density = mode === "zombies" ? 0.024 : 0.013;
     game.trainingName = names[mode] + " / " + world.arenaName;
     distractions.stock("arena");
     game.exerciseEntry = player.pos.clone();
@@ -1012,7 +1039,30 @@ function ambience(dt, s) {
     world,
     sound,
     !ui.open && weapon.shotAge > 1.1,
+    actors,
+    light.visible,
   );
+  const site = world.mode === "site",
+    bunker = s.mode === "zombies";
+  moon.visible = site;
+
+  if (
+    site &&
+    (player.pos.z > -1.5 ||
+      world.doors.some(
+        (d) => d.id === "entry" && Math.abs(d.angle - d.target) > 0.01,
+      ))
+  )
+    moon.shadow.needsUpdate = true;
+  const fill = site
+    ? 1 - atmosphere.shade * (s.job.location === "market" ? 1.26 : 1.03)
+    : bunker
+      ? 0.27
+      : world.mode === "safehouse"
+        ? 0.53
+        : 0.87;
+  sky.intensity = 0.09 * fill;
+  scene.environmentIntensity = 0.15 * fill;
   dust.visible = atmosphere.indoor && !player.reduced;
   dust.material.uniforms.clock.value = elapsed;
   dust.material.uniforms.beam.value = light.visible ? 1 : 0;
@@ -1037,7 +1087,9 @@ function tick(now) {
   weapon.advanceGesture(paused ? 0 : dt);
   player.reach(weapon.reach);
   distractions.update(paused ? 0 : dt, player.pos, { paused });
-  sound.listen(player.pos, player.viewYaw, paused);
+  sound.listen(player.pos, player.viewYaw, paused, world);
+  light.target.position.x = -0.04 + player.shutterYaw * 7;
+  light.target.position.y = -0.08 + player.shutterPitch * 6 + player.chest * 5;
   if (!paused) {
     world.update(dt, player.pos, actors.list);
     impacts.update(dt, world, sound);
@@ -1046,14 +1098,7 @@ function tick(now) {
     if (s.phase === "entry" && player.pos.z < -0.3) {
       s.phase = "inside";
       s.time = 0;
-      ui.toast(
-        s.job.person
-          ? s.job.find
-          : s.job.id === "recover"
-            ? "Avoid contact. Bring back the deposit."
-            : "Containment live. Sound carries. Hold Ctrl to move quietly.",
-        4,
-      );
+      if (s.job.id === "recover") ui.toast("Avoid contact.", 2);
     }
     if (s.phase === "inside" || s.phase === "training") s.time += dt;
     if (
@@ -1119,7 +1164,11 @@ function tick(now) {
     } else if (trigger) shoot(true);
     if (player.footfall) {
       sound.step(
-        s.phase === "contact" ? "outside" : world.floorSound,
+        world.mode === "site" && player.pos.z > 0
+          ? player.pos.z > 5.76
+            ? "van"
+            : "outside"
+          : world.floorSound,
         player.speed > 2.3,
         player.quiet,
       );
@@ -1138,10 +1187,27 @@ function tick(now) {
       .addScaledVector(player.forward, weapon.id === "pistol" ? 0.52 : 0.94);
     const hit = sweepObject(world, camera.position, tip, 0.055);
     if (hit) wall = clamp((1 - hit.time) * 1.45, 0, 1);
+    // A person can occupy the same near field as a wall. Pull the
+    // viewmodel back as they crowd the lens, without delaying input.
+    for (const a of actors.list) {
+      if (a.dead || Math.abs(a.pos.y - player.pos.y) > 1.1) continue;
+      const x = a.pos.x - camera.position.x,
+        z = a.pos.z - camera.position.z;
+      const depth = x * player.forward.x + z * player.forward.z;
+      if (depth > 0 && depth < 1.4) {
+        const lateral = Math.abs(x * player.forward.z - z * player.forward.x);
+        wall = Math.max(
+          wall,
+          clamp((1.36 - depth) * 1.45, 0, 0.68) *
+            (1 - THREE.MathUtils.smoothstep(lateral, 0.13, 0.42)),
+        );
+      }
+    }
   }
   weapon.update(paused ? 0 : dt, {
     gestureAdvanced: true,
     wall,
+    breathing: player.chest,
     turn: player.turn,
     pitch: player.tilt,
     forward: player.travel,
@@ -1163,6 +1229,7 @@ function tick(now) {
   sensor.uniforms.uSourceTan.value =
     Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
   sensor.uniforms.uExposure.value = meter.exposure;
+  sensor.uniforms.uBalance.value = meter.balance;
   sensor.uniforms.uRoom.value.set(atmosphere.shade, atmosphere.signal);
   sensor.uniforms.uAfter.value = player.reduced
     ? 0
@@ -1248,6 +1315,7 @@ addEventListener("keydown", (e) => {
   }
   if (ui.paused || game.session.dead) return;
   keys.add(e.code);
+  if (e.code === "Tab" && !ui.open) ui.recall = 3.5;
   if (e.code === "Home") player.pitch = 0;
   if (
     e.code === "KeyR" &&

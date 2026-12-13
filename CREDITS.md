@@ -96,3 +96,7 @@ The glove poses adapt the credited operator rig. The stereo shot sounds, light a
 ## Field Build 14
 
 The floor wear masks, packaging artwork, washer drums and fabric shapes were created for Cash on Exit. Surface shading uses the existing credited material library.
+
+## Field Build 15
+
+New in-engine artwork includes original coastal prints, screen static, ward dividers, appliance and paper details, storefront and cargo fittings, basket and trolley geometry. These use the existing credited surface library and original procedural materials. The additional spatial ambience and equipment sounds are synthesised locally. No new external artwork, recordings or model downloads were introduced.

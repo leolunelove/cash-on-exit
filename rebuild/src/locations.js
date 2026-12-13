@@ -1,3 +1,4 @@
+import { coastPrint, sittingRoom, wardDivider, feeder } from "./fixtures.js";
 import { linen, washerGlass } from "./finishes.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -13,7 +14,7 @@ const chalk = "#c8c7ba",
 // Assemble opaque static architecture once. Keep groups local so the
 // camera and each light can cull the opposite side of the building.
 // Dynamic parts, including breakable light tubes, keep their own meshes.
-function batch(w) {
+function batch(w, root = w.root) {
   const individual = new Set([
     ...w.windows.flatMap((win) => win.boards),
     ...w.lights.map((l) => l.tube),
@@ -22,7 +23,7 @@ function batch(w) {
   const groups = new Map();
   const paints = new Map();
   const pieces = [];
-  for (const obj of w.root.children) {
+  for (const obj of root.children) {
     if (obj.userData.furnishing) {
       obj.updateMatrix();
       pieces.push(...obj.children);
@@ -45,7 +46,7 @@ function batch(w) {
     const materialKey = paint
       ? "paint:" + m.roughness + ":" + m.metalness
       : m.uuid;
-    const z = o.parent === w.root ? o.position.z : o.parent.position.z;
+    const z = o.parent === root ? o.position.z : o.parent.position.z;
     const zone =
       w.mode === "site"
         ? z > 0
@@ -87,7 +88,7 @@ function batch(w) {
     const parts = list.map((o) => {
       o.updateMatrix();
       const g = o.geometry.clone().applyMatrix4(o.matrix);
-      if (o.parent !== w.root) g.applyMatrix4(o.parent.matrix);
+      if (o.parent !== root) g.applyMatrix4(o.parent.matrix);
       if (paint) {
         const color = o.material.color,
           p = g.attributes.position;
@@ -109,13 +110,32 @@ function batch(w) {
     mesh.matrixAutoUpdate = false;
     mesh.geometry.computeBoundingSphere();
     for (const o of list) o.removeFromParent();
-    w.root.add(mesh);
+    root.add(mesh);
   }
 }
 
 // Contact darkening follows the solid footprints.
 export function finishRoom(w) {
+  // Each leaf remains a separate collision and hit target. Collapse
+  // its fixed hardware into local batches so it follows the hinge.
+  for (const door of w.doors) batch(w, door.leaf);
   batch(w);
+  // Stationery is non-interactive, with one per-site print run.
+  const sheets = w.root.children.filter(
+    (n) => n.isMesh && !n.userData.moving && n.material === w.paperMaterial,
+  );
+  if (sheets.length > 1) {
+    const pages = w.own(
+      new T.InstancedMesh(sheets[0].geometry, w.paperMaterial, sheets.length),
+    );
+    sheets.forEach((s, i) => {
+      s.updateMatrix();
+      pages.setMatrixAt(i, s.matrix);
+      s.removeFromParent();
+    });
+    pages.receiveShadow = true;
+    w.root.add(pages);
+  }
 
   const shapes = w.boxes.filter(
     (b) => b.maxY > 0.19 && b.minY < 0.55 && b.z < (w.mode === "site" ? 0 : 10),
@@ -222,15 +242,7 @@ function flat(w) {
     const frameX = -3.79 + j * 0.465;
     b(frameX, 1.568, -0.146, 0.388, 0.52, 0.065, w.library.materials.timber);
     b(frameX, 1.568, -0.182, 0.33, 0.462, 0.011, chalk);
-    b(
-      frameX,
-      1.569,
-      -0.193,
-      0.235,
-      0.325,
-      0.008,
-      ["#374955", "#987044", "#485149"][j],
-    );
+    coastPrint(w, frameX, j);
   }
   w.cable(
     [
@@ -246,7 +258,7 @@ function flat(w) {
   w.radiator(-4.02, -1.04, pi / 2);
   cabinet(w, -2.32, -4.34, 1.58, 0.52, 0.55, w.library.materials.timber, 2);
   b(-2.34, 1.22, -4.55, 1.49, 0.86, 0.087, ebony);
-  b(-2.34, 1.22, -4.49, 1.42, 0.8, 0.038, w.mat("#142020", 0.18, 0.28));
+  sittingRoom(w);
   const warm = w.own(
     new T.MeshStandardMaterial({
       color: "#dbad69",
@@ -317,11 +329,10 @@ function flat(w) {
   w.grime(3.282, 1.565, -9.89, 2.07, 2.19, 0, "leaking003", 0.5);
   w.radiator(4.14, -8.98, -pi / 2);
   w.clutter(0.11, -9.35);
-  w.light(0.45, 2.56, -1.54, "#f4dcb0", 6);
+  w.light(0.45, 2.56, -1.54, "#f4dcb0", 3).angle = 0.86;
   w.light(2.53, 2.488, -3.22, "#ffe9c6", 7);
   w.light(-2.55, 2.53, -7.97, "#e9d2a9", 8);
   w.light(0.49, 2.54, -6.39, "#ebb573", 4);
-  w.light(2.34, 2.59, -8.97, "#a6c4d8", 4);
 }
 const lensRim = new T.TorusGeometry(0.297, 0.021, 6, 40);
 function machine(w, x, z, sign, index, centers) {
@@ -438,7 +449,7 @@ function wash(w) {
     b(x, 0.932, z, 0.944, 0.067, 2.762, chalk);
     for (const end of [-1, 1])
       b(x, 0.81, z + end * 1.33, 0.933, 0.052, 0.07, iron);
-    for (let j = 0; j < 4; j++)
+    for (let j = 0; j < (x > 0 ? 1 : 3); j++)
       linen(
         w,
         x,
@@ -448,9 +459,10 @@ function wash(w) {
         0.053,
         0.442,
         j % 2 ? chalk : "#75898c",
-      ).rotation.y = 0.046 * j;
+      ).rotation.y = x > 0 ? -0.4 : 0.096 * j;
     for (let j = 0; j < 3; j++) {
-      const u = x + 0.12 * j;
+      if (x > 0 && j === 1) continue;
+      const u = x + 0.126 * j;
       w.cylinder(
         u,
         1.073,
@@ -498,7 +510,8 @@ function wash(w) {
     [2.2, -4.58],
     [-2.2, -6.57],
   ])
-    w.light(x, 2.54, z, "#c2e3de", 12, 1.32);
+    w.light(x, 2.54, z, "#c2e3de", z < -6 ? 2.2 : z < -3 ? 5 : 12, 1.32).angle =
+      0.89;
   w.light(-2.2, 2.54, -8.55, "#ffae61", 6);
   w.prop("trash", 3.92, 0, -1.622, { height: 0.64 });
   w.grime(0.25, 1.54, -7.314, 2.2, 2, 0, "leaking003", 0.53);
@@ -615,18 +628,7 @@ function clinic(w) {
   // Pleated dividers leave the inner passage clear.
   for (const z of [-6.17, -8.191]) {
     b(3.281, 2.488, z, 2.202, 0.038, 0.042, iron);
-    for (let j = 0; j < 12; j++) {
-      const fold = b(
-        4.27 - j * 0.099,
-        1.38,
-        z + (j % 2) * 0.019,
-        0.134,
-        1.988,
-        0.018,
-        j % 2 ? "#749996" : "#739290",
-      );
-      fold.rotation.y = (j % 2 ? 1 : -1) * 0.687;
-    }
+    wardDivider(w, z);
     w.boxes.push({ x: 3.732, z, w: 1.245, d: 0.114, minY: 0.388, maxY: 2.41 });
   }
   cabinet(w, -3.698, -9.602, 1.191, 1.941, 0.466, "#a3afa8", 5);
@@ -646,7 +648,14 @@ function clinic(w) {
     [-2.109, -8.321],
   ]) {
     fixture(w, x, z);
-    w.light(x, 2.54, z, x < 0 ? "#c2dbbd" : "#c0e0e9", z < -7 ? 6 : 11, 1.39);
+    w.light(
+      x,
+      2.54,
+      z,
+      z < -7 && x > 0 ? "#ff7348" : x < 0 ? "#c2dbbd" : "#c0e0e9",
+      z < -7 ? 3 : 9,
+      1.39,
+    ).angle = 0.86;
   }
   w.grime(-4.38, 1.18, -5.218, 2, 2.18, pi / 2, "leaking001", 0.58);
 }
@@ -690,6 +699,7 @@ function press(w) {
       ebony,
     );
   }
+  feeder(w);
   w.label("ROWE   /   OFFSET", 2.174, 1.777, -9.88, 2.261, 0, iron);
   // Sheet feeder, ink housings, cylinders and output tray.
   for (const x of [1.575, 3.419]) {
@@ -732,9 +742,28 @@ function press(w) {
     );
   }
   for (let i = 0; i < 5; i++) {
-    const z = -5.505 - i * 0.525;
+    const z = -5.505 - i * 0.59;
     w.cylinder(4.093, 0.529, z, 0.253, 1.058, "#a6a08a");
     w.cylinder(4.093, 1.062, z, 0.052, 0.008, "#483425");
+    b(
+      3.833,
+      0.61,
+      z,
+      0.007,
+      0.218,
+      0.149,
+      i === 2 ? "#be9c54" : chalk,
+    ).rotation.x = 0.083 * i;
+    for (let j = 0; j < 6; j++)
+      b(
+        3.828,
+        0.572 + j * 0.016,
+        z,
+        0.004,
+        0.008,
+        0.087 + 0.018 * Math.sin(j),
+        iron,
+      ).rotation.x = 0.083 * i;
     for (const y of [0.18, 0.84])
       w.cylinder(4.093, y, z, 0.254, 0.034, "#786a50");
     w.boxes.push({ x: 4.093, z, w: 0.5, d: 0.505, minY: 0, maxY: 1.058 });
@@ -757,7 +786,14 @@ function press(w) {
     [1.561, -8.641],
   ]) {
     fixture(w, x, z);
-    w.light(x, 2.54, z, x > 0 ? "#ffcc88" : "#d9e4db", 11, 1.349);
+    w.light(
+      x,
+      2.54,
+      z,
+      x > 0 ? "#ffcc88" : "#d9e4db",
+      z < -4 ? 4.5 : 11,
+      1.349,
+    ).angle = 0.84;
   }
 }
 // Tile joins and panel seams share the measured UVs on the worn PBR surface.

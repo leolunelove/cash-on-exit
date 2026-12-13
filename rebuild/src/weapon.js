@@ -259,6 +259,7 @@ export class Weapon {
     this.mag.plan = null;
     this.reach = {
       kind,
+      bias: Math.sin((this.gestureIndex = (this.gestureIndex ?? 0) + 1) * 2.39),
       time: 0,
       target,
       onContact,
@@ -379,8 +380,14 @@ export class Weapon {
       });
     const f = m.focus * (marker ? 0.13 : 1),
       kick = m.profile;
-    const relaxed =
+    const neutral =
       phase === "inside" || phase === "training" || phase === "entry" ? 0 : 1;
+    const relaxed = (this.relaxed = THREE.MathUtils.damp(
+      this.relaxed ?? neutral,
+      neutral,
+      7,
+      dt,
+    ));
     const base = screenToCamera(
       marker ? 0.34 : pistol ? 0.205 : 0.28,
       marker ? -0.51 : pistol ? -0.45 : -0.47,
@@ -593,7 +600,22 @@ export class Weapon {
       // A distant interactable gets a foreshortened reach instead of stretched fingers.
       goal.clampLength(0, a.kind === "case" ? 0.43 : 0.51);
       goal.x = clamp(goal.x, -0.39, 0.36);
+      const returning = t > a.hold;
       const arc = Math.sin(engage * Math.PI);
+      const door = a.kind === "door",
+        take = a.kind === "collect";
+      // The palm tracks the lever through contact. Fingers lead the reach,
+      // then the elbow falls away on a separate path as the wrist releases.
+      const angle = envelope(t, 0.032, a.contact * 0.89, a.hold, a.end - 0.046);
+      const turn = door
+        ? envelope(
+            t,
+            a.contact - 0.081,
+            a.contact + 0.021,
+            a.hold,
+            a.hold + 0.13,
+          )
+        : 0;
       const slide = smooth(t, 0.15, 0.68);
       const start = left.position
         .clone()
@@ -601,8 +623,18 @@ export class Weapon {
       left.position
         .copy(start)
         .lerp(goal, engage)
-        .add(v(-0.058 * arc, 0.038 * arc, 0.042 * arc));
-      left.rotation.set(-0.3 * engage, -0.3 * engage, -0.46 * engage);
+        .add(
+          v(
+            (-0.053 + 0.013 * a.bias) * arc,
+            (returning ? -0.037 : take ? 0.067 : 0.034) * arc,
+            (returning ? 0.059 : 0.028) * arc,
+          ),
+        );
+      left.rotation.set(
+        (take ? -0.56 : -0.28) * angle + 0.09 * turn,
+        (-0.28 + goal.x * 0.41) * angle,
+        (-0.44 + 0.05 * a.bias) * angle - 0.24 * turn,
+      );
       if (wipe) {
         left.position.set(
           -0.27 + 0.56 * slide,
@@ -614,7 +646,7 @@ export class Weapon {
       grip = wipe
         ? 0.05
         : 0.12 +
-          0.68 *
+          (door ? 0.78 : take ? 0.74 : 0.68) *
             envelope(
               t,
               a.contact - 0.09,

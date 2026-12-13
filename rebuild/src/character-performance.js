@@ -90,7 +90,9 @@ export function lookAtPlayer(a, player, distance, dt) {
     a.kind === "infected"
       ? Math.sin(a.phase * 0.91 + a.id) * 0.075
       : a.engaged && !a.speaking
-        ? Math.sin(a.phase * 1.6) * 0.045
+        ? 0.21 *
+          Math.max(0, Math.cos(a.phase * 1.33 + a.id)) ** 6 *
+          (a.id % 2 ? 1 : -1)
         : 0;
   a.lookYaw = damp(
     a.lookYaw ?? 0,
@@ -147,7 +149,19 @@ export function reactionPose(a, dt) {
     const reach = a.lunge ?? 0,
       side = a.id % 2 ? "r" : "l";
     const breath = 0.5 + 0.5 * Math.cos(a.phase * 3.2 + a.id);
-    rotateBoneWorld(a.bones.get("spine_01"), right, 0.085 + 0.13 * reach);
+    const folded = a.awareness?.state === "idle" || a.waitToMove > 0;
+    a.slump = damp(
+      a.slump ?? 0,
+      folded && !a.stagger ? 0.12 + 0.056 * (a.id % 3) : 0,
+      3.4,
+      dt,
+    );
+    rotateBoneWorld(
+      a.bones.get("spine_01"),
+      right,
+      0.085 + 0.13 * reach + a.slump,
+    );
+    rotateBoneWorld(a.bones.get("neck_01"), right, a.slump * 0.81);
     if (!a.swing) {
       rotateBoneWorld(
         a.bones.get("upperarm_" + side),

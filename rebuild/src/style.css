@@ -802,3 +802,20 @@ body[data-menu="controls"] section {
     scale: 1;
   }
 }
+
+/* Quiet recording. New tasks, Tab, damage and reloads restore their own readout. */
+#hud.quiet #objective,
+#hud.quiet #vitals:not(.essential),
+#hud.quiet #ammo:not(.essential) {
+  opacity: 0;
+}
+#hud.quiet #crosshair:not(.hit) {
+  opacity: 0.32;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #hud.quiet #objective,
+  #hud.quiet #vitals:not(.essential),
+  #hud.quiet #ammo:not(.essential) {
+    transition: opacity 1.15s ease-out;
+  }
+}

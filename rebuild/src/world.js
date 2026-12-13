@@ -43,6 +43,9 @@ export class World {
     for (const geometry of this.geometry.values()) geometry.dispose();
     this.geometry.clear();
     this.linens?.clear();
+    this.paperMaterial = null;
+    this.machine = null;
+    this.siteId = null;
     for (const light of [...this.lights, ...this.daylights]) light.dispose();
     this.lightOrigin = null;
     this.root.clear();
@@ -286,28 +289,58 @@ export class World {
       false,
       leaf,
     );
-    this.box(
-      width - 0.14,
-      1.07,
-      0.085,
-      0.18,
-      0.035,
-      0.06,
-      this.mat("#b1b6ab", 0.32, 0.8),
-      false,
-      leaf,
-    );
-    this.box(
-      width - 0.23,
-      1.07,
-      0.09,
-      0.035,
-      0.15,
-      0.018,
-      this.mat("#a4a99e", 0.4, 0.7),
-      false,
-      leaf,
-    );
+    // Separate cargo door stamping and edge seals. The rear doors
+    // share a hinge origin with the collision panel, including the pair.
+    if (id === "van") {
+      leaf.scale.y = 0.915;
+      for (const side of [-1, 1]) {
+        this.box(
+          width / 2,
+          1.72,
+          side * 0.069,
+          width - 0.22,
+          0.797,
+          0.034,
+          "#525954",
+          false,
+          leaf,
+        );
+        this.box(
+          width / 2,
+          1.72,
+          side * 0.088,
+          width - 0.264,
+          0.75,
+          0.014,
+          "#282e30",
+          false,
+          leaf,
+        );
+        for (let i = 0; i < 3; i++)
+          this.box(
+            width / 2,
+            0.339 + 0.201 * i,
+            side * 0.064,
+            width - 0.26,
+            0.104,
+            0.024,
+            "#949993",
+            false,
+            leaf,
+          );
+        this.box(
+          width - 0.024,
+          1.22,
+          side * 0.05,
+          0.03,
+          2.44,
+          0.032,
+          "#242828",
+          false,
+          leaf,
+        );
+      }
+    }
     for (const y of [0.28, 1.2, 2.16]) {
       this.cylinder(
         0.018,
@@ -361,6 +394,91 @@ export class World {
       false,
       frame,
     );
+    if (id === "van") frame.scale.y = 0.914;
+    else {
+      this.box(
+        width / 2,
+        2.589,
+        0,
+        width,
+        0.176,
+        0.136,
+        this.library.materials?.plaster ?? "#887d73",
+        false,
+        frame,
+      );
+      this.box(width / 2, 0.01, 0, width, 0.019, 0.21, "#5b5b52", false, frame);
+      if (id === "entry") {
+        this.box(
+          width / 2,
+          2.928,
+          0,
+          width,
+          0.52,
+          0.22,
+          this.library.materials?.worn ?? "#837969",
+          false,
+          frame,
+        );
+        this.box(
+          width / 2,
+          0.016,
+          0.456,
+          width + 0.14,
+          0.031,
+          0.58,
+          "#262b29",
+          false,
+          frame,
+        );
+        for (let i = 0; i < 9; i++)
+          this.box(
+            width / 2,
+            0.033,
+            0.214 + i * 0.061,
+            width,
+            0.007,
+            0.009,
+            "#44423b",
+            false,
+            frame,
+          );
+        this.box(
+          -0.194,
+          1.35,
+          0.15,
+          0.115,
+          0.22,
+          0.07,
+          "#61665f",
+          false,
+          frame,
+        );
+        for (let i = 0; i < 5; i++)
+          this.box(
+            -0.194,
+            1.407 - i * 0.014,
+            0.19,
+            0.083,
+            0.008,
+            0.01,
+            "#151a18",
+            false,
+            frame,
+          );
+        this.box(
+          -0.194,
+          1.29,
+          0.193,
+          0.049,
+          0.027,
+          0.026,
+          "#c2b896",
+          false,
+          frame,
+        );
+      }
+    }
     const door = {
       id,
       x,
@@ -466,14 +584,16 @@ export class World {
       return;
     }
     this.lightOrigin = player.clone();
-    const lit = [...this.lights]
+    const lit = this.lights
+      .filter((l) => !l.broken)
       .sort(
         (a, b) =>
           a.position.distanceToSquared(player) -
           b.position.distanceToSquared(player),
       )
       .slice(0, 2);
-    for (const light of this.lights) light.castShadow = lit.includes(light);
+    for (const light of this.lights)
+      light.castShadow = lit.includes(light) && !light.broken;
     const daylight = [...this.daylights].sort(
       (a, b) =>
         a.position.distanceToSquared(player) -
@@ -538,7 +658,7 @@ export class World {
       ((player.x - d.x) * s + (player.z - d.z) * c >= 0 ? 1 : -1) * 0.092;
     return new THREE.Vector3(
       d.x + c * (d.width - 0.14) + s * face,
-      1.09,
+      d.id === "van" ? 0.997 : 1.09,
       d.z - s * (d.width - 0.14) + c * face,
     );
   }
@@ -600,20 +720,38 @@ export class World {
       ctx.fillRect(0, 0, 512, 768);
       ctx.fillStyle = "#5b5b53";
       ctx.font = "bold 25px monospace";
-      ctx.fillText("PRIVATE CONTRACT SERVICES", 36, 65);
+      const [header, details] = {
+        market: ["NORTHWAY MARKET", "DAILY TEMPERATURE LOG"],
+        wash: ["RINSE", "OUT OF ORDER  /  08"],
+        clinic: [
+          "ST ANNE   +   URGENT CARE",
+          "PATIENT TRANSFER   /   PRIORITY",
+        ],
+        flat: ["WICK HOUSE   /   3B", "FINAL DEMAND"],
+        press: ["ROWE PRINT", "PROOF  /  DO NOT DISTRIBUTE"],
+      }[this.siteId] ?? ["PRIVATE CONTRACT SERVICES", "FIELD REPORT / COPY"];
+      ctx.fillText(header, 36, 65);
       ctx.font = "18px monospace";
-      ctx.fillText("FIELD REPORT / COPY", 36, 107);
+      ctx.fillText(details, 36, 107);
+      ctx.strokeStyle = "#837868";
+      ctx.strokeRect(28, 137, 450, 534);
+      ctx.fillStyle = "#973b27";
+      ctx.fillRect(36, 120, 305, 6);
+      for (let j = 0; j < 32; j++)
+        ctx.fillRect(303 + 5 * j, 693, 1 + (j % 4), 38);
       for (let i = 0; i < 24; i++) {
         ctx.fillStyle = i % 5 === 0 ? "#626258" : "#8a8677";
         ctx.fillRect(36, 160 + i * 21, 140 + ((i * 97) % 300), 3);
       }
-      const texture = new THREE.CanvasTexture(c);
+      const texture = this.own(new THREE.CanvasTexture(c));
       texture.colorSpace = THREE.SRGBColorSpace;
-      this.paperMaterial = new THREE.MeshStandardMaterial({
-        map: texture,
-        roughness: 0.95,
-        side: THREE.DoubleSide,
-      });
+      this.paperMaterial = this.own(
+        new THREE.MeshStandardMaterial({
+          map: texture,
+          roughness: 0.95,
+          side: THREE.DoubleSide,
+        }),
+      );
     }
     const sheet = new THREE.Mesh(
       this.own(new THREE.PlaneGeometry(0.21, 0.297)),
@@ -724,9 +862,10 @@ export class World {
       0.016,
       this.own(
         new THREE.MeshStandardMaterial({
-          color: "#6c7c87",
+          color: "#393e42",
+          roughnessMap: this.library.materials.worn.roughnessMap,
           emissive: "#8fa4b0",
-          emissiveIntensity: 0.08,
+          emissiveIntensity: 0.023,
           metalness: 0.05,
           roughness: 0.12,
           transparent: opening,
@@ -1063,7 +1202,15 @@ export class World {
     this.clear();
     this.floorSound = "concrete";
     this.mode = "safehouse";
-    this.floor(0, 0, 7, 9, "concrete");
+    this.box(
+      0,
+      -0.1,
+      0,
+      7,
+      0.2,
+      9,
+      wornFloor(this, this.library.materials.concrete, "office", 7, 9, 0),
+    );
     this.ceiling(0, 0, 7, 9);
     for (const z of [-2.4, 1.8]) {
       this.box(0, 2.56, z, 7, 0.24, 0.28, this.library.materials.plaster);
@@ -1147,7 +1294,7 @@ export class World {
       "#302c25",
     );
     this.label("EXIT / VAN", 0, 2.3, 4.38, 0.8, Math.PI);
-    this.light(0.3, 2.58, -1.5, "#eadfca", 14, 1.4);
+    this.light(0.3, 2.58, -1.5, "#eadfca", 10, 1.4).target.position.z = -3.38;
     this.windowLight(-4.0, 2.55, -2.3, 0.8, 0.1, 38);
     this.light(0, 2.58, 3, "#e8d8bc", 7);
 
@@ -1158,8 +1305,14 @@ export class World {
   site(job) {
     this.clear();
     this.mode = "site";
+    this.siteId = job.location;
     const industrial = !!job.spawns;
-    this.floorSound = job.floor === "wood" ? "wood" : "concrete";
+    this.floorSound =
+      job.floor === "wood"
+        ? "wood"
+        : ["wash", "clinic", "market"].includes(job.location)
+          ? "tile"
+          : "concrete";
     if (["clinic", "wash", "market"].includes(job.location)) {
       const tiles = buildingSurface(
         this,
@@ -1239,14 +1392,20 @@ export class World {
             true,
             true,
           );
-          this.windowLight(
-            5 * side,
-            2.36,
-            z,
-            1.9 * side,
-            z + 0.65,
-            job.location === "clinic" ? 18 : 26,
-          );
+          // Service yards are lit from one side. The opposite windows
+          // face another tenement, with no spotlight through the blinds.
+          if (
+            side ===
+            (job.location === "wash" || job.location === "clinic" ? 1 : -1)
+          )
+            this.windowLight(
+              5 * side,
+              2.36,
+              z,
+              1.9 * side,
+              z + 0.65,
+              job.location === "clinic" ? 9 : 14,
+            );
         }
       }
     }
@@ -1261,7 +1420,37 @@ export class World {
       "entry",
       industrial ? "#445d5b" : "#5f6656",
     );
-    this.label(job.site, 0, 2.694, 0.14, 2.041);
+    // Fill the returns on both sides of the facade. The old gaps opened
+    // onto the sky and allowed a path around the side of the site.
+    for (const sign of [-1, 1]) {
+      this.box(
+        sign * 5,
+        3.4,
+        -0.08,
+        1.03,
+        6.8,
+        0.32,
+        this.library.materials.brick,
+        true,
+      );
+      for (const y of [0.52, 2.63, 4.31, 6.14])
+        this.cylinder(sign * 4.3, y, 0.2, 0.075, 0.059, "#4b4943");
+      this.box(
+        sign * 2.52,
+        0.232,
+        0.127,
+        3.746,
+        0.462,
+        0.027,
+        this.library.materials.damaged,
+      );
+      this.grime(sign * 2.5, 1.47, 0.152, 3.44, 2.783, 0, "leaking003", 0.39);
+    }
+    this.box(0, 2.712, 0.43, 2.504, 0.448, 0.487, "#282d29");
+    const fascia = this.label(job.site, 0, 2.712, 0.683, 2.435);
+    fascia.scale.y = 0.495;
+    this.box(0, 2.473, 0.432, 2.52, 0.034, 0.49, "#121815");
+    this.box(0, 2.949, 0.432, 2.526, 0.041, 0.497, "#66685e");
     // The courtyard belongs to a building, with upper storeys and rainwater services.
     this.box(0, 4.96, 0, 9, 3.48, 0.22, this.library.materials.plaster);
     this.box(0, 3.28, 0.06, 9.2, 0.16, 0.36, "#969487");
@@ -1292,7 +1481,7 @@ export class World {
     }
     this.wall(-5.5, 4.5, 0.2, 9, 4);
     this.wall(5.5, 4.5, 0.2, 9, 4);
-    this.wall(0, 9.4, 11, 0.2, 4);
+    this.wall(0, 9.4, 11, 0.2, 6.84);
     for (const side of [-1, 1]) {
       this.box(
         side * 5.38,
@@ -1329,7 +1518,24 @@ export class World {
       0.15,
       1.6,
     );
-    this.box(-3.8, 0.5, 2, 1.1, 1, 0.7, "#48574f", true);
+    // Dumpster against the return, louvred air intake on the opposite wall.
+    this.box(-3.8, 0.5, 2, 1.1, 1, 0.7, "#394e45", true);
+    this.box(-3.8, 1.034, 2, 1.17, 0.094, 0.76, "#262f2c");
+    for (let j = 0; j < 6; j++)
+      this.box(-4.24 + 0.176 * j, 0.57, 2.358, 0.033, 0.669, 0.019, "#465755");
+    for (const x of [-4.19, -3.42])
+      this.box(x, 0.926, 2.39, 0.192, 0.045, 0.083, "#595e54");
+    this.prop("trash", -3.127, 0, 2.31, { height: 0.61, rotation: 1.38 });
+    this.label(
+      "TRADE WASTE",
+      -3.798,
+      0.735,
+      2.382,
+      0.393,
+      0,
+      "#b8b7a5",
+      "#181a19",
+    );
     this.box(
       3.9,
       0.6,
@@ -1353,10 +1559,12 @@ export class World {
       this.box(3.9, 0.33 + i * 0.07, 0.965, 0.62, 0.025, 0.025, "#434942");
     contractInterior(this, job);
     this.loose = [["bottle", 1.35, 0.13, 1.1], ...job.loose];
-    this.light(0, 3, 0.22, "#c6d1c7", 7);
-    this.box(0, 3.12, 0.19, 0.9, 0.08, 0.45, "#72766f");
+    const porch = this.light(0, 3.016, 0.728, "#e9ce9c", 8);
+    porch.target.position.z = 1.94;
+    porch.angle = 0.74;
+    this.box(0, 3.068, 0.468, 0.9, 0.048, 0.714, "#72766f");
     // A full-size, openable service van; equipment and player start inside.
-    this.floor(0, 7.6, 2.25, 3.55, "wood");
+    this.box(0, -0.089, 7.6, 2.25, 0.2, 3.55, this.library.materials.wood);
     for (const side of [-1, 1])
       for (let z = 6.15; z < 9.2; z += 0.55)
         this.box(
@@ -1391,7 +1599,38 @@ export class World {
     kit.pos.y = 1.08;
     this.doorway(-1.12, 5.85, "z", 2.24, "van", "#52635b");
     this.label("CASH ON EXIT\nPRIVATE HIRE", 0, 1.7, 9.24, 1.6, Math.PI);
-    this.light(0, 2.18, 8, "#e0e2d9", 12);
+    this.light(0, 2.18, 8, "#ffe6bc", 7);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const x = 1.06 * side,
+          y = 0.65 + i * 0.54;
+        this.box(x, y, 7.64, 0.043, 0.068, 3.24, "#6f7369");
+        for (let j = 0; j < 15; j++)
+          this.box(
+            x - side * 0.023,
+            y,
+            6.12 + 0.215 * j,
+            0.005,
+            0.027,
+            0.086,
+            "#292e29",
+          );
+      }
+      this.box(side * 1.03, 2.15, 7.64, 0.093, 0.065, 3.23, "#343834");
+    }
+    this.cable(
+      [
+        [-1.03, 1.76, 6.29],
+        [-0.96, 1.08, 6.66],
+        [-1.012, 1.13, 7.11],
+        [-1.03, 1.76, 7.57],
+      ],
+      0.016,
+      "#ad6d2c",
+    );
+
+    this.box(0, 0.066, 5.63, 2.03, 0.132, 0.153, "#444743");
+    this.box(0, 0.135, 5.628, 1.99, 0.008, 0.044, "#b89247");
     this.contactAt = new THREE.Vector3(2, 0, 1.8);
     const [x, z] = job.goal;
     this.box(

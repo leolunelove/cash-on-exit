@@ -1,10 +1,10 @@
 # Cash on Exit
 
-[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 14 · Desktop mouse and keyboard · WebGL 2
+[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 15 · Desktop mouse and keyboard · WebGL 2
 
 Take a private contract, meet the contact and get out alive. Payment clears when you extract.
 
-Field Build 14 adds room-specific wear, curved glass and fabric, and reuses scene depth for contact shadows. The game lowers internal resolution in sustained slow scenes and restores it once frame times recover. HUD text stays at display resolution.
+Field Build 15 changes the route from the van into each building. Listen for the chillers cutting out at Northway and watch for movement behind the ward curtains. The infected may turn to listen before they move. During quiet contract exploration, press **Tab** to recall the task and status display. The game lowers internal resolution in sustained slow scenes and restores it once frame times recover. HUD text stays at display resolution.
 
 Each site has its own ambient sounds, with occasional power dips and interference in the camera feed. The game follows the system reduced motion preference to suppress the new flash and camera impact.
 

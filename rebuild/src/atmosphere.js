@@ -14,13 +14,17 @@ export class RoomTone {
     this.next = 1.85;
     this.turn = 0;
     this.effort = 0;
+    this.zone = null;
+    this.grace = 0;
+    this.rustle = 0;
+    this.kind = null;
     this.lamp = null;
     this.age = 10;
     this.signal = 0;
     this.shade = 0;
   }
-  update(dt, session, player, world, sound, quiet) {
-    this.signal = this.shade = 0;
+  update(dt, session, player, world, sound, quiet, actors, torch = false) {
+    this.signal = 0;
     if (
       session.mode === "bots" ||
       session.phase === "safehouse" ||
@@ -29,10 +33,34 @@ export class RoomTone {
       return;
     const bunker = session.mode === "zombies";
     const indoor = bunker || player.pos.z < -0.18;
+    const zone = indoor ? "inside" : player.pos.z > 5.72 ? "van" : "yard";
+    if (zone !== this.zone) {
+      if (this.zone === "van" && zone === "yard") this.next = 0.25;
+      this.zone = zone;
+      sound.space?.(zone, session.job?.location, bunker);
+    }
+    const location = bunker ? "relay" : session.job.location;
+    let pursuit = false,
+      near = Infinity;
+    for (const a of actors?.list ?? []) {
+      if (!a.awareness || a.dead) continue;
+      const d = a.pos.distanceTo(player.pos);
+      near = Math.min(near, d);
+      if ((a.awareness.state === "chase" && d < 7) || a.swing) pursuit = true;
+    }
+    const loud = actors?.hearing.events.some((e) => e.weight >= 1.3);
+    this.grace = pursuit || loud ? 4.8 : Math.max(0, this.grace - dt);
+    this.rustle -= dt;
+    if (Math.abs(player.turn) > 3.26 && this.rustle <= 0 && quiet) {
+      sound.gear?.("fabric");
+      this.rustle = 1.45 + this.random() * 2;
+    }
     if (indoor !== this.indoor) {
       this.indoor = indoor;
       this.turn = 0;
-      this.next = indoor ? 1.15 : 3.3;
+      this.next = indoor ? 1.15 + this.random() * 2.2 : 3.3;
+      this.kind = null;
+      this.age = 10;
       this.clock = 0;
       this.lamp = null;
       sound.stopCharacters?.("room");
@@ -46,9 +74,18 @@ export class RoomTone {
       this.effort = Math.max(0, this.effort - dt * 0.64);
     }
     this.clock += dt;
-    this.next -= dt;
+    if (zone !== "van") {
+      const still = player.speed < 0.18;
+      this.next -= dt * (still ? 1 : player.speed > 2.3 ? 0.48 : 0.86);
+    }
     this.age += dt;
-    if (this.next <= 0 && quiet) {
+    if (
+      this.next <= 0 &&
+      quiet &&
+      this.grace <= 0 &&
+      !session.complete &&
+      zone !== "van"
+    ) {
       const eligible = world.lights.filter(
         (l) => l.tube && !l.broken && (bunker || l.position.z < 0),
       );
@@ -59,33 +96,83 @@ export class RoomTone {
       );
       const index = eligible.length > 1 && eligible[0] === this.lamp ? 1 : 0;
       this.lamp = indoor ? eligible[index] : null;
-      const origin = this.lamp?.position.clone() ?? new T.Vector3(0, 2.2, -0.7);
-      const location = bunker ? "relay" : session.job.location;
-      const kind = indoor
-        ? this.turn % 3 === 1
-          ? "overhead"
-          : this.turn % 3 === 2
+      const door = world.doors?.find(
+        (d) =>
+          !d.open &&
+          d.id !== "van" &&
+          Math.hypot(player.pos.x - d.x, player.pos.z - d.z) < 2.25,
+      );
+      const roll = this.random();
+      const kind = !indoor
+        ? "approach"
+        : this.turn === 0
+          ? location
+          : door && roll > 0.33
             ? "settling"
-            : location
-        : "approach";
+            : roll < 0.42
+              ? "overhead"
+              : roll < 0.7 || this.kind === location
+                ? "settling"
+                : location;
+      let origin = this.lamp?.position.clone() ?? new T.Vector3(0, 2.2, -0.7);
+      if (kind === location && world.machine)
+        origin = world.machine.origin.clone();
+      if (kind === "overhead")
+        origin = new T.Vector3(
+          player.pos.x + this.random() * 2 - 1,
+          player.pos.y + 3.2,
+          player.pos.z - 1.2,
+        );
+      if (kind === "settling" && door)
+        origin = new T.Vector3(
+          door.x + 0.17,
+          1.28,
+          door.z + Math.sign(door.z - player.pos.z) * 0.6,
+        );
       const blocked = !world.sightClear(player.pos, origin);
       sound.unease(origin, blocked, kind);
       this.age = 0;
       this.kind = kind;
       this.turn++;
-      this.next = (indoor ? 7.4 : 10.5) + this.random() * 6.2;
+      const darkness =
+        !torch && this.lamp && this.lamp.position.distanceTo(player.pos) > 3.5;
+      this.next =
+        (indoor ? 7.4 : 12) +
+        this.random() ** 2 * 18 +
+        (near < 3 ? 4 : 0) +
+        (darkness ? 2 : 0);
     }
+    // Let the motor that produced the sound control the local light.
+    // Other noises, such as a settling door, leave the circuit alone.
     const powered =
       this.lamp &&
       !this.lamp.broken &&
-      this.kind !== "overhead" &&
+      this.kind === location &&
       !player.reduced;
     // One prolonged sag followed by a hesitant return. No rapid strobes.
     const drop = powered
       ? smooth(this.age, 0.84, 1.04) * (1 - smooth(this.age, 1.54, 2.23))
       : 0;
     this.signal = drop * (1 - smooth(this.age, 1, 1.24));
-    this.shade = indoor ? (bunker ? 0.94 : 0.73) : 0.18;
+    // Approach is continuous across the open door, even during a quiet peek.
+    const shade = bunker
+      ? 0.94
+      : 0.18 + 0.55 * smooth(-player.pos.z, -0.66, 0.52);
+    this.shade += (shade - this.shade) * (1 - Math.exp(-dt * 6.3));
+    const equipment = this.kind === location ? this.age : 99;
+    world.machine?.update(
+      this.clock,
+      1 - 0.58 * drop,
+      player.reduced,
+      equipment,
+      dt,
+    );
+    if (
+      indoor &&
+      world.machine &&
+      (location === "market" || location === "wash")
+    )
+      sound.motor?.(location, world.machine.origin, equipment);
     for (const [i, lamp] of world.lights.entries()) {
       if (!lamp.tube || lamp.broken || (!bunker && lamp.position.z > 0))
         continue;
