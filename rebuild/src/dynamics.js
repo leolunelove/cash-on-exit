@@ -225,6 +225,14 @@ export function createBody(a, world, point, direction, force) {
       prev: pos.clone(),
       v,
       radius,
+      // An arm dragging on a sill should yield before it lifts the torso.
+      invMass: /pelvis|spine/.test(name)
+        ? 0.38
+        : /head|thigh|neck/.test(name)
+          ? 0.65
+          : /hand|foot/.test(name)
+            ? 1.45
+            : 1,
       rest: bone.quaternion.clone(),
     };
   }
@@ -234,6 +242,28 @@ export function createBody(a, world, point, direction, force) {
     nodes[l].pos.distanceTo(nodes[r].pos),
     k,
   ]);
+  // Keep knees, hands and elbows from folding through the torso or each
+  // other. Only non-neighbour pairs need a minimum separation.
+  const limits = [];
+  for (const side of ["l", "r"]) {
+    for (const [name, other, r] of [
+      ["hand_" + side, "spine_03", 0.22],
+      ["hand_" + side, "head", 0.196],
+      ["hand_" + side, "pelvis", 0.215],
+      ["lowerarm_" + side, "spine_03", 0.184],
+      ["calf_" + side, "pelvis", 0.234],
+      ["foot_" + side, "pelvis", 0.26],
+      ["foot_" + side, "thigh_" + side, 0.224],
+    ])
+      limits.push([nodes[name], nodes[other], r, 0.63]);
+  }
+  for (const name of ["calf", "foot", "lowerarm", "hand"])
+    limits.push([
+      nodes[name + "_l"],
+      nodes[name + "_r"],
+      name === "calf" ? 0.18 : 0.137,
+      0.71,
+    ]);
   const q = axes(nodes)
     .invert()
     .multiply(nodes.pelvis.bone.getWorldQuaternion(new Quaternion()));
@@ -241,20 +271,22 @@ export function createBody(a, world, point, direction, force) {
     nodes,
     points: Object.values(nodes),
     constraints,
+    limits,
+    still: 0,
     q,
     world,
     carry: 0,
   };
 }
 const delta = new V();
-function constrain(b) {
-  for (const [a, c, length, k] of b.constraints) {
+function constrain(list, minimumOnly = false) {
+  for (const [a, c, length, k] of list) {
     delta.subVectors(a.pos, c.pos);
     const r = delta.length();
-    if (r < 0.00001) continue;
-    delta.multiplyScalar(0.5 * k * (1 - length / r));
-    a.pos.sub(delta);
-    c.pos.add(delta);
+    if (r < 0.00001 || (minimumOnly && r >= length)) continue;
+    delta.multiplyScalar((k * (1 - length / r)) / (a.invMass + c.invMass));
+    a.pos.addScaledVector(delta, -a.invMass);
+    c.pos.addScaledVector(delta, c.invMass);
   }
 }
 function contact(n, world) {
@@ -270,7 +302,12 @@ function contact(n, world) {
       w = box.w * 0.5 + r,
       d = box.d * 0.5 + r;
     if (Math.abs(x) >= w || Math.abs(z) >= d) continue;
-    if (box.maxY + r - p.y < Math.min(w - Math.abs(x), d - Math.abs(z))) {
+    const down = p.y - box.minY + r,
+      up = box.maxY + r - p.y;
+    const edge = Math.min(w - Math.abs(x), d - Math.abs(z));
+    if (down < Math.min(edge, up)) {
+      p.y = box.minY - r;
+    } else if (up < edge) {
       p.y = box.maxY + r;
       n.grounded = true;
     } else if (w - Math.abs(x) < d - Math.abs(z))
@@ -295,9 +332,12 @@ function simulate(b, h) {
     n.pos.addScaledVector(n.v, h);
   }
   for (let i = 0; i < 6; i++) {
-    constrain(b);
+    if (i % 2 === 0) constrain(b.limits, true);
+    constrain(b.constraints);
     if (i % 2) for (const n of b.points) contact(n, b.world);
   }
+  let energy = 0,
+    support = 0;
   for (const n of b.points) {
     const vy = n.v.y;
     n.v
@@ -305,12 +345,24 @@ function simulate(b, h) {
       .multiplyScalar(0.991 / h)
       .clampLength(0, 7);
     if (n.grounded) {
-      n.v.x *= 0.79;
-      n.v.z *= 0.79;
+      support++;
+      // Sliding loses a bounded amount of speed per second. Static friction
+      // arrests small corrections from the constraints at rest.
+      const drag =
+        1 -
+        Math.min(
+          1,
+          (0.1 + 0.27 * Math.abs(vy)) /
+            Math.max(0.001, Math.hypot(n.v.x, n.v.z)),
+        );
+      n.v.x *= drag;
+      n.v.z *= drag;
       n.v.y = vy < -0.95 ? -vy * 0.14 : 0;
       if (vy < -2.4 && !b.thud) b.thud = n.pos.clone();
     }
+    energy += n.v.lengthSq();
   }
+  b.still = support >= 2 && energy / b.points.length < 0.043 ? b.still + h : 0;
 }
 export function settleBody(a, dt) {
   const b = a.collapse.body,
@@ -352,7 +404,10 @@ export function settleBody(a, dt) {
     bone.updateMatrixWorld(true);
   }
   // Match the last few centimetres of the skinned surface to the floor at rest.
-  if (a.collapse.time >= 1.55 && !b.asleep) {
+  if (
+    !b.asleep &&
+    ((a.collapse.time > 0.54 && b.still > 0.205) || a.collapse.time >= 3.8)
+  ) {
     b.asleep = true;
     let floor = Infinity;
     a.visual.traverse((n) => {
@@ -364,7 +419,9 @@ export function settleBody(a, dt) {
         );
       }
     });
-    if (!b.world.terrain && Number.isFinite(floor) && floor < 0.25)
-      a.visual.position.y += 0.018 - floor;
+    // Correct only slight skin penetration. Leave somebody supported by
+    // furniture where the constraints put them.
+    if (!b.world.terrain && Number.isFinite(floor) && floor < 0.03)
+      a.visual.position.y += 0.012 - floor;
   }
 }

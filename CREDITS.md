@@ -110,3 +110,7 @@ The five street approaches, lettering, van details, spectacles, rain and exterio
 The nine fictional adult portraits in `public/people/portraits.webp` were generated for this project using OpenAI’s built-in image generation tool. The portrait textures are fitted to skin in the neutral pose. The character geometry is derived from the four MIT-licensed Rocketbox bases credited above. The new runtime reshapes the head, hair and torso, adds curved surface detail, transfers skeletal weights and facial expressions, and fits workwear to each contact. These characters retain the underlying rigs and are not new photogrammetry scans.
 
 The moving van, door glazing, return sequence, case animation and sound cues were created for this game.
+
+## Field Build 18
+
+The barrier faces use new cuts of the credited weathered timber, with procedural rust and nail marks. The van fittings, glass treatment, room details, lamp projection and floor reflections were built in code. Movement and impact cues use the existing audio library.

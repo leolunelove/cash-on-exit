@@ -264,7 +264,7 @@ function flat(w) {
     new T.MeshStandardMaterial({
       color: "#dbad69",
       emissive: "#ffad58",
-      emissiveIntensity: 1.3,
+      emissiveIntensity: 0.91,
     }),
   );
   w.cylinder(-3.79, 0.84, -4.01, 0.017, 1.67, iron);
@@ -324,7 +324,24 @@ function flat(w) {
   w.cylinder(3.842, 0.53, -8.55, 0.114, 0.035, iron);
   w.cylinder(3.842, 0.709, -8.55, 0.018, 0.342, iron);
   w.cylinder(3.842, 0.91, -8.55, 0.151, 0.216, warm);
-  const glow = new T.PointLight("#ffb269", 1.32, 2.6);
+  // A coiled bedside lead and an abandoned phone on the nightstand.
+  b(3.619, 0.516, -8.429, 0.083, 0.016, 0.149, "#171e1f").rotation.y = -0.19;
+  b(3.619, 0.526, -8.429, 0.073, 0.006, 0.124, "#3c4a4e").rotation.y = -0.19;
+  w.cable(
+    [
+      [3.599, 0.522, -8.346],
+      [3.533, 0.504, -8.286],
+      [3.449, 0.344, -8.372],
+      [3.509, 0.064, -8.654],
+      [3.8, 0.04, -8.718],
+    ],
+    0.005,
+    ebony,
+  );
+  // Bedside lamp frame interrupts the glowing fabric at the rim.
+  for (const h of [0.806, 1.015])
+    w.cylinder(3.842, h, -8.55, 0.154, 0.009, "#7e654b");
+  const glow = new T.PointLight("#ffb269", 1.02, 2.6);
   glow.position.set(3.66, 0.887, -8.43);
   w.root.add(glow);
   w.grime(3.282, 1.565, -9.89, 2.07, 2.19, 0, "leaking003", 0.5);
@@ -484,6 +501,36 @@ function wash(w) {
       );
     }
   }
+  // Perforated plastic basket left on the folding counter.
+  b(-1.15, 0.985, -2.534, 0.409, 0.025, 0.553, "#797665");
+  for (const side of [-1, 1]) {
+    for (let i = -4; i <= 4; i++)
+      b(
+        -1.15 + 0.205 * side,
+        1.116,
+        -2.534 + i * 0.062,
+        0.017,
+        0.274,
+        0.026,
+        "#89998e",
+      );
+    for (let i = -3; i <= 3; i++)
+      b(
+        -1.15 + i * 0.062,
+        1.116,
+        -2.534 + 0.27 * side,
+        0.026,
+        0.274,
+        0.015,
+        "#809186",
+      );
+    for (const y of [1, 1.086, 1.23]) {
+      b(-1.15 + 0.206 * side, y, -2.534, 0.031, 0.023, 0.58, "#94a99d");
+      b(-1.15, y, -2.534 + 0.27 * side, 0.414, 0.023, 0.03, "#92a69c");
+    }
+  }
+  linen(w, -1.157, 1.161, -2.531, 0.387, 0.174, 0.466, "#666267");
+  linen(w, -1.17, 1.253, -2.56, 0.37, 0.083, 0.38, "#c0b6a3").rotation.y = 0.19;
   w.prop("trash", -3.27, 0, -6.891, { height: 0.5 });
   for (let n = 0; n < 3; n++)
     w.paper(-2.802 + 0.213 * n, 0.012 + n * 0.001, -3.15 + 0.117 * n, n * 1.81);
@@ -556,6 +603,17 @@ function clinic(w) {
   stripe(w, -3.621, -1.49, 5.98, "#527577");
   w.label("02   /   WARD", 2.19, 2.36, -3.616, 1.27, 0, "#235157");
   w.label("URGENT CARE", -1.534, 1.896, -3.61, 1.877, 0, "#235157");
+  // Protective rail, call-point housings and the duplex outlets that
+  // feed the bed monitors. Keep the central ward passage clear.
+  b(0.505, 1.042, -5.776, 0.048, 0.183, 3.857, "#5b8380");
+  b(0.532, 1.124, -5.776, 0.022, 0.025, 3.882, "#c5c5b6");
+  for (const z of [-4.38, -6.15, -7.17]) {
+    b(0.52, 1.438, z, 0.064, 0.182, 0.125, chalk);
+    b(0.558, 1.45, z, 0.023, 0.062, 0.065, "#9f5041");
+    b(0.52, 2.035, z, 0.02, 1.013, 0.032, iron);
+  }
+  b(2.581, 1.093, -9.872, 3.412, 0.162, 0.055, mint);
+  w.label("OBSERVATION", 1.586, 1.94, -9.863, 1.121, 0, "#285355");
   b(-1.45, 1.149, -1.874, 2.2, 0.105, 0.69, chalk);
   b(-1.45, 0.562, -1.874, 2.109, 1.109, 0.649, mint, true);
   w.paper(-1.131, 1.212, -1.826, 0.073);
@@ -768,6 +826,30 @@ function press(w) {
     for (const y of [0.18, 0.84])
       w.cylinder(4.093, y, z, 0.254, 0.034, "#786a50");
     w.boxes.push({ x: 4.093, z, w: 0.5, d: 0.505, minY: 0, maxY: 1.058 });
+  }
+  // Print registration samples with a strip of ink drawdowns pinned
+  // behind the cutter, beside the archive door.
+  for (let j = 0; j < 3; j++) {
+    const x = -1.607 + 0.43 * j;
+    b(x, 1.75, -6.45, 0.393, 0.546, 0.013, j === 1 ? "#c4b8a2" : "#dfdac3");
+    b(x, 1.979, -6.438, 0.235, 0.034, 0.012, ebony);
+    for (const [k, col] of [
+      "#167587",
+      "#a4486b",
+      "#bcc15a",
+      "#292a24",
+    ].entries())
+      b(x - 0.137 + k * 0.09, 1.826, -6.438, 0.084, 0.142, 0.008, col);
+    for (let k = 0; k < 6; k++)
+      b(
+        x - 0.021,
+        1.718 - k * 0.031,
+        -6.438,
+        0.241 - k * 0.015,
+        0.009,
+        0.007,
+        iron,
+      );
   }
   for (const x of [-0.988, 1.36, 3.78])
     w.cable(

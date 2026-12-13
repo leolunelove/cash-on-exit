@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { circleDoor } from "./math.js";
 import { envelope } from "./motion.js";
 import { OperatorRig } from "./operator-rig.js";
 import { DistractionArt } from "./distraction-art.js";
@@ -15,6 +16,7 @@ export class Distractions {
     this.art = new DistractionArt(library);
     this.items = [];
     this.shards = [];
+    this.lastFeet = null;
     this.held = null;
     this.action = null;
     this.time = 0;
@@ -52,6 +54,7 @@ export class Distractions {
     });
     this.items = [];
     this.shards = [];
+    this.lastFeet = null;
     this.held = null;
     this.action = null;
     this.handRoot.visible = false;
@@ -217,6 +220,100 @@ export class Distractions {
       const s = this.shards.shift();
       s.mesh.geometry.dispose();
       s.mesh.removeFromParent();
+    }
+  }
+  // A running step can dislodge floor clutter. Ordinary walking and the
+  // short reach assist stay quiet. Test the swept step, including at low FPS.
+  brushDoors(dt) {
+    if (dt <= 0) return;
+    for (const d of this.world.doors) {
+      const turn = d.angle - d.previousAngle;
+      if (!(Math.abs(turn) > 0.0005)) continue;
+      const steps = Math.ceil(Math.abs(turn) / 0.04),
+        side = -Math.sign(turn);
+      for (const item of this.items) {
+        if (item.state !== "loose") continue;
+        const p = item.mesh.position,
+          r = THROWABLES[item.kind].radius;
+        if (p.y > 0.17) continue;
+        const arm = Math.hypot(p.x - d.x, p.z - d.z);
+        if (arm > d.width + r || arm < r) continue;
+        const lead =
+          ((p.x - d.x) * Math.sin(d.previousAngle) +
+            (p.z - d.z) * Math.cos(d.previousAngle)) *
+          side;
+        if (lead < 0) continue;
+        for (let i = 1; i <= steps; i++) {
+          if (!circleDoor(p.x, p.z, r, d, d.previousAngle + (turn * i) / steps))
+            continue;
+          const speed = Math.min(3.3, (Math.abs(turn) * arm) / dt);
+          const normal = new THREE.Vector3(
+            side * Math.sin(d.angle),
+            0,
+            side * Math.cos(d.angle),
+          );
+          const offset = (p.x - d.x) * normal.x + (p.z - d.z) * normal.z;
+          const origin = p.clone().addScaledVector(normal, r + 0.058 - offset);
+          origin.y = Math.max(origin.y, r + 0.002);
+          const velocity = normal.multiplyScalar(Math.max(0.32, speed));
+          velocity.y = 0.19 * speed;
+          this.jostle(item, origin, velocity);
+          break;
+        }
+      }
+    }
+  }
+  jostle(item, origin, v) {
+    item.body = launchBody(item.kind, origin, v);
+    item.state = "flying";
+    const speed = v.length();
+    if (speed < 0.68) return;
+    this.sound.distraction?.(
+      item.kind,
+      speed,
+      origin,
+      this.world.floorSound ?? "concrete",
+      false,
+    );
+    this.emit(item.kind === "nut" ? "metal" : "clatter", origin);
+  }
+  brushPast(player, dt) {
+    if (!this.lastFeet) this.lastFeet = player.clone();
+    const oldX = this.lastFeet.x,
+      oldZ = this.lastFeet.z;
+    this.lastFeet.copy(player);
+    if (dt <= 0 || this.action) return;
+    const dx = player.x - oldX,
+      dz = player.z - oldZ;
+    const distance = Math.hypot(dx, dz),
+      speed = distance / dt;
+    if (speed < 2.31 || speed > 3.65) return;
+    for (const item of this.items) {
+      if (item.state !== "loose") continue;
+      const p = item.mesh.position;
+      if (p.y - player.y > 0.16 || p.y < player.y - 0.04) continue;
+      const t = THREE.MathUtils.clamp(
+        ((p.x - oldX) * dx + (p.z - oldZ) * dz) / (distance * distance),
+        0,
+        1,
+      );
+      const x = p.x - oldX - t * dx,
+        z = p.z - oldZ - t * dz;
+      if (Math.hypot(x, z) > 0.224 || !this.world.sightClear(player, p))
+        continue;
+      const v = new THREE.Vector3(
+        dx / distance + x * 2,
+        0,
+        dz / distance + z * 2,
+      );
+      v.setLength(speed * (item.kind === "can" ? 0.94 : 0.59));
+      v.y = item.kind === "can" ? 0.89 : 0.62;
+      const origin = p.clone();
+      origin.y = Math.max(
+        origin.y,
+        player.y + THROWABLES[item.kind].radius + 0.002,
+      );
+      this.jostle(item, origin, v);
     }
   }
   update(dt, player, { paused = false } = {}) {
@@ -418,14 +515,48 @@ export class Distractions {
       if (!this.held) this.weapon.drawn = this.restoreDrawn;
     }
     if (paused) return;
+    this.brushPast(player, dt);
     for (const item of this.items)
       if (item.state === "flying") {
         const hits = stepBody(item.body, dt, (from, to, r) =>
           sweepObject(this.world, from, to, r),
         );
         item.mesh.position.copy(item.body.position);
-        item.mesh.rotation.x += item.body.spin.x * dt;
-        item.mesh.rotation.z += item.body.spin.z * dt;
+        const body = item.body;
+        if (!body.landed) {
+          item.mesh.rotateX(body.spin.x * dt);
+          item.mesh.rotateZ(body.spin.z * dt);
+        } else {
+          // Tilt the cylinder onto its side and roll by distance travelled.
+          // Preserve its last orientation through sleep and subsequent pickup.
+          const radius = item.kind === "nut" ? 0.016 : 0.034;
+          if (!body.rest) {
+            const direction = Math.atan2(body.velocity.x, body.velocity.z);
+            body.rest = new THREE.Quaternion().setFromEuler(
+              new THREE.Euler(
+                0,
+                direction,
+                item.kind === "nut" ? 0 : -Math.PI / 2,
+                "YXZ",
+              ),
+            );
+            body.roll = 0;
+          }
+          if (item.kind !== "nut") {
+            const turn =
+              (Math.hypot(body.velocity.x, body.velocity.z) * dt) / radius;
+            body.rest.multiply(
+              new THREE.Quaternion().setFromAxisAngle(
+                new THREE.Vector3(0, 1, 0),
+                turn,
+              ),
+            );
+          }
+          body.roll = 1 - (1 - body.roll) * Math.exp(-15 * dt);
+          item.mesh.position.y -=
+            (THROWABLES[item.kind].radius - radius) * body.roll;
+          item.mesh.quaternion.slerp(body.rest, 1 - Math.exp(-22 * dt));
+        }
         for (const hit of hits) {
           const blocked = !(
             this.world.sightClear?.(player, hit.position) ?? true
@@ -444,11 +575,9 @@ export class Distractions {
             );
           if (hit.broken) this.break(item, hit);
         }
-        if (item.body.sleeping) {
+        if (body.sleeping && (!body.rest || body.roll > 0.997)) {
           item.state = "loose";
-          if (item.kind === "can") item.mesh.position.y -= 0.031;
-          if (item.kind === "nut") item.mesh.position.y -= 0.026;
-          item.mesh.rotation.set(item.kind === "can" ? Math.PI / 2 : 0, 0, 0);
+          if (body.rest) item.mesh.quaternion.copy(body.rest);
         }
       }
     for (const shard of this.shards) {

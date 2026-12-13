@@ -142,7 +142,13 @@ float soil=patchNoise(skinUV*8.);
 // knees pick up moisture. The neutral mesh keeps marks fixed under motion.
 vec3 dye=mix(vec3(.78,.87,1.),vec3(1.06,.86,.68),.5+.5*cos(strain*2.));
 float dampness=smoothstep(.42,.93,soil+.16*stain);
-diffuseColor.rgb*=(.62+.52*soil)*mix(dye,vec3(.74),dampness*.64);
+// Mottling follows the neck and exposed arms below the cuffs.
+float extremity=smoothstep(.183,.274,abs(rp.x))*(1.-smoothstep(.36,.41,-rp.y));
+float underjaw=(1.-smoothstep(.121,.191,-rp.y))*(1.-smoothstep(.09,.16,abs(rp.x)));
+float skinRegion=max(underjaw,extremity);
+vec3 tissue=vec3(dot(diffuseColor.rgb,vec3(.29,.59,.12)))*vec3(.83,.91,.85);
+diffuseColor.rgb=mix(diffuseColor.rgb,tissue*(1.08-.59*stain),skinRegion*.82);
+diffuseColor.rgb*=(.60+.49*soil)*mix(dye,vec3(.74),dampness*.64);
 diffuseColor.rgb=mix(diffuseColor.rgb,dried*(.19+soil*.69),max(spray,spill*smoothstep(-.10,.0,rp.z))*.88);
 `;
 

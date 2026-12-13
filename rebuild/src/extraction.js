@@ -127,7 +127,7 @@ export function updateReturn(s, world, held, dt, player, sound, weapon) {
       d.open = false;
       d.target = d.base;
       d.free = false;
-      d.velocity = 0;
+      d.drive = d.velocity = 0;
     }
     if (!route.sealed) sound.door();
   }

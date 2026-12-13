@@ -1,3 +1,5 @@
+import { fitRearDoor, fitBulkhead } from "./van.js";
+import { polishFloor } from "./practicals.js";
 import { approach } from "./approaches.js";
 import { wornFloor } from "./finishes.js";
 import {
@@ -44,6 +46,8 @@ export class World {
     for (const geometry of this.geometry.values()) geometry.dispose();
     this.geometry.clear();
     this.linens?.clear();
+    this.polished = [];
+    this.glassClock = null;
     this.paperMaterial = null;
     this.machine = null;
     this.cargo =
@@ -206,7 +210,18 @@ export class World {
     return p;
   }
   floor(x, z, w, d, material = "concrete") {
-    this.box(x, -0.1, z, w, 0.2, d, this.library.materials[material]);
+    const surface = this.library.materials[material];
+    this.box(
+      x,
+      -0.1,
+      z,
+      w,
+      0.2,
+      d,
+      this.mode === "site"
+        ? polishFloor(this, this.own(surface.clone()), true)
+        : surface,
+    );
   }
   wall(x, z, w, d, height = 2.7) {
     this.box(
@@ -360,6 +375,7 @@ export class World {
         false,
         leaf,
       ).castShadow = false;
+      fitRearDoor(this, leaf, width, tint);
       for (let i = 0; i < 6; i++)
         this.box(
           width / 2,
@@ -609,7 +625,8 @@ export class World {
   }
   toggle(door, player, paired = false) {
     if (door.pair && !paired) this.toggle(door.pair, player, true);
-    if (!paired) door.latchTime = 0.235;
+    door.latchTime = 0.235;
+    door.drive = 0;
     door.free = false;
     door.velocity = 0;
     if (door.open) {
@@ -676,15 +693,26 @@ export class World {
           dt,
         );
     for (const d of this.doors) {
+      d.previousAngle = d.angle;
+      const delay = Math.min(dt, Math.max(0, (d.latchTime ?? 0) - 0.192));
       if (d.latchTime > 0 && d.lever) {
         d.latchTime = Math.max(0, d.latchTime - dt);
         d.lever.rotation.z =
           -0.39 * Math.sin(Math.PI * Math.pow(d.latchTime / 0.235, 2));
       }
       const drag = Math.exp(-3.55 * dt);
+      // Exact critically damped hinge, with a short catch before the
+      // initial push. Both leaves clear their catches at the same instant.
+      const h = dt - delay,
+        k = d.id === "van" ? 8.5 : 10.2;
+      const deflection = d.angle - d.target,
+        drive = d.drive ?? 0;
+      const decay = Math.exp(-k * h),
+        acc = drive + k * deflection;
       const next = d.free
         ? d.angle + (d.velocity * (1 - drag)) / 3.55
-        : damp(d.angle, d.target, d.latchTime > 0.156 ? 1.15 : 5, dt);
+        : d.target + (deflection + acc * h) * decay;
+      d.drive = d.free ? 0 : (drive - k * acc * h) * decay;
       d.velocity *= drag;
       const steps = Math.max(1, Math.ceil(Math.abs(next - d.angle) / 0.06));
       const increment = (next - d.angle) / steps;
@@ -699,7 +727,14 @@ export class World {
             ))
         ) {
           d.blocked = true;
+          d.drive = 0;
           if (d.free) d.velocity *= -0.24;
+          break;
+        }
+        if (d.id === "van" && (angle - d.base) * Math.cos(d.base) < 0) {
+          d.angle = d.target = d.base;
+          d.velocity = d.drive = 0;
+          d.open = d.free = false;
           break;
         }
         if (d.free && Math.abs(angle - d.base) > 1.51) {
@@ -707,6 +742,35 @@ export class World {
           d.velocity *= -0.27;
           break;
         }
+        // A moving door can disturb a resting limb. Keep the point on
+        // the leading side of the panel until the body solver takes over.
+        if (Math.abs(increment) > 0.0005)
+          for (const a of people) {
+            const body = a.dead && a.collapse?.body;
+            if (!body) continue;
+            for (const n of body.points) {
+              const p = n.pos;
+              if (
+                p.y > 2.44 + n.radius ||
+                !circleDoor(p.x, p.z, n.radius, d, angle)
+              )
+                continue;
+              const c = Math.cos(angle),
+                s = Math.sin(angle),
+                side = -Math.sign(increment);
+              const offset = ((p.x - d.x) * s + (p.z - d.z) * c) * side;
+              if (offset < -0.054) continue;
+              const push = Math.max(0, n.radius + 0.046 - offset) * side;
+              p.x += s * push;
+              p.z += c * push;
+              if (body.asleep) {
+                body.asleep = body.culled = false;
+                body.still = 0;
+                a.collapse.time = 0;
+                for (const mesh of a.bounds ?? []) mesh.frustumCulled = false;
+              }
+            }
+          }
         d.angle = angle;
       }
       if (d.free) {
@@ -716,6 +780,10 @@ export class World {
           d.target = Math.abs(d.angle - d.base) < 0.14 ? d.base : d.angle;
         } else d.target = d.angle;
         d.open = Math.abs(d.target - d.base) > 0.18;
+      }
+      if (!d.free && !d.blocked && Math.abs(d.target - d.angle) < 0.0001) {
+        d.drive = 0;
+        d.angle = d.target;
       }
       d.pivot.rotation.y = d.angle;
     }
@@ -1527,7 +1595,7 @@ export class World {
     kit.group.rotation.y = Math.PI / 2;
     kit.pos.y = 1.08;
     this.doorway(-1.12, 5.85, "z", 2.24, "van", "#52635b");
-    this.label("CASH ON EXIT\nPRIVATE HIRE", 0, 1.7, 9.24, 1.6, Math.PI);
+    fitBulkhead(this);
     this.cabin = this.light(0, 2.18, 8, "#ffe6bc", 7);
     this.cargo = this.doors.filter((d) => d.id === "van");
     this.tailLights = this.own(

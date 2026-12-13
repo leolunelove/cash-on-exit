@@ -4,6 +4,8 @@ import {
   updateReturn,
   rollOut,
 } from "./extraction.js";
+import { lampPattern, beamPower, updateReflections } from "./practicals.js";
+import { loosen, refit, detached, animateBoards } from "./barricades.js";
 import { FrameBudget } from "./performance.js";
 import { RoomTone, dustField } from "./atmosphere.js";
 import { Match, roster } from "./match.js";
@@ -117,9 +119,9 @@ const meter = new ExposureMeter();
 composer.addPass(meter);
 const bloom = new UnrealBloomPass(
   new THREE.Vector2(512, 512),
-  0.106,
-  0.24,
-  1.65,
+  0.085,
+  0.31,
+  1.48,
 );
 composer.addPass(bloom);
 const sensor = createBodycam();
@@ -150,6 +152,8 @@ let captureWarned = false;
 const ray = new THREE.Raycaster(),
   impacts = new Impacts(scene);
 const light = new THREE.SpotLight("#f3eee3", 6, 18, 0.46, 0.8, 1.8);
+light.map = lampPattern();
+const beamSample = new THREE.Vector3();
 light.position.set(0.12, -0.07, -0.1);
 light.target.position.set(0, -0.06, -5);
 light.castShadow = true;
@@ -260,6 +264,7 @@ function reset() {
   game.match = null;
   budget.reset();
   atmosphere.reset();
+  light.intensity = 6;
   meter.exposure = meter.want = 1.25;
   meter.balance = meter.tint = 0;
   moon.shadow.needsUpdate = true;
@@ -357,6 +362,7 @@ function startTraining(mode) {
     game.session.phase = "training";
     if (mode === "bots") game.match = new Match();
     game.wave = 0;
+    game.repairsThisWave = 0;
     game.nextWave = 3;
     game.points = 0;
 
@@ -706,11 +712,15 @@ function offer() {
     const window = world.windows.find(
       (w) =>
         Math.hypot(p.x - w.x, p.z - w.z, p.y - w.spawn.y) < 1.7 &&
-        w.boards.some((b) => !b.visible),
+        (w.x - p.x) * front.x + (w.z - p.z) * front.z > 0 &&
+        w.boards.some(detached),
     );
     if (window && !distractions.occupied)
       return {
-        label: "Rebuild barrier · +10 points per plank",
+        label:
+          game.repairsThisWave < 6
+            ? "Rebuild barrier · +10 points per plank"
+            : "Rebuild barrier",
         hold: true,
         use: () => {},
         window,
@@ -1039,9 +1049,9 @@ function training(dt) {
       game.spawnTimer = 0.6;
       const w =
           world.windows[(game.wave + game.spawnPending) % world.windows.length],
-        board = w.boards.find((b) => b.visible);
+        board = w.boards.find((b) => !detached(b));
       if (board) {
-        board.visible = false;
+        loosen(w, board);
         sound.surface("wood", board.position);
         sound.latch();
       } else {
@@ -1063,16 +1073,17 @@ function training(dt) {
       game.nextWave = 5;
     }
   }
-  if (game.interaction?.window && keys.has("KeyE")) {
-    const w = game.interaction.window;
+  const repairing = keys.has("KeyE") ? game.interaction?.window : null;
+  for (const w of world.windows) if (w !== repairing) w.progress = 0;
+  if (repairing) {
+    const w = repairing;
     if (!weapon.reach && !w.progress)
-      weapon.interact("board", new THREE.Vector3(w.x, w.spawn.y + 1.28, w.z));
+      weapon.interact("board", w.boards.find(detached).userData.plank.origin);
     w.progress += dt;
     if (w.progress >= 0.65) {
       w.progress = 0;
-      const b = w.boards.find((b) => !b.visible);
-      if (b) {
-        b.visible = true;
+      const b = w.boards.find(detached);
+      if (b && refit(b)) {
         if (game.repairsThisWave < 6) {
           game.points += 10;
           game.repairsThisWave++;
@@ -1081,7 +1092,9 @@ function training(dt) {
         actors.noise("repair", { x: w.x, z: w.z });
       }
     }
-  } else for (const w of world.windows) w.progress = 0;
+  }
+  for (const w of world.windows)
+    animateBoards(w, dt, (p) => sound.surface("wood", p));
 }
 function ambience(dt, s) {
   atmosphere.update(
@@ -1094,6 +1107,16 @@ function ambience(dt, s) {
     actors,
     light.visible,
   );
+  updateReflections(world);
+  if (light.visible) {
+    const goal = beamPower(camera, actors.list, beamSample);
+    light.intensity = THREE.MathUtils.damp(
+      light.intensity,
+      goal,
+      goal < light.intensity ? 21 : 5,
+      dt,
+    );
+  }
   const site = world.mode === "site",
     bunker = s.mode === "zombies";
   moon.visible = site;
@@ -1164,6 +1187,7 @@ function tick(now) {
   light.target.position.y = -0.08 + player.shutterPitch * 6 + player.chest * 5;
   if (!paused) {
     world.update(dt, player.pos, actors.list);
+    distractions.brushDoors(dt);
     impacts.update(dt, world, sound);
     if (s.phase === "arrival" && s.ready && player.pos.z < 5.5)
       s.phase = "contact";

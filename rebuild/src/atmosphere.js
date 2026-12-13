@@ -185,6 +185,7 @@ export class RoomTone {
       ? 0.94
       : 0.18 + 0.55 * smooth(-player.pos.z, -0.66, 0.52);
     this.shade += (shade - this.shade) * (1 - Math.exp(-dt * 6.3));
+    if (world.glassClock && !player.reduced) world.glassClock.value += dt;
     if (world.rain) {
       world.rain.visible = !player.reduced && player.pos.z > -0.6;
       world.rain.material.uniforms.time.value += dt;

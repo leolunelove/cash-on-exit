@@ -194,7 +194,50 @@ function plant(w) {
   ];
 }
 
-function breach(w, x, z, side) {
+// Four cuts from the same weathered timber. The long edge follows
+// the grain. Shared material and geometry keep the sixteen planks cheap.
+function plankFaces(w) {
+  const original = w.library.materials.timber;
+  if (!original.map?.image) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1024;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(original.map.image, 0, 0, 1024, 1024);
+  for (let j = 0; j < 4; j++) {
+    const start = 82 + j * 243;
+    for (let i = 0; i < 2; i++) {
+      const u = start + 38 + ((j * 7 + i * 29) % 31),
+        v = i ? 879 : 102;
+      const stain = ctx.createRadialGradient(u, v, 2, u, v, 24);
+      stain.addColorStop(0, "#1c1009df");
+      stain.addColorStop(0.45, "#6c3014aa");
+      stain.addColorStop(1, "#3f1f0900");
+      ctx.fillStyle = stain;
+      ctx.fillRect(u - 25, v - 25, 50, 50);
+      ctx.fillStyle = "#221c16ba";
+      ctx.fillRect(u - 1, i ? v : v - 84, 2, 84);
+      for (const [dx, dy, r, color] of [
+        [1, 1, 7, "#120e0c"],
+        [0, 0, 5, "#55534b"],
+        [-2, 1, 2, "#bfb7a1"],
+      ]) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(u + dx, v + dy, r, 0, pi * 2);
+        ctx.fill();
+      }
+    }
+  }
+  const mat = w.own(original.clone());
+  mat.map = w.own(new T.CanvasTexture(canvas));
+  mat.map.colorSpace = T.SRGBColorSpace;
+  mat.map.repeat.set(0.5, 0.5);
+  mat.map.anisotropy = 8;
+  mat.map.wrapS = mat.map.wrapT = T.RepeatWrapping;
+  mat.color.set("#ad987f");
+  return { mat, cuts: [] };
+}
+function breach(w, x, z, side, wood) {
   // A deep reveal and sections of broken masonry outside give the boards
   // a silhouette while keeping the entry lane clear of the returning player.
   const y = w.ground(x, z),
@@ -258,6 +301,21 @@ function breach(w, x, z, side) {
       0.075,
       m.timber,
     );
+    if (wood) {
+      board.material = wood.mat;
+      const cut = (j + w.windows.length) % 4;
+      if (!wood.cuts[cut]) {
+        const geometry = w.own(board.geometry.clone()),
+          uv = geometry.attributes.uv;
+        for (let i = 0; i < uv.count; i++) {
+          const u = uv.getX(i),
+            v = uv.getY(i);
+          uv.setXY(i, (82 + 243 * cut) / 512 + v, u);
+        }
+        wood.cuts[cut] = geometry;
+      }
+      board.geometry = wood.cuts[cut];
+    }
     board.rotateZ([0.119, -0.054, -0.154, 0.086][j]);
     win.boards.push(board);
   }
@@ -415,10 +473,11 @@ function bunker(w) {
     "#bebfa5",
   );
   w.label("GALLERY   →", 2.652, 1.94, -2.822, 0.964, 0, "#753e28");
-  breach(w, -4.903, -0.661, 2);
-  breach(w, 3.518, 5.884, 1);
-  breach(w, 0.09, 5.884, 1);
-  breach(w, 0.477, -5.871, 0);
+  const wood = plankFaces(w);
+  breach(w, -4.903, -0.661, 2, wood);
+  breach(w, 3.518, 5.884, 1, wood);
+  breach(w, 0.09, 5.884, 1, wood);
+  breach(w, 0.477, -5.871, 0, wood);
   const bulb = w.own(
     new T.MeshStandardMaterial({ emissive: "#ff6935", emissiveIntensity: 2 }),
   );

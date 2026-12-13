@@ -1,4 +1,5 @@
 import * as T from "three";
+import { polishFloor } from "./practicals.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 // Generate one mask in floor coordinates at load. Dark scuffs and pale spills
@@ -144,7 +145,7 @@ export function wornFloor(w, material, site, width, depth, centerZ) {
       `,
       );
   };
-  return m;
+  return polishFloor(w, m);
 }
 
 // A padded silhouette with a pinched seam and compressed edges. Reuse the

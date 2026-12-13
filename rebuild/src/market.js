@@ -573,6 +573,24 @@ export function market(w) {
   box(2.09, 1.006, -1.255, 0.47, 0.076, 0.29, trim);
   box(1.96, 1.205, -1.48, 0.33, 0.244, 0.188, trim);
   box(1.96, 1.214, -1.379, 0.286, 0.18, 0.022, "#151916");
+  // A receipt is caught between the rollers. The tail bends over the till.
+  for (let i = 0; i < 13; i++) {
+    const angle = Math.min(1.53, i * 0.24);
+    const z = -1.201 + 0.085 * Math.sin(angle);
+    box(
+      1.948,
+      1.091 - 0.086 * (1 - Math.cos(angle)) - 0.022 * Math.max(0, i - 6),
+      z,
+      0.079,
+      0.003,
+      0.027,
+      "#ddd8bd",
+    ).rotation.x = angle;
+  }
+  for (let j = 0; j < 5; j++)
+    box(1.957 + j * 0.073, 1.049, -1.212, 0.011, 0.029, 0.168, "#222821");
+  for (const x of [1.493, 2.327])
+    box(x, 0.226, -0.976, 0.024, 0.11, 1.428, trim);
   w.paper(1.77, 0.94, -0.717, 0.29);
   for (const z of [-3.42, -5.89]) {
     box(3.775, 0.468, z, 1.166, 0.936, 2.4, cream, true);

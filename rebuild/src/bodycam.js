@@ -94,7 +94,7 @@ export function createBodycam() {
       uHalf: { value: lensHalf(1) },
       uExposure: { value: 1.25 },
       uHurt: { value: 0 },
-      uGrain: { value: reduced ? 0.015 : 0.042 },
+      uGrain: { value: reduced ? 0.012 : 0.034 },
       uPulse: { value: 0 },
       uRoom: { value: new THREE.Vector2() },
       uBalance: { value: 0 },
@@ -144,7 +144,11 @@ export function createBodycam() {
         c.rb=mix(c.rb,vec2(tap(uv+fringe).r,tap(uv-fringe).b),.48+.38*edge);
         vec3 nearLight=(tap(uv+vec2(pixel.x,0.))+tap(uv-vec2(pixel.x,0.))+
           tap(uv+vec2(0.,pixel.y))+tap(uv-vec2(0.,pixel.y)))*.25;
-        c+=clamp(core-nearLight,-.09,.09)*(.79-.58*edge);
+        // Bound sharpening by the signal. Deep shadows and bright rims
+        // should not acquire dark outlines when a face moves past a lamp.
+        vec3 detail=core-nearLight;
+        vec3 limit=.012+min(max(core,vec3(0.)),vec3(.24))*.32;
+        c+=clamp(detail,-limit,limit)*(.66-.49*edge);
         float band=cos(sensor.y*11.6+uTime*3.15);
         float gain=1.-.21*uAfter-.066*fault+room*uMotion*.018*band;
         c=max(c,vec3(0.))*uExposure*gain;
@@ -158,15 +162,17 @@ export function createBodycam() {
         float l=dot(c,vec3(.2126,.7152,.0722));
         c*=falloff;
         float shade=room*(1.-smoothstep(.013,.29,l));
-        c=mix(vec3(l*falloff),c,.71-.23*shade);
+        c=mix(vec3(l*falloff),c,.83-.29*shade);
         c*=1.-room*(.09*edge+.06*r2);
         c*=mix(vec3(1.),vec3(.79,.958,.96),shade);
         c*=mix(vec3(.82,1.014,1.09),vec3(1.065,1.,.915),smoothstep(.035,.62,l));
         // Keep close torch-lit skin out of hard sensor clipping.
-        c=c/(1.+(.78+.18*smoothstep(1.4,5.,l))*c);
+        vec3 peak=max(c-.54,0.);
+        c-=peak*.19*smoothstep(.64,2.3,l);
+        c=c/(1.+(.88+.145*smoothstep(1.,6.,l))*c);
         c=pow(max(c,vec3(.0)),vec3(.459));
         c=mix(c,c*c*(3.-2.*c),.54);
-        c=c*1.055+vec3(.009,.017,.018);
+        c=c*1.04+vec3(.006,.011,.014);
         // Fixed lens stain, temporal luma grain, very faint codec blocks.
         vec2 cell=floor(gl_FragCoord.xy/1.28);
         float grain=hash(cell+frame*17.13)-.5;
@@ -180,7 +186,7 @@ export function createBodycam() {
         vec2 block=floor(gl_FragCoord.xy/vec2(7.,5.))+floor(frame*.34);
         c.rb+=amount*shade*(vec2(hash(block),hash(block+44.))-.5)*.57;
         c+=slip*(grain*.071-.022);
-        c+=vec3(.014,.022,.027)*shade*edge;
+        c+=vec3(.008,.015,.018)*shade*edge;
         vec2 grid=q*13.;
         float fleck=hash(floor(grid)+.19);
         float dirt=(1.-smoothstep(.03,.21,length(fract(grid)-.5)))*smoothstep(.91,.995,fleck);

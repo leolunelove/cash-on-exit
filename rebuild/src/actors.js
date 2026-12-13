@@ -280,6 +280,21 @@ export class Actors {
     fitCharacter(actor, this.world.siteId, this.library.portraits);
     if (kind === "contact") dressContact(actor, this.world.siteId);
     characterSurface(actor);
+    // A conservative envelope for the whole animated body, expressed in each
+    // bind space. Three's default skinned bounds capture just one pose.
+    const standing = new THREE.Sphere(
+      pos.clone().add(new THREE.Vector3(0, 0.98, 0)),
+      1.37,
+    );
+    actor.bounds = [];
+    visual.traverse((n) => {
+      if (!n.isSkinnedMesh) return;
+      n.boundingSphere = standing
+        .clone()
+        .applyMatrix4(n.matrixWorld.clone().invert());
+      n.frustumCulled = true;
+      actor.bounds.push(n);
+    });
     if (actor.head)
       actor.lookAxis = new THREE.Vector3(0, 0, 1).applyQuaternion(
         actor.head.getWorldQuaternion(new THREE.Quaternion()).invert(),
@@ -371,6 +386,8 @@ export class Actors {
     }
     if (a.hp <= 0) {
       a.dead = true;
+      // Pelvis motion leaves the standing envelope during an articulated fall.
+      for (const n of a.bounds ?? []) n.frustumCulled = false;
       if (a.shadow) a.shadow.visible = false;
       beginCollapse(a, direction, this.world, point ?? a.pos, force);
       if (!a.collapse) this.action(a, "fall");
@@ -444,6 +461,14 @@ export class Actors {
       if (a.dead) {
         collapsePose(a, dt, this.sound);
         const body = a.collapse?.body;
+        if (body?.asleep && !body.culled) {
+          for (const n of a.bounds ?? []) {
+            n.boundingBox.getBoundingSphere(n.boundingSphere);
+            n.boundingSphere.radius *= 1.08;
+            n.frustumCulled = true;
+          }
+          body.culled = true;
+        }
         if (body?.thud && !body.sounded) {
           body.sounded = true;
           this.sound.surface?.("body", body.thud);
@@ -866,7 +891,7 @@ export class Actors {
       for (let j = i + 1; j < this.list.length; j++) {
         const a = this.list[i],
           b = this.list[j];
-        if (a.dead || b.dead) continue;
+        if (a.dead || b.dead || Math.abs(a.pos.y - b.pos.y) > 0.9) continue;
         const dx = a.pos.x - b.pos.x,
           dz = a.pos.z - b.pos.z,
           d = Math.hypot(dx, dz);
@@ -882,7 +907,7 @@ export class Actors {
         dz = a.pos.z - player.z;
       const d = Math.hypot(dx, dz);
       const minimum = a.kind === "infected" ? 0.98 : 0.62;
-      if (d < minimum && d > 0.001)
+      if (d < minimum && d > 0.001 && Math.abs(a.pos.y - player.y) < 0.9)
         this.world.move(
           a.pos,
           (dx / d) * (minimum - d),

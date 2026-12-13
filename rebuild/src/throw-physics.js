@@ -40,7 +40,7 @@ function slab(from, to, min, max) {
       b = (max[axis] - from[axis]) / d;
     const sign = d > 0 ? -1 : 1;
     if (a > b) [a, b] = [b, a];
-    if (a > enter) {
+    if (a >= enter) {
       enter = a;
       normal.set(0, 0, 0);
       normal[axis] = sign;
@@ -141,6 +141,8 @@ export function launchBody(kind, position, velocity) {
     position: vec(position),
     velocity: vec(velocity),
     spin: new THREE.Vector3(5, 2, 8),
+    carry: 0,
+    landed: false,
     age: 0,
     contacts: 0,
     cooldown: 0,
@@ -152,9 +154,10 @@ export function stepBody(body, dt, sweep) {
   const events = [];
   if (body.sleeping || body.broken || dt <= 0) return events;
   const spec = THROWABLES[body.kind],
-    count = Math.max(1, Math.ceil(Math.min(dt, 0.2) * 120)),
-    h = Math.min(dt, 0.2) / count;
-  for (let i = 0; i < count && !body.broken && !body.sleeping; i++) {
+    h = 1 / 120;
+  body.carry += Math.min(dt, 0.2);
+  while (body.carry + 1e-9 >= h && !body.broken && !body.sleeping) {
+    body.carry -= h;
     body.age += h;
     body.cooldown = Math.max(0, body.cooldown - h);
     body.velocity.y -= 9.81 * h;
@@ -171,7 +174,7 @@ export function stepBody(body, dt, sweep) {
     const speed = Math.max(0, -body.velocity.dot(hit.normal));
     const energy = speed * speed * spec.mass * 0.5;
     body.contacts++;
-    if (speed > 0.65 && body.cooldown === 0) {
+    if (speed >= spec.breakSpeed || (speed > 0.65 && body.cooldown === 0)) {
       events.push({
         position: body.position.clone(),
         speed,
@@ -187,14 +190,20 @@ export function stepBody(body, dt, sweep) {
     }
     body.velocity.addScaledVector(hit.normal, speed * (1 + spec.bounce));
     if (hit.normal.y > 0.5) {
-      body.velocity.x *= 0.7;
-      body.velocity.z *= 0.7;
+      body.landed = true;
+      const tangential = Math.hypot(body.velocity.x, body.velocity.z);
+      const loss =
+        body.kind === "can" ? 0.205 : body.kind === "bottle" ? 0.32 : 0.51;
+      const retain = Math.max(
+        0,
+        1 - (loss * (speed + 0.095)) / Math.max(0.001, tangential),
+      );
+      body.velocity.x *= retain;
+      body.velocity.z *= retain;
+      if (speed < 0.43) body.velocity.y = 0;
     }
     body.spin.multiplyScalar(0.65);
-    if (
-      hit.normal.y > 0.5 &&
-      (body.velocity.length() < 0.6 || body.contacts > 12)
-    ) {
+    if (hit.normal.y > 0.5 && body.velocity.length() < 0.26) {
       body.sleeping = true;
       body.velocity.set(0, 0, 0);
       body.spin.set(0, 0, 0);
