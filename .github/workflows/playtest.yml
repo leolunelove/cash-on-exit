@@ -1,8 +1,6 @@
 name: Playtest build and optional Pages publish
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       publish:
@@ -20,7 +18,6 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || (github.event.before == 'f3eac36d3186d99a99a3864e31bca1ace0f91d0d' && github.event.head_commit.message == 'Publish Cash on Exit Field 20')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -41,12 +38,12 @@ jobs:
           retention-days: 14
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@v3
-        if: inputs.publish || github.event_name == 'push'
+        if: inputs.publish
         with:
           path: dist
 
   deploy:
-    if: (inputs.publish || github.event_name == 'push') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    if: inputs.publish && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
