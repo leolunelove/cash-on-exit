@@ -53,7 +53,7 @@ const stats = (items) =>
     .join("") +
   "</dl>";
 const back = ["Back", "back"];
-const logo = `<h1 id="panel-title"><img alt="Cash on Exit" src="${title}"></h1>`;
+const logo = `<h1 id="panel-title"><img width="285" height="292" alt="Cash on Exit" src="${title}"></h1>`;
 function pageContent(page, game) {
   const { session: s, profile, offer } = game ?? {};
   const home = ["Return to safehouse", "home"];
@@ -279,7 +279,7 @@ export class UI {
     get("location").hidden = false;
     get("location").innerHTML = nav;
     get("meta").innerHTML =
-      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 20</span>`;
+      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 21</span>`;
   }
   show(page, game) {
     const prev = this.page;

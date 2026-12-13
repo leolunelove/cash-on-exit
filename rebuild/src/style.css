@@ -50,23 +50,7 @@ body {
 }
 #cover {
   display: none;
-  background: #080908;
   overflow: hidden;
-}
-body[data-watching] #cover {
-  background: transparent;
-}
-body[data-watching] #cover:before {
-  opacity: 0;
-  transition: opacity 0.56s ease;
-}
-body[data-watching][data-cover]:before {
-  background: linear-gradient(
-    90deg,
-    #030606ef 0%,
-    #030707a6 32%,
-    #04080711 66%
-  );
 }
 body[data-cover] #cover {
   display: block;
@@ -78,22 +62,18 @@ body[data-menu]:before {
   position: absolute;
   inset: 0;
 }
+/* Hold black until the first motel frame has actually rendered. */
 #cover:before {
-  background: url("./cover.webp") 60% 40% / cover no-repeat;
-  animation: drift 24s ease-in-out infinite alternate;
+  background: #070808;
+}
+body[data-watching] #cover:before {
+  opacity: 0;
+  transition: opacity 0.75s ease-out;
 }
 #cover:after {
   background:
     linear-gradient(to top, #000b, transparent 19%, transparent 83%, #0003),
     repeating-linear-gradient(#0001 0 1px, transparent 1px 4px);
-}
-@keyframes drift {
-  from {
-    transform: scale(1.003);
-  }
-  to {
-    transform: scale(1.038) translateX(-0.35%);
-  }
 }
 body[data-menu]:before {
   z-index: 20;
@@ -107,7 +87,7 @@ body[data-menu]:before {
   );
 }
 body[data-cover]:before {
-  background: linear-gradient(90deg, #02030266, transparent 55%);
+  background: linear-gradient(90deg, #030606ed, #0307079c 32%, transparent 67%);
 }
 body[data-menu="dialogue"]:before {
   background: linear-gradient(
@@ -286,13 +266,12 @@ dl {
   margin: 0;
 }
 h1 {
-  width: clamp(210px, min(28vw, 47vh), 550px);
+  width: min(24vw, 36vh, 515px);
   max-width: 100%;
-  margin: 0 0 clamp(28px, 7.8vh, 100px);
-  mask: url("./wear.png") repeat;
-  mask-size: 235px;
+  margin: 0 0 clamp(24px, 6.1vh, 90px);
 }
 h1 img {
+  height: auto;
   width: 100%;
   display: block;
 }
@@ -433,13 +412,31 @@ nav button small {
 }
 [data-page="start"] section,
 [data-page="loading"] section {
-  width: clamp(240px, min(32vw, 56vh), 600px);
+  --choice-size: clamp(23px, min(2.3vw, 3.9vh), 46px);
+  width: clamp(282px, min(32vw, 56vh), 600px);
+  max-width: 100%;
   min-width: 0;
 }
 [data-page="start"] nav button {
-  font-size: clamp(23px, min(2.3vw, 3.9vh), 46px);
+  font-size: var(--choice-size);
   padding-block: 0.26em;
   min-height: 1.58em;
+}
+[data-page="start"] button:before {
+  left: 0;
+  width: 0.89em;
+  height: 0.62em;
+  clip-path: polygon(
+    0 31%,
+    62% 31%,
+    40% 0,
+    68% 0,
+    100% 50%,
+    68% 100%,
+    40% 100%,
+    62% 69%,
+    0 69%
+  );
 }
 [data-page="start"] button:after {
   display: none;
@@ -508,7 +505,13 @@ nav button small {
 .conversation-controls kbd {
   margin-left: 0.6em;
 }
+[data-page="loading"] section {
+  animation: none;
+}
 .load {
+  /* Keep the mark anchored when the four choices give way to progress. */
+  min-height: calc(6.32 * var(--choice-size) + 1.8vh);
+  align-content: start;
   display: grid;
   grid-template-columns: 1fr auto;
   text-transform: uppercase;
@@ -689,18 +692,15 @@ nav button small {
   opacity: 1;
 }
 @media (max-aspect-ratio: 6/5) {
-  #cover:before {
-    background-position: 67% center;
-  }
   body[data-cover]:before {
     background: linear-gradient(90deg, #040604d9, transparent 95%);
   }
   h1 {
-    width: min(43vw, 41vh);
+    width: min(36vw, 36vh);
   }
   [data-page="start"] section,
   [data-page="loading"] section {
-    width: min(70vw, 420px);
+    width: clamp(268px, 70vw, 420px);
   }
   body[data-menu]:not([data-cover]):not([data-menu="dialogue"]):before {
     background: linear-gradient(90deg, #020302f5, #02030296);
@@ -730,9 +730,6 @@ nav button small {
   #heading {
     display: none;
   }
-  #cover:before {
-    background-position: 71% center;
-  }
   body[data-cover]:before {
     background: linear-gradient(
       0deg,
@@ -747,7 +744,7 @@ nav button small {
     padding-bottom: 13vh !important;
   }
   h1 {
-    width: 60vw;
+    width: min(54vw, 35vh);
     margin-bottom: 5vh;
   }
   #objective {
@@ -767,13 +764,14 @@ nav button small {
     gap: 0.35em;
   }
 }
-@media (max-height: 520px) {
+@media (max-height: 560px) {
   h1 {
-    width: 36vh;
+    width: min(46vw, 32vh);
     margin-bottom: 4vh;
   }
-  [data-page="start"] nav button {
-    font-size: 5.2vh;
+  [data-page="start"] section,
+  [data-page="loading"] section {
+    --choice-size: min(23px, 5.2vh);
   }
   #objective {
     top: calc(var(--edgeY) + 26px);

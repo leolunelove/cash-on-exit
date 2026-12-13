@@ -17,7 +17,7 @@ ui.onPage = (page) => {
       if (ui.page === "start") await runtime.titleScene(ui);
     } catch (error) {
       runtime?.dismissTitle();
-      console.warn("Using still cover", error);
+      console.warn("Using static title", error);
     }
   }, 870);
 };

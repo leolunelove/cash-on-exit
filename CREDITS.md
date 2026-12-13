@@ -71,7 +71,7 @@ Bottle, tin, steel fitting and shard geometry and fictional label artwork are or
 
 ## Field Build 08
 
-Original title composition generated with OpenAI image generation for Cash on Exit. Custom vector lettering, grain mask and interface code. The production packer uses Sharp to convert the credited source textures to WebP, with reduced dimensions on large images. Geometry, rigging, motion and attribution are retained. Checksums in the source manifests refer to the inputs before web compression. The source texture catalogue is preserved in public/CREDITS.md for attribution.
+Original vector lettering, exit arrow and interface code for Cash on Exit. The title scene is rendered in the game engine. The production packer uses Sharp to convert the credited source textures to WebP, with reduced dimensions on large images. Geometry, rigging, motion and attribution are retained. Checksums in the source manifests refer to the inputs before web compression. The source texture catalogue is preserved in public/CREDITS.md for attribution.
 
 ## Field Build 09
 

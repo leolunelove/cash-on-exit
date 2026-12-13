@@ -1,14 +1,16 @@
 # Cash on Exit
 
-[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 20 · Desktop mouse and keyboard · WebGL 2
+[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 21 · Desktop mouse and keyboard · WebGL 2
 
 Take a private contract, meet the contact and get out alive. Payment clears when you extract.
 
 **Getting out** — Bring the recovered case back through the building and look for the van’s red lamps. Open the rear doors if needed, climb all the way in and stop moving. Hold **E** for two seconds to signal the driver. Release E or move to cancel. Clear the doorway and any infected inside the van before trying again. Once both doors lock and the hold completes, payment clears and the driver pulls away.
 
-**Field Build 20** — All eleven contracts now have their own floor plan, cast and local incident. Listen for the filing drawer at Rowe Print or follow the wet shoe prints past the showers at Marsh. The visor comes down when equipped and briefed, on entering training or when danger takes you by surprise. Use **V** to lift or lower it and **F** to switch the headlight. The seal and glint are visual effects. They don't change incoming damage.
+**Field Build 21** — The title now opens on the exit arrow and fades into the live motel cameras.
 
-The title screen cuts between three live views of the infected at Sundown. You can start a game immediately. Data saver keeps the still cover where supported. Reduced motion holds one shot and skips the visor pull and the headlight reach.
+All eleven contracts now have their own floor plan, cast and local incident. Listen for the filing drawer at Rowe Print or follow the wet shoe prints past the showers at Marsh. The visor comes down when equipped and briefed, on entering training or when danger takes you by surprise. Use **V** to lift or lower it and **F** to switch the headlight. The seal and glint are visual effects. They don't change incoming damage.
+
+You can start immediately. Data saver keeps the static title where supported. Reduced motion holds one shot and skips the visor pull and the headlight reach.
 
 Watch your footing. Sprinting into loose tins or swinging a door into them can give away your position. The lamp softens at close range, wet floors pick up working light fixtures and rooms carry more traces of the people who left. In Classic Zombies, face a damaged window and hold **E** until the plank seats. Let go early and it falls. The first six repairs per wave earn 10 points each.
 
