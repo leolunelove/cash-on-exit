@@ -1,3 +1,4 @@
+import { approach } from "./approaches.js";
 import { wornFloor } from "./finishes.js";
 import {
   contractInterior,
@@ -45,7 +46,7 @@ export class World {
     this.linens?.clear();
     this.paperMaterial = null;
     this.machine = null;
-    this.siteId = null;
+    this.siteId = this.street = this.streetLamp = this.rain = null;
     for (const light of [...this.lights, ...this.daylights]) light.dispose();
     this.lightOrigin = null;
     this.root.clear();
@@ -352,6 +353,9 @@ export class World {
         leaf,
       );
     }
+    const lever = new THREE.Group();
+    lever.position.set(width - 0.23, 1.09, 0);
+    leaf.add(lever);
     for (const face of [-1, 1]) {
       this.box(
         width - 0.23,
@@ -365,15 +369,15 @@ export class World {
         leaf,
       );
       this.box(
-        width - 0.15,
-        1.09,
+        0.08,
+        0,
         face * 0.085,
         0.17,
         0.026,
         0.04,
         this.mat("#bdb8ab", 0.24, 0.85),
         false,
-        leaf,
+        lever,
       );
     }
     const frame = new THREE.Group();
@@ -488,6 +492,7 @@ export class World {
       base: angle,
       target: angle,
       pivot,
+      lever,
       leaf,
       frame,
       open: false,
@@ -548,6 +553,7 @@ export class World {
   }
   toggle(door, player, paired = false) {
     if (door.pair && !paired) this.toggle(door.pair, player, true);
+    if (!paired) door.latchTime = 0.235;
     door.free = false;
     door.velocity = 0;
     if (door.open) {
@@ -612,6 +618,11 @@ export class World {
           dt,
         );
     for (const d of this.doors) {
+      if (d.latchTime > 0 && d.lever) {
+        d.latchTime = Math.max(0, d.latchTime - dt);
+        d.lever.rotation.z =
+          -0.39 * Math.sin(Math.PI * Math.pow(d.latchTime / 0.235, 2));
+      }
       const drag = Math.exp(-3.55 * dt);
       const next = d.free
         ? d.angle + (d.velocity * (1 - drag)) / 3.55
@@ -658,7 +669,8 @@ export class World {
       ((player.x - d.x) * s + (player.z - d.z) * c >= 0 ? 1 : -1) * 0.092;
     return new THREE.Vector3(
       d.x + c * (d.width - 0.14) + s * face,
-      d.id === "van" ? 0.997 : 1.09,
+      (d.id === "van" ? 0.997 : 1.09) +
+        0.09 * Math.sin(d.lever?.rotation.z ?? 0),
       d.z - s * (d.width - 0.14) + c * face,
     );
   }
@@ -1306,7 +1318,6 @@ export class World {
     this.clear();
     this.mode = "site";
     this.siteId = job.location;
-    const industrial = !!job.spawns;
     this.floorSound =
       job.floor === "wood"
         ? "wood"
@@ -1359,23 +1370,6 @@ export class World {
         ),
       );
     } else this.ceiling(0, -5, 9, 10);
-    this.floor(0, 4.7, 11, 9.4, "damagedFloor");
-    this.grime(-2.5, 1.55, 0.121, 3.5, 3, 0, "leaking006", 0.36);
-    this.grime(2.7, 1.55, 0.121, 3.6, 3, 0, "leaking001", 0.3);
-    this.prop("trash", -4.8, 0, 1.1, { height: 0.6, rotation: 0.9 });
-    this.prop("trash", -4.95, 0, 1.65, { height: 0.46, rotation: 2 });
-    this.window(-2.65, 2.0, 0.125, 1.65, 1.15, 0);
-    this.window(2.65, 2.0, 0.125, 1.65, 1.15, 0);
-    for (const side of [-1, 1])
-      this.cable(
-        [
-          [side * 4.3, 0.1, 0.2],
-          [side * 4.3, 3.6, 0.2],
-          [side * 4.3, 6.7, 0.2],
-        ],
-        0.055,
-        "#575c57",
-      );
     for (const side of [-1, 1]) {
       if (job.location === "market") this.wall(side * 4.5, -5, 0.18, 10);
       else {
@@ -1412,157 +1406,16 @@ export class World {
     this.wall(0, -10, 9, 0.18);
     this.wall(-2.55, 0, 3.9, 0.22, 3.2);
     this.wall(2.55, 0, 3.9, 0.22, 3.2);
-    this.doorway(
-      -0.56,
-      0,
-      "z",
-      1.12,
-      "entry",
-      industrial ? "#445d5b" : "#5f6656",
-    );
-    // Fill the returns on both sides of the facade. The old gaps opened
-    // onto the sky and allowed a path around the side of the site.
-    for (const sign of [-1, 1]) {
-      this.box(
-        sign * 5,
-        3.4,
-        -0.08,
-        1.03,
-        6.8,
-        0.32,
-        this.library.materials.brick,
-        true,
-      );
-      for (const y of [0.52, 2.63, 4.31, 6.14])
-        this.cylinder(sign * 4.3, y, 0.2, 0.075, 0.059, "#4b4943");
-      this.box(
-        sign * 2.52,
-        0.232,
-        0.127,
-        3.746,
-        0.462,
-        0.027,
-        this.library.materials.damaged,
-      );
-      this.grime(sign * 2.5, 1.47, 0.152, 3.44, 2.783, 0, "leaking003", 0.39);
-    }
-    this.box(0, 2.712, 0.43, 2.504, 0.448, 0.487, "#282d29");
-    const fascia = this.label(job.site, 0, 2.712, 0.683, 2.435);
-    fascia.scale.y = 0.495;
-    this.box(0, 2.473, 0.432, 2.52, 0.034, 0.49, "#121815");
-    this.box(0, 2.949, 0.432, 2.526, 0.041, 0.497, "#66685e");
-    // The courtyard belongs to a building, with upper storeys and rainwater services.
-    this.box(0, 4.96, 0, 9, 3.48, 0.22, this.library.materials.plaster);
-    this.box(0, 3.28, 0.06, 9.2, 0.16, 0.36, "#969487");
-    this.box(0, 6.72, 0, 9.25, 0.18, 0.45, this.library.materials.concrete);
-    for (const x of [-2.7, 0, 2.7])
-      this.window(x, 4.9, 0.125, 1.55, 1.5, 0, false);
-    for (const side of [-1, 1]) {
-      this.box(side * 5.5, 5.4, 4.5, 0.2, 2.8, 9, this.library.materials.brick);
-      this.box(
-        side * 5.5,
-        6.85,
-        4.5,
-        0.36,
-        0.18,
-        9.2,
-        this.library.materials.concrete,
-      );
-      for (const z of [2.8, 6.8])
-        this.window(
-          side * 5.35,
-          5.2,
-          z,
-          1.45,
-          1.45,
-          side < 0 ? Math.PI / 2 : -Math.PI / 2,
-          false,
-        );
-    }
-    this.wall(-5.5, 4.5, 0.2, 9, 4);
-    this.wall(5.5, 4.5, 0.2, 9, 4);
-    this.wall(0, 9.4, 11, 0.2, 6.84);
-    for (const side of [-1, 1]) {
-      this.box(
-        side * 5.38,
-        1.7,
-        4.5,
-        0.03,
-        3.4,
-        9,
-        this.library.materials.brick,
-      );
-      for (const z of [2.8, 7])
-        this.window(
-          side * 5.35,
-          2,
-          z,
-          1.4,
-          1.25,
-          side < 0 ? Math.PI / 2 : -Math.PI / 2,
-          false,
-        );
-    }
     for (const x of [-2.8, 2.8])
       this.grime(x, 1.25, -9.89, 2.6, 2.4, 0, "leaking006", 0.22);
-    this.label(
-      {
-        market: "NORTHWAY   /   OPEN 24H",
-        flat: "RESIDENTS ONLY",
-        wash: "OPEN 24 HOURS",
-        press: "GOODS IN",
-        clinic: "PATIENT ENTRANCE",
-      }[job.location],
-      -2.6,
-      1.9,
-      0.15,
-      1.6,
-    );
-    // Dumpster against the return, louvred air intake on the opposite wall.
-    this.box(-3.8, 0.5, 2, 1.1, 1, 0.7, "#394e45", true);
-    this.box(-3.8, 1.034, 2, 1.17, 0.094, 0.76, "#262f2c");
-    for (let j = 0; j < 6; j++)
-      this.box(-4.24 + 0.176 * j, 0.57, 2.358, 0.033, 0.669, 0.019, "#465755");
-    for (const x of [-4.19, -3.42])
-      this.box(x, 0.926, 2.39, 0.192, 0.045, 0.083, "#595e54");
-    this.prop("trash", -3.127, 0, 2.31, { height: 0.61, rotation: 1.38 });
-    this.label(
-      "TRADE WASTE",
-      -3.798,
-      0.735,
-      2.382,
-      0.393,
-      0,
-      "#b8b7a5",
-      "#181a19",
-    );
-    this.box(
-      3.9,
-      0.6,
-      1.3,
-      0.9,
-      1.2,
-      0.6,
-      this.mat("#73786f", 0.75, 0.3),
-      true,
-    );
-    this.box(
-      3.9,
-      0.62,
-      0.99,
-      0.78,
-      1.05,
-      0.03,
-      this.mat("#6a7068", 0.72, 0.25),
-    );
-    for (let i = 0; i < 8; i++)
-      this.box(3.9, 0.33 + i * 0.07, 0.965, 0.62, 0.025, 0.025, "#434942");
+    this.street = approach(this, job.location);
     contractInterior(this, job);
     this.loose = [["bottle", 1.35, 0.13, 1.1], ...job.loose];
-    const porch = this.light(0, 3.016, 0.728, "#e9ce9c", 8);
-    porch.target.position.z = 1.94;
-    porch.angle = 0.74;
-    this.box(0, 3.068, 0.468, 0.9, 0.048, 0.714, "#72766f");
+    // Park each van relative to the kerb, moving its hardware and collision
+    // data together before batching the static surfaces.
+    const start = this.root.children.length,
+      solids = this.boxes.length;
+    const dx = this.street.park;
     // A full-size, openable service van; equipment and player start inside.
     this.box(0, -0.089, 7.6, 2.25, 0.2, 3.55, this.library.materials.wood);
     for (const side of [-1, 1])
@@ -1631,7 +1484,37 @@ export class World {
 
     this.box(0, 0.066, 5.63, 2.03, 0.132, 0.153, "#444743");
     this.box(0, 0.135, 5.628, 1.99, 0.008, 0.044, "#b89247");
-    this.contactAt = new THREE.Vector3(2, 0, 1.8);
+    for (const side of [-1, 1]) {
+      const x = side * 1.214;
+      this.box(x, 1.08, 5.801, 0.152, 2.18, 0.134, "#858681");
+      for (const [i, paint] of [
+        "#7e221b",
+        "#d9c2a1",
+        "#95511f",
+        "#751d14",
+      ].entries())
+        this.box(x, 0.42 + 0.136 * i, 5.711, 0.128, 0.124, 0.059, paint);
+      this.box(x, 0.226, 5.766, 0.192, 0.161, 0.22, "#292a28");
+      this.box(x, 1.68, 7.648, 0.079, 1, 3.26, "#a1a399");
+      this.box(x, 0.627, 7.648, 0.092, 0.089, 3.28, "#252924");
+      for (const z of [6.79, 8.75]) {
+        this.cylinder(x, 0.282, z, 0.291, 0.19, "#191b1a").rotation.z =
+          Math.PI / 2;
+        this.cylinder(
+          x + side * 0.113,
+          0.282,
+          z,
+          0.171,
+          0.039,
+          "#686965",
+        ).rotation.z = Math.PI / 2;
+      }
+    }
+    for (const o of this.root.children.slice(start)) o.position.x += dx;
+    for (const b of this.boxes.slice(solids)) b.x += dx;
+    for (const d of this.doors) if (d.id === "van") d.x += dx;
+    kit.pos.x += dx;
+    this.contactAt = new THREE.Vector3(this.street.x, 0, this.street.z);
     const [x, z] = job.goal;
     this.box(
       x,
@@ -1645,7 +1528,7 @@ export class World {
     );
     this.case(x, z, job.item);
     finishRoom(this);
-    return { spawn: new THREE.Vector3(0, 0, 7), yaw: -1.05, pitch: -0.28 };
+    return { spawn: new THREE.Vector3(dx, 0, 7), yaw: -1.05, pitch: -0.28 };
   }
   arena(kind) {
     this.clear();

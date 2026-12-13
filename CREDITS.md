@@ -100,3 +100,7 @@ The floor wear masks, packaging artwork, washer drums and fabric shapes were cre
 ## Field Build 15
 
 New in-engine artwork includes original coastal prints, screen static, ward dividers, appliance and paper details, storefront and cargo fittings, basket and trolley geometry. These use the existing credited surface library and original procedural materials. The additional spatial ambience and equipment sounds are synthesised locally. No new external artwork, recordings or model downloads were introduced.
+
+## Field Build 16
+
+The five street approaches, lettering, van details, spectacles, rain and exterior lighting were built for Cash on Exit using the existing credited material library. The portrait shading, garment masks and performance layers adapt the credited character rigs. The extended sleeves, finger poses and hand contact adaptations use DJMaesen’s credited operator model. No new third-party models, textures or audio files were added.

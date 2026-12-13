@@ -162,7 +162,8 @@ export function createBodycam() {
         c*=1.-room*(.09*edge+.06*r2);
         c*=mix(vec3(1.),vec3(.79,.958,.96),shade);
         c*=mix(vec3(.82,1.014,1.09),vec3(1.065,1.,.915),smoothstep(.035,.62,l));
-        c=c/(1.+.78*c);
+        // Keep close torch-lit skin out of hard sensor clipping.
+        c=c/(1.+(.78+.18*smoothstep(1.4,5.,l))*c);
         c=pow(max(c,vec3(.0)),vec3(.459));
         c=mix(c,c*c*(3.-2.*c),.54);
         c=c*1.055+vec3(.009,.017,.018);

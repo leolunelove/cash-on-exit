@@ -145,3 +145,48 @@ test("batching keeps hinges, lamps, barriers and pickups independent", () => {
     assert.equal(w.resources.size, 0);
   }
 });
+
+test("each approach has its own parking and footprint, with the gear, doors and street aligned", () => {
+  const w = setup(),
+    curbs = new Set(),
+    widths = new Set(),
+    contacts = new Set();
+  for (const job of JOBS) {
+    const { spawn } = w.site(job);
+    const kit = w.items.find((i) => i.id === "kit");
+    const cargo = w.doors.filter((d) => d.id === "van");
+    curbs.add(spawn.x);
+    widths.add(w.street.width);
+    contacts.add(w.street.person);
+    assert.ok(w.streetLamp.tube.parent);
+    assert.equal(!!w.rain, job.location === "wash");
+    assert.equal(kit.pos.x, spawn.x + 0.7);
+    assert.equal(kit.group.position.x, kit.pos.x);
+    assert.ok(!w.blocked(w.contactAt.x, w.contactAt.z, 0.28), job.location);
+    for (const side of [-1, 1]) {
+      assert.ok(w.blocked(side * w.street.width, 4, 0.23));
+      assert.ok(w.blocked(side * 4.63, 0, 0.22));
+    }
+    for (const d of cargo) {
+      assert.equal(d.pivot.position.x, d.x);
+      assert.equal(d.frame.position.x, d.x);
+    }
+    assert.ok(w.blocked(spawn.x, 5.85));
+    w.toggle(cargo[0], spawn);
+    for (let i = 0; i < 60; i++) {
+      w.updateDoors(1 / 60, spawn);
+      if (i === 3) assert.ok(cargo[0].lever.rotation.z < -0.18);
+    }
+    assert.equal(Math.abs(cargo[0].lever.rotation.z), 0);
+    for (let z = 7; z >= 3.5; z -= 0.1)
+      assert.ok(!w.blocked(spawn.x, z, 0.25), job.location);
+    route(w, point(spawn.x, 3.6), w.contactAt);
+    route(w, w.contactAt, point(0, 0.79));
+    w.clear();
+    assert.equal(w.rain, null);
+    assert.equal(w.streetLamp, null);
+  }
+  assert.equal(curbs.size, 5);
+  assert.equal(widths.size, 5);
+  assert.equal(contacts.size, 4);
+});

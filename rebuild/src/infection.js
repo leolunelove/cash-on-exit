@@ -2,7 +2,8 @@ import { BufferAttribute, Vector3 } from "three";
 
 // Bind the pattern once in the neutral pose, relative to the eyes. Skinning
 // then carries it across UV seams, speech shapes and simulated falls.
-export function infection(a) {
+export function characterSurface(a) {
+  const healthy = a.kind !== "infected";
   const eye = a.bones.get("face_LEye");
   if (!eye) return;
   const origin = eye
@@ -16,7 +17,7 @@ export function infection(a) {
     if (!mesh.isSkinnedMesh) return;
     const mat = mesh.material,
       skin = mat.name === "Face";
-    if (!skin && mat.name !== "Fabric") return;
+    if (!skin && (healthy || mat.name !== "Fabric")) return;
     const geo = mesh.geometry;
     if (!geo.getAttribute("neutral")) {
       const attr = new BufferAttribute(
@@ -34,9 +35,11 @@ export function infection(a) {
       }
       geo.setAttribute("neutral", attr);
     }
-    mat.customProgramCacheKey = () => (skin ? "sick-skin" : "sick-cloth");
+    mat.customProgramCacheKey = () =>
+      healthy ? "portrait" : skin ? "sick-skin" : "sick-cloth";
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.strain = { value: (a.id * 1.173) % 7 };
+      shader.uniforms.whiskers = { value: a.beard ?? 0 };
       shader.vertexShader =
         "attribute vec3 neutral; varying vec3 vRest;\n" +
         shader.vertexShader.replace(
@@ -48,14 +51,17 @@ export function infection(a) {
         shader.fragmentShader
           .replace(
             "#include <map_fragment>",
-            "#include <map_fragment>\n" + (skin ? face : cloth),
+            "#include <map_fragment>\n" +
+              (healthy ? portrait : skin ? face : cloth),
           )
           .replace(
             "#include <roughnessmap_fragment>",
             "#include <roughnessmap_fragment>\n" +
-              (skin
-                ? "roughnessFactor=mix(roughnessFactor,.46,smoothstep(.38,.92,stain)*.71);"
-                : "roughnessFactor=mix(roughnessFactor,.47,dampness*.7);"),
+              (healthy
+                ? "roughnessFactor=skinRough;"
+                : skin
+                  ? "roughnessFactor=mix(roughnessFactor,.53,smoothstep(.38,.92,stain)*.71);"
+                  : "roughnessFactor=mix(roughnessFactor,.47,dampness*.7);"),
           );
     };
   });
@@ -63,7 +69,7 @@ export function infection(a) {
 
 const pattern = `
 varying vec3 vRest;
-uniform float strain;
+uniform float strain,whiskers;
 float fleck(vec2 p){
  vec3 k=fract(p.xyx*vec3(.1031,.11369,.13787)); k+=dot(k,k.yzx+19.19);
  return fract((k.x+k.y)*k.z);
@@ -92,7 +98,7 @@ float eyeFilm=(1.-smoothstep(.36,.57,length((vec3(abs(rp.x),rp.y,rp.z)-vec3(.029
 float bruise=smoothstep(.53,.84,stain);
 vec2 vessel=skinUV*vec2(90.,27.)+coarse*1.5+fine*.29;
 float veins=(1.-smoothstep(.006,.06,abs(patchNoise(vessel)-.5)))*smoothstep(.26,.74,coarse);
-vec3 sick=pallor*(1.27-.54*stain);
+vec3 sick=pallor*(1.13-.59*stain);
 sick*=mix(vec3(1.),vec3(.46,.27,.45),min(1.,bruise+veins*.68));
 sick*=mix(vec3(1.),vec3(.29,.105,.18),shadow);
 float lips=length((rp-vec3(.003,-.073,.029))*vec3(27.,36.,28.));
@@ -101,7 +107,7 @@ float blood=1.-smoothstep(.55,1.02,min(lips,smear)+(.52-stain)*1.62);
 float streak=smoothstep(.57,.74,patchNoise(skinUV*vec2(192.,19.)+coarse*.58));
 blood=max(blood,streak*(1.-smoothstep(.63,1.36,smear)));
 blood=max(blood,smoothstep(.72,.84,stain)*smoothstep(-.08,.0,rp.z));
-diffuseColor.rgb=mix(mix(sick,dried,.86*blood),vec3(.119,.138,.121),eyeFilm*.67);
+diffuseColor.rgb=mix(mix(sick,dried,.86*blood),vec3(.119,.138,.121),eyeFilm*.53);
 `;
 const cloth =
   shared +
@@ -119,4 +125,27 @@ vec3 dye=mix(vec3(.78,.87,1.),vec3(1.06,.86,.68),.5+.5*cos(strain*2.));
 float dampness=smoothstep(.42,.93,soil+.16*stain);
 diffuseColor.rgb*=(.62+.52*soil)*mix(dye,vec3(.74),dampness*.64);
 diffuseColor.rgb=mix(diffuseColor.rgb,dried*(.19+soil*.69),max(spray,spill*smoothstep(-.10,.0,rp.z))*.88);
+`;
+
+// The original photographs provide the complexion. Apply shadow and colour
+// breakup in the neutral pose so the cheek and chin follow facial shapes.
+const portrait =
+  shared +
+  `
+vec3 sym=vec3(abs(rp.x),rp.y,rp.z);
+float lid=length((sym-vec3(.029,-.001,.014))*vec3(60.,144.,71.));
+float socket=length((sym-vec3(.03,-.008,.015))*vec3(36.,55.,44.));
+float orbit=1.-smoothstep(.41,1.14,socket+fine*.11);
+float eye=1.-smoothstep(.56,1.06,lid);
+float lip=1.-smoothstep(.39,1.,length((rp-vec3(.0,-.065,.034))*vec3(40.,78.,55.)));
+float flush=1.-smoothstep(.25,1.,length((sym-vec3(.039,-.029,.02))*vec3(35.,38.,32.)));
+float whiskerMask=smoothstep(.021,.069,-rp.y+sym.x*.42)*smoothstep(-.018,.01,rp.z)*(1.-smoothstep(.088,.141,-rp.y))*(1.-lip);
+float pore=patchNoise(skinUV*470.);
+float skinRough=mix(.63+.21*(fine-.5),.19,eye);
+vec3 skinTone=diffuseColor.rgb;
+skinTone*=mix(vec3(1.),vec3(.79,.63,.61),orbit*(1.-eye));
+skinTone*=mix(vec3(1.),vec3(1.12,.88,.82),flush*.63+lip*.55);
+skinTone*=(.88+.12*coarse+.075*pore+.06*fine);
+skinTone*=mix(vec3(1.),vec3(.35,.39,.43),whiskers*whiskerMask*(.54+pore*.59));
+diffuseColor.rgb=skinTone;
 `;

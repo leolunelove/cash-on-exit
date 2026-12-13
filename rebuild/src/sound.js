@@ -115,7 +115,13 @@ export class Sound {
     }
     const [hz, level] =
       zone === "yard"
-        ? [832, 0.116]
+        ? ({
+            flat: [466, 0.099],
+            market: [653, 0.109],
+            wash: [1210, 0.103],
+            clinic: [371, 0.088],
+            press: [284, 0.127],
+          }[location] ?? [832, 0.116])
         : zone === "van"
           ? [142, 0.07]
           : bunker

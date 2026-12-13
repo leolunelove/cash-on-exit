@@ -129,7 +129,7 @@ export function resetPose(a) {
 export function capturePose(a) {
   if (!a.bones) return;
   a.poseBase ??= [...a.bones]
-    .filter(([n]) => !n.startsWith("face_"))
+    .filter(([n]) => !n.startsWith("face_") || /^face_[LR]Eye$/.test(n))
     .map(([, b]) => [b, new Quaternion()]);
   for (const [b, q] of a.poseBase) q.copy(b.quaternion);
 }

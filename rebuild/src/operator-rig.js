@@ -6,6 +6,42 @@ const point = () => new THREE.Vector3();
 // DJMaesen's CC BY pistol/arm art, driven here by a separate animation controller.
 // The artist's 30 fps timeline contains fire 0–12, reload 12–84,
 // last-round fire 84–96 and empty reload 96–177.
+// The source sleeves end above the elbow. Extend just the cut edge in
+// bind space so a straight reach cannot expose the open back of the mesh.
+// The original shared arm mesh and all hand weights stay untouched.
+function fullSleeves(mesh) {
+  const g = mesh.geometry.clone(),
+    { position, skinIndex, skinWeight } = g.attributes;
+  const joint = (i) =>
+    point()
+      .setFromMatrixPosition(mesh.skeleton.boneInverses[i].clone().invert())
+      .applyMatrix4(mesh.bindMatrix.clone().invert());
+  for (const [a, b] of [
+    ["L_arm_00", "L_elbow_01"],
+    ["R_arm_025", "R_elbow_026"],
+  ]) {
+    const index = (name) =>
+      mesh.skeleton.bones.findIndex((bone) => bone.name === name);
+    const at = index(a),
+      end = index(b);
+    if (at < 0 || end < 0) continue;
+    const shoulder = joint(at),
+      axis = joint(end).sub(shoulder);
+    const p = point(),
+      relative = point();
+    for (let j = 0; j < position.count; j++) {
+      if (skinIndex.getX(j) !== at || skinWeight.getX(j) < 0.76) continue;
+      p.fromBufferAttribute(position, j);
+      const u = relative.subVectors(p, shoulder).dot(axis) / axis.lengthSq();
+      p.addScaledVector(
+        axis,
+        -0.82 * (1 - THREE.MathUtils.smoothstep(u, 0.26, 0.68)),
+      );
+      position.setXYZ(j, p.x, p.y, p.z);
+    }
+  }
+  mesh.geometry = g;
+}
 export class OperatorRig {
   constructor(parent, source, armsOnly = false) {
     this.root = new THREE.Group();
@@ -37,6 +73,7 @@ export class OperatorRig {
       node.receiveShadow = true;
       node.material = firstPersonSurface(node.material.clone());
       if (arms) {
+        if (armsOnly && node.isSkinnedMesh) fullSleeves(node);
         node.material.metalness = 0;
         node.material.metalnessMap = null;
         node.material.roughness = 0.9;
@@ -75,6 +112,31 @@ export class OperatorRig {
         b.position.clone(),
         b.quaternion.clone(),
       ]);
+      this.root.updateMatrixWorld(true);
+      // Straighten the four gloved fingers along the first knuckle for
+      // the approach to the case. Keep the original closed hand for grips.
+      this.openRight = new Map(this.fingerRest);
+      for (const digit of ["middle", "ring", "pink", "point"]) {
+        const chain = [...this.bones].filter(([n]) =>
+          n.startsWith("R_" + digit),
+        );
+        if (chain.length < 3) continue;
+        const start = chain[0][1].getWorldPosition(point());
+        const direction = chain[1][1]
+          .getWorldPosition(point())
+          .sub(start)
+          .normalize();
+        for (let j = 1; j < chain.length - 1; j++) {
+          const [name, bone] = chain[j];
+          this.turn(
+            bone,
+            chain[j + 1][1],
+            bone.getWorldPosition(point()).add(direction),
+          );
+          this.openRight.set(name, bone.quaternion.clone());
+        }
+      }
+      for (const [b, , q] of this.home) b.quaternion.copy(q);
       this.root.updateMatrixWorld(true);
     }
     this.limbs = [];
@@ -121,6 +183,8 @@ export class OperatorRig {
           this.closedFingers.get(name),
           amountHere,
         );
+      else if (!left && this.openRight)
+        finger.quaternion.slerp(this.openRight.get(name), 1 - amountHere);
       else finger.quaternion.slerp(rest, 1 - amountHere);
     }
     this.limbs[left ? 0 : 1].wrist.updateMatrixWorld(true);

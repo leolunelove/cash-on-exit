@@ -71,3 +71,44 @@ test("each location has a finite, distinct ambient cue that fades out", () => {
   }
   assert.equal(values.size, 9);
 });
+test("the street has one gradual power dip and reduced motion keeps the light steady and hides rain", () => {
+  for (const reduced of [false, true]) {
+    const source = {
+      tube: { material: {} },
+      position: new Vector3(1, 3, 2),
+      powerLevel: 13,
+    };
+    const world = {
+      lights: [source],
+      streetLamp: source,
+      street: {},
+      rain: { material: { uniforms: { time: { value: 0 } } } },
+      sightClear: () => false,
+    };
+    const tone = new RoomTone(() => 0),
+      player = { pos: new Vector3(0, 0, 7), speed: 0, reduced },
+      calls = [];
+    const step = (t) =>
+      tone.update(
+        t,
+        { mode: "contracts", phase: "contact", job: { location: "wash" } },
+        player,
+        world,
+        { unease: (...args) => calls.push(args) },
+        true,
+      );
+    step(1);
+    player.pos.z = 4;
+    step(0.4);
+    step(1.25);
+    assert.equal(calls.length, 1);
+    assert.ok(calls[0][0].x > 2);
+    assert.equal(world.rain.visible, !reduced);
+    assert.equal(source.intensity === source.powerLevel, reduced);
+    step(2);
+    assert.equal(source.intensity, source.powerLevel);
+    player.pos.z = -2;
+    step(0.4);
+    assert.equal(world.rain.visible, false);
+  }
+});

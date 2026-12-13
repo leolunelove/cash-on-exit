@@ -1,4 +1,4 @@
-import { infection } from "./infection.js";
+import { characterSurface } from "./infection.js";
 import { loseBalance, recover } from "./recovery.js";
 import { findOpponent } from "./match.js";
 import {
@@ -27,6 +27,86 @@ import {
   beginCollapse,
   collapsePose,
 } from "./character-performance.js";
+// The auditor and night manager share a base scan. Seat the auditor’s
+// spectacles against the neutral eye line before the mixer starts.
+const rim = new THREE.TorusGeometry(1, 0.079, 5, 24);
+const bar = new THREE.BoxGeometry();
+function dressContact(a, id) {
+  const dye = {
+    clinic: "#8bd5cb",
+    market: "#c5cbb8",
+    press: "#686a78",
+    wash: "#96a08d",
+    flat: "#c2b19c",
+  }[id];
+  a.beard = id === "press" ? 0.95 : id === "wash" ? 0.45 : 0;
+  a.visual.traverse((n) => {
+    if (n.material?.name !== "Fabric" || !dye) return;
+    // The fabric atlas also includes bare skin. Exclude the forearms,
+    // hands and neck from the uniform dye using the fitted bone weights.
+    const g = n.geometry;
+    if (!g.hasAttribute("garment")) {
+      const { position, skinIndex, skinWeight } = g.attributes;
+      const mask = new THREE.BufferAttribute(
+        new Float32Array(position.count),
+        1,
+      );
+      const exposed = n.skeleton.bones.map((b) =>
+        /hand|lowerarm|finger|neck|head|thumb|index|pinky|middle|ring/.test(
+          b.name,
+        ),
+      );
+      for (let i = 0; i < position.count; i++) {
+        let skin = 0;
+        for (let k = 0; k < 4; k++)
+          if (exposed[skinIndex.getComponent(i, k)])
+            skin += skinWeight.getComponent(i, k);
+        mask.setX(i, 1 - THREE.MathUtils.smoothstep(skin, 0.24, 0.72));
+      }
+      g.setAttribute("garment", mask);
+    }
+    n.material.customProgramCacheKey = () => "uniform-fabric";
+    n.material.onBeforeCompile = (shader) => {
+      shader.uniforms.dye = { value: new THREE.Color(dye) };
+      shader.vertexShader =
+        "attribute float garment; varying float clothMask;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nclothMask=garment;",
+        );
+      shader.fragmentShader =
+        "uniform vec3 dye; varying float clothMask;\n" +
+        shader.fragmentShader.replace(
+          "#include <map_fragment>",
+          "#include <map_fragment>\ndiffuseColor.rgb*=mix(vec3(1.),dye,clothMask);",
+        );
+    };
+  });
+  if (id !== "press" || !a.head) return;
+  const frame = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({
+    color: "#302923",
+    metalness: 0.55,
+    roughness: 0.36,
+  });
+  metal.userData.actorOwned = true;
+  const part = (geo, x, y, z, w, h, d) => {
+    const o = new THREE.Mesh(geo, metal);
+    o.position.set(x, y, z);
+    o.scale.set(w, h, d);
+    frame.add(o);
+  };
+  frame.position
+    .copy(a.bones.get("face_LEye").getWorldPosition(new THREE.Vector3()))
+    .lerp(a.bones.get("face_REye").getWorldPosition(new THREE.Vector3()), 0.5);
+  for (const side of [-1, 1]) {
+    part(rim, side * 0.032, -0.002, 0.033, 0.026, 0.019, 0.021);
+    part(bar, side * 0.062, 0.004, -0.016, 0.004, 0.004, 0.102);
+    part(bar, side * 0.033, 0.012, 0.033, 0.059, 0.004, 0.003);
+  }
+  part(bar, 0, 0.004, 0.034, 0.016, 0.004, 0.004);
+  a.head.attach(frame);
+}
 export class Actors {
   constructor(scene, library, world, sound) {
     this.scene = scene;
@@ -162,7 +242,8 @@ export class Actors {
       }
     });
     root.updateMatrixWorld(true);
-    if (kind === "infected") infection(actor);
+    if (kind === "contact") dressContact(actor, this.world.siteId);
+    if (kind !== "bot") characterSurface(actor);
     if (actor.head)
       actor.lookAxis = new THREE.Vector3(0, 0, 1).applyQuaternion(
         actor.head.getWorldQuaternion(new THREE.Quaternion()).invert(),

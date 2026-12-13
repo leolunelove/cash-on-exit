@@ -50,6 +50,7 @@ scene.background = new THREE.Color("#687780");
 scene.fog = new THREE.FogExp2("#687780", 0.008);
 const sky = new THREE.HemisphereLight("#b9c9dc", "#625548", 0.09);
 scene.add(sky);
+const streetFog = new THREE.Color();
 const moon = new THREE.DirectionalLight("#d6e4f2", 1.8);
 moon.position.set(-7, 10, 8);
 moon.castShadow = true;
@@ -294,7 +295,11 @@ function depart() {
     game.session.begin(game.accepted);
     sound.prepareRoom(game.accepted.location);
     player.place(world.site(game.accepted));
-    scene.background.set("#29323a");
+    const street = world.street;
+    scene.background.set(street.sky);
+    moon.position.set(street.angle, 11, 7);
+    moon.intensity = street.intensity;
+    moon.color.set(street.moon);
     distractions.stock(game.accepted.location ?? "site");
     light.visible = false;
     weapon.equip(game.profile.weapon);
@@ -304,7 +309,7 @@ function depart() {
       "contact",
       world.contactAt,
       game.accepted.contact,
-      "contact",
+      street.person,
     );
     const job = game.accepted;
     if (job.person)
@@ -475,7 +480,7 @@ function objective() {
   } else if (s.phase === "arrival") {
     destination = !s.ready
       ? world.items.find((i) => i.id === "kit").pos
-      : { x: 0, z: 5.85 };
+      : { x: world.street.park, z: 5.85 };
     text = !s.ready
       ? "Take your weapon from the van case"
       : !world.doors.find((d) => d.id === "van").open
@@ -1061,6 +1066,13 @@ function ambience(dt, s) {
       : world.mode === "safehouse"
         ? 0.53
         : 0.87;
+  if (site) {
+    const outside = 1 - THREE.MathUtils.smoothstep(-player.pos.z, 0, 2);
+    scene.fog.density = 0.008 + outside * world.street.mist;
+    scene.fog.color
+      .set("#687780")
+      .lerp(streetFog.set(world.street.sky), outside);
+  }
   sky.intensity = 0.09 * fill;
   scene.environmentIntensity = 0.15 * fill;
   dust.visible = atmosphere.indoor && !player.reduced;
@@ -1083,6 +1095,7 @@ function tick(now) {
   player.marker = weapon.id === "marker";
   player.aiming =
     aim && weapon.drawn && !weapon.mag.plan && !weapon.reach && !weapon.swapTo;
+  player.listening = ui.page === "dialogue";
   player.update(dt, keys, paused || s.dead || !!distractions.bending);
   weapon.advanceGesture(paused ? 0 : dt);
   player.reach(weapon.reach);
@@ -1225,7 +1238,8 @@ function tick(now) {
   if (hitTime <= 0)
     document.querySelector("#crosshair").classList.remove("hit");
   sensor.uniforms.uTime.value = elapsed;
-  sensor.uniforms.uHalf.value = lensHalf(camera.aspect, player.focus);
+  sensor.uniforms.uHalf.value =
+    lensHalf(camera.aspect, player.focus) * (1 - 0.16 * player.attention);
   sensor.uniforms.uSourceTan.value =
     Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
   sensor.uniforms.uExposure.value = meter.exposure;

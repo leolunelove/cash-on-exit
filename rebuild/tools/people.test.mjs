@@ -450,3 +450,31 @@ test("the infection shader stays on infected materials and uses finite rest coor
     }
   }
 });
+
+test("the contact wardrobe leaves the skin atlas alone and spectacles remain attached to the head", async () => {
+  const { system } = await actor("contact");
+  system.world.siteId = "press";
+  const a = system.add("contact", new THREE.Vector3(), "Auditor", "contact");
+  const frames = a.head.children.find((child) => child.isGroup);
+  assert.ok(frames?.children.length >= 5);
+  assert.ok(a.beard > 0.8);
+  a.visual.traverse((n) => {
+    if (n.material?.name === "Fabric") {
+      const mask = n.geometry.getAttribute("garment");
+      assert.ok(mask.array.includes(0) && mask.array.includes(1));
+    }
+    if (n.material?.name === "Face") {
+      assert.equal(n.material.customProgramCacheKey(), "portrait");
+      assert.ok(
+        n.geometry.getAttribute("neutral").array.every(Number.isFinite),
+      );
+    }
+  });
+  const eye = a.bones.get("face_LEye"),
+    start = eye.quaternion.clone();
+  a.engaged = true;
+  for (let i = 0; i < 180; i++)
+    system.update(1 / 60, new THREE.Vector3(0.44, 0, 1.4));
+  assert.ok(eye.quaternion.angleTo(start) < 0.25);
+  system.clear();
+});

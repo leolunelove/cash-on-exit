@@ -68,6 +68,7 @@ export class Weapon {
     cradle.add(carrier);
     carrier.rotation.set(0, -Math.PI / 2, Math.PI / 2, "YXZ");
     carrier.position.set(0, 0.115, 0);
+    carrier.visible = false;
     this.caseProp = carrier;
   }
   clearCase() {
@@ -590,16 +591,23 @@ export class Weapon {
         wipe = a.kind === "wipe";
       const engage =
         a.kind === "case"
-          ? envelope(t, 0.05, a.contact, 0.55, 0.81)
+          ? envelope(t, 0.05, a.contact, 0.526, 0.776)
           : envelope(t, 0.05, a.contact, a.hold, a.end);
       const destination =
         typeof a.target === "function" ? a.target() : a.target;
       const goal = destination
         ? this.hands.worldToLocal(destination.clone())
         : v(-0.06, -0.1, -0.51);
-      // A distant interactable gets a foreshortened reach instead of stretched fingers.
-      goal.clampLength(0, a.kind === "case" ? 0.43 : 0.51);
-      goal.x = clamp(goal.x, -0.39, 0.36);
+      // The fingers follow the moving edge only while they have purchase.
+      // Preserve the release in camera space, even if the hinge swings past us.
+      const kit = a.kind === "case";
+      const free = kit ? 0.536 : a.hold;
+      if (t <= free || !a.release) a.release = goal.clone();
+      else goal.copy(a.release);
+      goal.clampLength(0, kit ? 0.625 : 0.64);
+      goal.x = clamp(goal.x, -0.47, 0.43);
+      if (kit) goal.add(v(-0.024, 0.006, 0.022));
+      if (a.kind === "door") goal.add(v(-0.014, -0.002, 0.041));
       const returning = t > a.hold;
       const arc = Math.sin(engage * Math.PI);
       const door = a.kind === "door",
@@ -651,21 +659,28 @@ export class Weapon {
               t,
               a.contact - 0.09,
               a.contact + 0.035,
-              a.hold,
-              a.hold + 0.09,
+              free,
+              free + 0.103,
             );
       right.position.lerp(v(0.24, -0.41, -0.23), reach);
       if (a.kind === "case" && this.caseProp && this.drawn) {
-        const grab = smooth(t, 0.48, 0.7),
+        const grab = smooth(t, 0.425, 0.672),
           pull = smooth(t, 0.705, 0.86);
         const carrier = this.caseProp;
-        carrier.position.set(0, 0.115 + 0.055 * pull, -0.23 * pull);
+        carrier.visible = t > a.contact + 0.046;
+        carrier.position.set(0, 0.115 + 0.108 * pull, -0.23 * pull);
         carrier.rotation.x = 0.32 * pull;
-        const contact = at(carrier).add(v(0.067, 0.004, 0.042));
+        const contact = at(carrier).add(v(0.037, 0.018, 0.03));
+        const curl = Math.sin(grab * Math.PI);
         right.position
-          .lerp(contact.clampLength(0, 0.4), grab)
-          .lerp(v(0.19, -0.43, -0.3), pull);
-        right.rotation.set(-0.63 * grab, -0.36 * grab, 0.45 * grab);
+          .lerp(contact.clampLength(0, 0.636), grab)
+          .add(v(0.049 * curl, 0.097 * curl, 0))
+          .lerp(v(0.19, -0.43, -0.3), pull * 0.77);
+        right.rotation.set(
+          -0.48 * grab + 0.21 * pull,
+          -0.39 * grab,
+          0.76 * grab - 0.4 * pull,
+        );
       }
     }
     this.photoHands.pose(this.palms);
@@ -684,6 +699,6 @@ export class Weapon {
       );
     } else if (!a) this.photoHands.trigger(press);
     if (a?.kind === "case")
-      this.photoHands.fingerGrip("r", smooth(a.time, 0.6, 0.745));
+      this.photoHands.fingerGrip("r", smooth(a.time, 0.563, 0.697));
   }
 }

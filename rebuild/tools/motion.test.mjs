@@ -260,3 +260,36 @@ test("stereo centre is stable, reflections differ and repeated takes vary", () =
     assert.ok(reportPCM(id, 22050, 0, 0, "street").length < l.length);
   }
 });
+
+test("the glove lands at the van latch and the camera stays braced as the door travels", () => {
+  const { w } = prepare("pistol"),
+    camera = w.camera;
+  const previous = globalThis.matchMedia;
+  globalThis.matchMedia = () => ({ matches: false });
+  try {
+    const p = new Player(camera, { move() {}, blocked: () => false });
+    p.place({ spawn: new Vector3(0, 0, 7), pitch: -0.28 });
+    const handle = new Vector3(-0.14, 0.997, 5.942);
+    w.interact("door", () => handle);
+    for (let frame = 0; frame < 19; frame++) {
+      p.update(1 / 60, new Set());
+      w.advanceGesture(1 / 60);
+      p.reach(w.reach);
+      w.update(1 / 60, { gestureAdvanced: true });
+    }
+    const palm = position(w.photoHands.limbs[0].anchor);
+    assert.ok(palm.distanceTo(handle) < 0.05);
+    const braced = camera.position.clone();
+    handle.z -= 0.45;
+    p.update(1 / 60, new Set());
+    p.reach(w.reach);
+    assert.ok(camera.position.distanceTo(braced) < 0.009);
+    p.world.blocked = (_, z) => z < 6.78;
+    p.update(1 / 60, new Set());
+    p.reach(w.reach);
+    assert.ok(camera.position.z >= 6.78);
+    assert.equal(p.pos.z, 7);
+  } finally {
+    globalThis.matchMedia = previous;
+  }
+});

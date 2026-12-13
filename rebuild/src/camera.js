@@ -16,6 +16,7 @@ export class Player {
     this.intensity = this.lean = 0;
     this.lastYaw = 0;
     this.lastPitch = 0;
+    this.attention = 0;
     this.focus = 0;
     this.shutterYaw = this.shutterPitch = 0;
     this.vel = new THREE.Vector2();
@@ -28,6 +29,7 @@ export class Player {
   }
   place({ spawn, yaw = 0, pitch = 0 }) {
     this.pos.copy(spawn);
+    this.attention = 0;
     this.yaw = this.viewYaw = yaw;
     this.pitch = this.viewPitch = pitch;
     this.vel.set(0, 0);
@@ -60,8 +62,11 @@ export class Player {
   // Only bend the camera toward a live interaction. Look input stays independent.
   reach(action) {
     if (!action?.target || action.kind === "wipe") return;
-    const point =
-      typeof action.target === "function" ? action.target() : action.target;
+    // Follow the original contact, not the swinging door or rising lid.
+    action.brace ??= (
+      typeof action.target === "function" ? action.target() : action.target
+    ).clone();
+    const point = action.brace;
     const amount = envelope(
       action.time,
       0,
@@ -69,25 +74,32 @@ export class Player {
       action.hold,
       action.end,
     );
+    const kit = action.kind === "case",
+      door = action.kind === "door";
     const bend =
       amount *
-      (action.kind === "case" ? 0.145 : clamp((1.52 - point.y) * 0.6, 0, 0.78));
+      (kit ? 0.212 : clamp((this.pos.y + 1.54 - point.y) * 0.665, 0, 0.86));
     this.camera.position.y -= bend;
     const offset = point.clone().sub(this.camera.position);
     const length = Math.hypot(offset.x, offset.z);
     const travel =
-      action.kind === "case"
-        ? 0
-        : (clamp(length - 0.54, 0, 0.32) * amount) / Math.max(0.001, length);
-    const x = this.camera.position.x + offset.x * travel,
-      z = this.camera.position.z + offset.z * travel;
-    if (!this.world.blocked(x, z, 0.15)) {
+      clamp(length - (kit ? 0.39 : 0.45), 0, kit ? 0.29 : door ? 0.57 : 0.41) *
+      amount;
+    const steps = Math.ceil(travel / 0.055);
+    for (let i = 0; i < steps; i++) {
+      const dist = travel / (steps * Math.max(length, 0.001));
+      const x = this.camera.position.x + offset.x * dist,
+        z = this.camera.position.z + offset.z * dist;
+      if (this.world.blocked(x, z, 0.14)) break;
       this.camera.position.set(x, this.camera.position.y, z);
-      offset.subVectors(point, this.camera.position);
     }
+    offset.subVectors(point, this.camera.position);
+    const yaw = angleDelta(this.viewYaw, Math.atan2(-offset.x, -offset.z));
+    this.camera.rotation.y +=
+      clamp(yaw, -0.46, 0.46) * amount * (this.reduced ? 0.17 : 0.73);
     const targetPitch =
       action.kind === "case"
-        ? -0.49
+        ? -0.45
         : Math.atan2(offset.y, Math.hypot(offset.x, offset.z));
     this.camera.rotation.x +=
       clamp(targetPitch - this.camera.rotation.x, -0.64, 0.27) *
@@ -217,6 +229,12 @@ export class Player {
       13,
       dt,
     );
+    this.attention = damp(
+      this.attention,
+      this.listening && !this.reduced ? 1 : 0,
+      6,
+      dt,
+    );
     this.camera.userData.bodycamFocus = this.focus;
     const step = Math.sin(this.phase);
     const move = intensity * (1 - this.focus * 0.66);
@@ -245,7 +263,8 @@ export class Player {
     );
     this.camera.fov = damp(
       this.camera.fov,
-      sourceFov(this.camera.aspect, run && this.speed > 2 ? 1 : 0),
+      sourceFov(this.camera.aspect, run && this.speed > 2 ? 1 : 0) *
+        (1 - 0.1 * this.attention),
       6,
       dt,
     );

@@ -115,6 +115,16 @@ export class RoomTone {
                 ? "settling"
                 : location;
       let origin = this.lamp?.position.clone() ?? new T.Vector3(0, 2.2, -0.7);
+      if (kind === "approach" && world.street) {
+        const point = {
+          flat: [-1.8, 4.61, 1.36],
+          market: [-2.01, 1.15, -0.84],
+          wash: [2.74, 1.29, -0.47],
+          press: [-2.66, 3.6, 3.04],
+          clinic: [0.46, 1.83, -1.27],
+        }[location];
+        if (point) origin.set(...point);
+      }
       if (kind === location && world.machine)
         origin = world.machine.origin.clone();
       if (kind === "overhead")
@@ -159,6 +169,27 @@ export class RoomTone {
       ? 0.94
       : 0.18 + 0.55 * smooth(-player.pos.z, -0.66, 0.52);
     this.shade += (shade - this.shade) * (1 - Math.exp(-dt * 6.3));
+    if (world.rain) {
+      world.rain.visible = !player.reduced && player.pos.z > -0.6;
+      world.rain.material.uniforms.time.value += dt;
+    }
+    const fixture = world.streetLamp;
+    if (fixture && !fixture.broken) {
+      // A load comes on behind the shutters, then the ballast recovers.
+      // No rapid flashes or abrupt transitions.
+      const sag =
+        this.kind === "approach" && !player.reduced
+          ? smooth(this.age, 0.85, 1.18) * (1 - smooth(this.age, 1.66, 2.74))
+          : 0;
+      const loss =
+        { flat: 0.19, wash: 0.32, market: 0.55, clinic: 0.41, press: 0.24 }[
+          location
+        ] ?? 0;
+      const gain = 1 - sag * loss;
+      fixture.intensity = fixture.powerLevel * gain;
+      fixture.tube.material.emissiveIntensity = 2 * gain * gain;
+      this.signal = Math.max(this.signal, sag * loss * 0.35);
+    }
     const equipment = this.kind === location ? this.age : 99;
     world.machine?.update(
       this.clock,
