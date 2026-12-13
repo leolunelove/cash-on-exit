@@ -87,7 +87,12 @@ body[data-menu]:before {
   );
 }
 body[data-cover]:before {
-  background: linear-gradient(90deg, #030606ed, #0307079c 32%, transparent 67%);
+  background: radial-gradient(
+    ellipse 49% 93% at center,
+    #020504d6,
+    #0204048a 47%,
+    transparent
+  );
 }
 body[data-menu="brief"]:before,
 body[data-menu="kit"]:before {
@@ -280,7 +285,7 @@ dl {
 h1 {
   width: min(24vw, 36vh, 515px);
   max-width: 100%;
-  margin: 0 0 clamp(24px, 6.1vh, 90px);
+  margin: 0 auto clamp(24px, 6.1vh, 90px);
 }
 h1 svg {
   width: 100%;
@@ -480,6 +485,62 @@ nav button small {
 [data-page="start"] nav button {
   font-size: var(--choice-size);
 }
+#panel:is(
+  [data-page="start"],
+  [data-page="loading"],
+  [data-page="pause"],
+  [data-page="controls"]
+) {
+  justify-content: center;
+}
+#panel:is(
+    [data-page="start"],
+    [data-page="loading"],
+    [data-page="pause"],
+    [data-page="controls"]
+  )
+  section {
+  padding-inline: 0;
+}
+#panel:is([data-page="start"], [data-page="pause"], [data-page="controls"])
+  nav
+  button {
+  justify-content: center;
+  text-align: center;
+  gap: 0.45em;
+  padding-inline: 0;
+}
+:is([data-page="start"], [data-page="pause"], [data-page="controls"])
+  nav
+  button:before {
+  position: static;
+  flex-shrink: 0;
+}
+:is([data-page="start"], [data-page="pause"], [data-page="controls"])
+  nav
+  button:after {
+  content: "";
+  width: 0.91em;
+  flex-shrink: 0;
+}
+:is([data-page="pause"], [data-page="controls"]) :is(header, p) {
+  justify-items: center;
+  text-align: center;
+}
+:is([data-page="pause"], [data-page="controls"]) .tag {
+  justify-content: center;
+}
+:is([data-page="pause"], [data-page="controls"]) .tag i {
+  display: none;
+}
+body[data-menu="pause"]:before {
+  background: radial-gradient(
+    ellipse 66% 92%,
+    #040605ec,
+    #040605ac 50%,
+    #04060555
+  );
+}
 [data-page="start"] nav {
   gap: 0.6vh;
 }
@@ -599,8 +660,7 @@ nav button small {
   animation: none;
 }
 .load {
-  /* Keep the mark anchored when the four choices give way to progress. */
-  min-height: calc(6.32 * var(--choice-size) + 1.8vh);
+  animation: expose 0.18s 0.4s both;
   align-content: start;
   display: grid;
   grid-template-columns: 1fr auto;
@@ -771,15 +831,64 @@ nav button small {
 #curtain {
   position: fixed;
   inset: 0;
-  background: #080b0b;
+  background: #070808;
   pointer-events: none;
   opacity: 0;
-  z-index: 19;
+  z-index: 22;
   transition: opacity 0.22s;
 }
 #curtain.on {
   opacity: 1;
 }
+#wake {
+  position: fixed;
+  z-index: 25;
+  inset: 0;
+  margin: auto;
+  width: max-content;
+  height: max-content;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: #c4c6be;
+  animation: expose 0.3s 0.12s both;
+}
+#wake span {
+  display: flex;
+  gap: 0.45em;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 0.47em;
+  font:
+    700 clamp(26px, 4vh, 50px) / 1 Field,
+    sans-serif;
+  color: var(--paper);
+}
+#wake span:before {
+  content: "";
+  width: 0.42em;
+  height: 0.42em;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--hot);
+}
+#wake:is(:focus-visible, :hover) span:before {
+  background: var(--hot);
+}
+body:has(#wake:not([hidden])) #sensor,
+[data-page="loading"] h1 {
+  display: none;
+}
+[data-entering] #panel {
+  opacity: 0;
+  transition: opacity 0.18s ease-in;
+}
+[data-entering] #panel section {
+  pointer-events: none;
+}
+#curtain:not(.on) {
+  transition: opacity 0.45s ease-out;
+}
+
 /* The shaft pulls the two words apart like a shutter. */
 [data-intro] #panel section {
   position: relative;
@@ -895,9 +1004,6 @@ nav button small {
 }
 
 @media (max-aspect-ratio: 6/5) {
-  body[data-cover]:before {
-    background: linear-gradient(90deg, #040604d9, transparent 95%);
-  }
   h1 {
     width: min(36vw, 36vh);
   }
@@ -953,19 +1059,6 @@ nav button small {
   #meta,
   #heading {
     display: none;
-  }
-  body[data-cover]:before {
-    background: linear-gradient(
-      0deg,
-      #030403f5 0,
-      #030403a6 43%,
-      transparent 82%
-    );
-  }
-  [data-page="start"],
-  [data-page="loading"] {
-    align-items: flex-end;
-    padding-bottom: 13vh !important;
   }
   h1 {
     width: min(54vw, 35vh);
@@ -1161,11 +1254,11 @@ nav button small {
 }
 
 body[data-menu="controls"]:before {
-  background: linear-gradient(
-    90deg,
-    #060706f5 0%,
-    #060706df min(55vw, 660px),
-    transparent min(90vw, 970px)
+  background: radial-gradient(
+    ellipse 75% 100%,
+    #060706fa,
+    #060706dc 52%,
+    #06070680
   );
 }
 body[data-menu="controls"] section {

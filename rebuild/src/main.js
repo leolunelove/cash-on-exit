@@ -282,7 +282,8 @@ function fade(action) {
     prepareScene();
     ui.update(0, game);
     setTimeout(() => {
-      document.querySelector("#curtain").classList.remove("on");
+      if (!ui.launching)
+        document.querySelector("#curtain").classList.remove("on");
       transitioning = false;
     }, 100);
   }, 250);
@@ -400,30 +401,31 @@ function depart() {
 function startTraining(mode) {
   if (!Object.hasOwn(names, mode)) return;
   close();
-  fade(() => {
-    reset();
-    game.session.begin(JOBS[1], mode);
-    sound.prepareRoom(mode === "bots" ? "bots" : "relay");
-    game.session.phase = "training";
-    if (mode === "bots") game.match = new Match();
-    game.wave = 0;
-    game.repairsThisWave = 0;
-    game.nextWave = 3;
-    game.points = 0;
+  fade(() => loadTraining(mode));
+}
+function loadTraining(mode) {
+  reset();
+  game.session.begin(JOBS[1], mode);
+  sound.prepareRoom(mode === "bots" ? "bots" : "relay");
+  game.session.phase = "training";
+  if (mode === "bots") game.match = new Match();
+  game.wave = 0;
+  game.repairsThisWave = 0;
+  game.nextWave = 3;
+  game.points = 0;
 
-    game.trainingTime = 0;
-    player.place(world.arena(mode));
-    scene.fog.color.set(mode === "zombies" ? "#354747" : "#566667");
-    scene.fog.density = mode === "zombies" ? 0.024 : 0.013;
-    game.trainingName = names[mode] + " / " + world.arenaName;
-    distractions.stock("arena");
-    game.exerciseEntry = player.pos.clone();
-    headlight.reset(true);
-    weapon.equip(mode === "bots" ? "carbine" : "pistol");
-    weapon.drawn = true;
-    game.session.ready = true;
-    sound.gear("catch");
-  });
+  game.trainingTime = 0;
+  player.place(world.arena(mode));
+  scene.fog.color.set(mode === "zombies" ? "#354747" : "#566667");
+  scene.fog.density = mode === "zombies" ? 0.024 : 0.013;
+  game.trainingName = names[mode] + " / " + world.arenaName;
+  distractions.stock("arena");
+  game.exerciseEntry = player.pos.clone();
+  headlight.reset(true);
+  weapon.equip(mode === "bots" ? "carbine" : "pistol");
+  weapon.drawn = true;
+  game.session.ready = true;
+  sound.gear("catch");
 }
 function speakerName(actor) {
   const names = {
@@ -474,9 +476,6 @@ function action(a) {
   if (transitioning) return;
   sound.start();
 
-  if (a === "enter") {
-    close();
-  }
   if (a === "close" || a === "resume") {
     close();
   }
@@ -1460,6 +1459,7 @@ document.addEventListener("pointerlockchange", () => {
 addEventListener("keydown", (e) => {
   if (
     e.defaultPrevented ||
+    ui?.launching ||
     !game ||
     transitioning ||
     e.target instanceof HTMLInputElement
@@ -1486,9 +1486,10 @@ addEventListener("keydown", (e) => {
     else if (
       ui.open &&
       !["start", "settled", "failed", "drill-end"].includes(ui.page)
-    )
+    ) {
+      sound.panel.play("back");
       close();
-    else if (!ui.open) open("pause");
+    } else if (!ui.open) open("pause");
     return;
   }
 
@@ -1598,7 +1599,7 @@ export async function titleScene(menu) {
     second = -1;
   const draw = (now) => {
     if (title !== active) return;
-    if (menu.page !== "start") {
+    if (menu.page !== "start" && menu.page !== "controls") {
       stopTitle();
       return;
     }
@@ -1655,6 +1656,7 @@ export function dismissTitle() {
   stopTitle();
 }
 export async function launch(menu, audio, choice) {
+  if (game) return enterField(choice, true);
   ui = menu;
   sound = audio;
   library.progress = (p) => ui.progress(p);
@@ -1696,13 +1698,21 @@ export async function launch(menu, audio, choice) {
     spawnPending: 0,
     spawnTimer: 0,
   };
-  if (choice.startsWith("train:")) startTraining(choice.slice(6));
-  else {
-    safehouse();
-    prepareScene();
-    ui.update(0, game);
-    lockMouse();
-  }
+  enterField(choice);
   last = performance.now();
   requestAnimationFrame(tick);
+}
+
+// Both the first visit and a return from the pause menu arrive with the
+// camera already covered. Avoid a second fade or a frame of the old scene.
+function enterField(choice, returning = false) {
+  if (choice.startsWith("train:")) {
+    loadTraining(choice.slice(6));
+    ui.close();
+  } else if (returning) {
+    ui.close();
+  } else safehouse();
+  prepareScene();
+  ui.update(0, game);
+  lockMouse();
 }

@@ -1,6 +1,6 @@
 // Animate the real menu mark from the optical centre. The end transform is
 // identity so no second logo or replacement frame is needed.
-export function opening(panel) {
+export function opening(panel, audio) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const mark = panel.querySelector("h1");
   if (!mark || reduced.matches) return;
@@ -28,11 +28,13 @@ export function opening(panel) {
     mark.style.setProperty("--zoom", scale);
   }
   position();
+  const track = audio?.play("opening");
   const events = new AbortController();
   const options = { capture: true, signal: events.signal };
   return new Promise((resolve) => {
     function finish() {
       events.abort();
+      audio?.fade(track, 0.055);
       clearTimeout(fallback);
       delete body.dataset.intro;
       resolve();

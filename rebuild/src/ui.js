@@ -63,8 +63,8 @@ function pageContent(page, game) {
       return (
         logo +
         options([
-          ["Contracts", "enter", "Safehouse"],
-          ...modes,
+          ["Contracts", "enter"],
+          ...modes.map(([label, id]) => [label, id]),
           ["Controls", "controls"],
         ])
       );
@@ -204,15 +204,25 @@ export class UI {
     this.last = new Map();
     this.panel.addEventListener("click", (e) => {
       const target = e.target.closest("button:enabled");
-      if (!target) return;
+      if (!target || this.launching) return;
       this.sound.start();
-      this.sound.noise(0.055, 0.09, 1800);
-      this.sound.tone(170, 0.09, 0.08, "triangle", 60);
-      this.action(target.dataset.action);
+      const id = target.dataset.action;
+      if (
+        this.page === "start" &&
+        (id === "enter" || id.startsWith("train:")) &&
+        this.onLaunch
+      ) {
+        this.sound.panel.play("enter");
+        return this.onLaunch(id);
+      }
+      this.sound.panel.play(
+        ["back", "close", "title", "resume"].includes(id) ? "back" : "confirm",
+      );
+      this.action(id);
     });
     this.panel.addEventListener("pointermove", (e) => {
       const btn = e.target.closest("button:enabled");
-      if (document.body.hasAttribute("data-intro")) return;
+      if (this.launching || document.body.hasAttribute("data-intro")) return;
       if (btn && btn !== this.selected && (e.movementX || e.movementY))
         this.select(btn);
     });
@@ -221,14 +231,16 @@ export class UI {
   key(e) {
     if (e.metaKey || e.altKey || e.ctrlKey) return;
     if (e.code === "KeyM" && !e.repeat) {
+      this.sound.start();
       this.sound.mute();
+      this.audioState?.();
       if (this.open) this.footer();
       else this.toast(this.sound.muted ? "Audio muted" : "Audio on", 1.2);
     }
-    if (!this.open) return;
+    if (!this.open || this.launching) return;
     if (e.code === "Escape" && this.page === "controls") {
       e.preventDefault();
-      if (!e.repeat) this.action("back");
+      if (!e.repeat) this.selected?.click();
       return;
     }
     const list = this.buttons;
@@ -252,7 +264,10 @@ export class UI {
     btn.classList.add("current");
     btn.focus({ preventScroll: true });
     btn.scrollIntoView({ block: "nearest" });
-    if (!quiet) this.sound.tone(840, 0.034, 0.036, "triangle", 340);
+    if (!quiet && this.buttons.length > 1) {
+      this.sound.start();
+      this.sound.panel.play("move");
+    }
   }
   get open() {
     return !!this.page;
@@ -261,8 +276,8 @@ export class UI {
     return this.open && this.modal;
   }
   close() {
-    this.onPage?.(null);
     this.page = null;
+    this.onPage?.(null);
     this.panel.hidden = true;
     this.recall = 3.5;
     delete this.panel.dataset.page;
@@ -289,18 +304,19 @@ export class UI {
     get("location").hidden = false;
     get("location").innerHTML = nav;
     get("meta").innerHTML =
-      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} ${this.page === "start" ? "<span>Field build 22</span>" : ""}`;
+      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} ${this.page === "start" ? "<span>Field build 23</span>" : ""}`;
   }
   show(page, game) {
     const prev = this.page;
     const previousAction = this.selected?.dataset.action;
     this.page = page;
-    this.onPage?.(page);
+    if (page === "pause" && !prev) this.sound.panel?.play("back");
     this.modal = !["brief", "kit", "dialogue"].includes(page);
     const cover =
       ["start", "loading", "error"].includes(page) ||
       (page === "controls" && (!game || game.controlsFrom === "start"));
     document.body.toggleAttribute("data-cover", cover);
+    this.onPage?.(page);
     document.body.dataset.menu = page;
     this.panel.dataset.page = page;
     this.panel.hidden = false;
@@ -310,7 +326,8 @@ export class UI {
     this.panel.innerHTML =
       '<section tabindex="-1">' + pageContent(page, game) + "</section>";
     setText("rec-state", !cover && this.modal ? "HOLD" : "REC");
-    if (cover) setText("timecode", "00:00:00");
+    if (cover && !document.body.hasAttribute("data-watching"))
+      setText("timecode", "00:00:00");
     this.footer();
     this.buttons = [...this.panel.querySelectorAll("button:enabled")];
     this.select(

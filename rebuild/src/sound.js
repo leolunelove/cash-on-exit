@@ -7,9 +7,11 @@ import {
   contactPCM,
   locationPCM,
 } from "./sound-design.js";
+import { PanelSound } from "./panel-sound.js";
 export class Sound {
   constructor() {
     this.ctx = null;
+    this.panel = new PanelSound(this);
     this.muted = false;
     this.reports = new Map();
     this.shotTakes = new Map();
@@ -19,15 +21,21 @@ export class Sound {
     this.characterPaused = false;
   }
   start() {
+    if (typeof AudioContext === "undefined") return;
     if (!this.ctx) {
-      this.ctx = new AudioContext();
+      try {
+        this.ctx = new AudioContext();
+      } catch {
+        // A device or context limit must not block the title or controls.
+        return;
+      }
       this.master = this.ctx.createGain();
       this.master.gain.value = this.muted ? 0 : 0.35;
       this.master.connect(this.ctx.destination);
       this.characterBus = this.ctx.createGain();
       this.characterBus.connect(this.master);
     }
-    this.ctx.resume();
+    if (this.ctx.state !== "running") this.ctx.resume().catch(() => {});
   }
   prepareRoom(site) {
     if (!this.ctx || typeof Worker === "undefined") return;
@@ -90,7 +98,13 @@ export class Sound {
   }
   mute() {
     this.muted = !this.muted;
-    if (this.master) this.master.gain.value = this.muted ? 0 : 0.35;
+    if (this.muted) this.panel.silence();
+    if (this.master)
+      this.master.gain.setTargetAtTime(
+        this.muted ? 0 : 0.35,
+        this.ctx.currentTime,
+        0.006,
+      );
   }
   // A filtered microphone floor changes with the enclosure. Give the
   // street a long tail through the doorway, with almost no air in the van.
