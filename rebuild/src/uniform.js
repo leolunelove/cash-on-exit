@@ -1,3 +1,4 @@
+import { gearState, simulateGear, tailLength } from "./gear-physics.js";
 import { Spring } from "./motion.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -21,10 +22,11 @@ function fabric(shade, state) {
   });
   cloth.userData.actorOwned = true;
   cloth.onBeforeCompile = (shader) => {
+    shader.uniforms.contactOffset = { value: state.physics.offsets };
     shader.uniforms.tension = { value: state.tension };
     shader.uniforms.collar = { value: state.collar };
     shader.vertexShader =
-      "attribute float panel; uniform vec4 tension; uniform mat4 collar; varying vec3 kitPosition; varying float surfaceType;\n" +
+      "attribute float panel; uniform vec4 contactOffset[13]; uniform vec4 tension; uniform mat4 collar; varying vec3 kitPosition; varying float surfaceType;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `
@@ -36,16 +38,36 @@ function fabric(shade, state) {
         transformed=mix(position,(collar*vec4(position,1.)).xyz,anchor);
         transformed.z+=.0024*tension.z*smoothstep(-.15,-.06,position.y);
       }else if(panel>=3.){
-        float bag=float(panel==4.||panel==5.);
-        float sway=panel==4.?1.-smoothstep(-.195,-.064,position.y):1.-smoothstep(-.071,.058,position.y);
-        float flex=bag*sway;
         float lift=smoothstep(.03,.17,position.y);
-        transformed.x+=flex*tension.x*.017;
-        transformed.z+=flex*(tension.y*.016+.021*tension.x*position.x);
-        transformed.y+=flex*(.012*tension.y-.014*tension.x*position.x);
-        if(panel!=5.){
-          transformed.z+=tension.z*.005*smoothstep(.025,.18,position.z);
+        if(panel==6.){
+          // A connected ribbon. Interpolate the pinned top and three
+          // independently solved segments, including the edge stitching.
+          int base=position.x<0.?5:8;
+          float row=clamp((.042-position.y)/${tailLength},0.,3.);
+          vec3 d0=contactOffset[base].xyz;
+          vec3 d1=contactOffset[base+1].xyz;
+          vec3 d2=contactOffset[base+2].xyz;
+          vec3 pin=contactOffset[position.x<0.?3:4].xyz*.63;
+          transformed+=row<1.?mix(pin,d0,row):row<2.?mix(d0,d1,row-1.):mix(d1,d2,row-2.);
+        }else if(panel==7.){
+          vec4 shift=contactOffset[position.x<0.?3:4];
+          float freeEdge=smoothstep(.14,.222,abs(position.x));
+          transformed+=shift.xyz*(.24+.76*freeEdge);
+          transformed.y+=.005*shift.w*sin(151.*position.z)*freeEdge;
+          transformed.x+=sign(position.x)*freeEdge*(.0028*sin(111.*position.y+3.*sin(87.*position.z))-.009*shift.w);
+        }else if(panel!=5.){
+          if(panel!=4.)transformed.z+=tension.z*.005*smoothstep(.025,.18,position.z);
           transformed.y+=lift*(.003*tension.z+.009*tension.w*sign(position.x));
+          if(panel==4.){
+            int bag=position.x<-.048?0:position.x<.048?1:2;
+            vec4 shift=contactOffset[bag];
+            float loose=smoothstep(.184,.239,position.z);
+            transformed+=shift.xyz*loose;
+            transformed.z+=.003*shift.w*sin(155.*position.y+position.x*32.)*loose;
+          }else{
+            vec4 pad=contactOffset[position.x<0.?11:12];
+            transformed+=pad.xyz*lift*smoothstep(.014,.1,abs(position.x));
+          }
         }
       }
       `,
@@ -67,6 +89,10 @@ function fabric(shade, state) {
       float cloth=surfaceType==2.?0.:1.;
       float dye=surfaceType==0.||surfaceType==3.?1.:.18;
       diffuseColor.rgb*=1.+cloth*((.36*fleck+.17*patchNoise-.18)*dye+(.43*(nap-.5)+.14*weave)*rangeFade);
+      if(surfaceType==7.||surfaceType==4.){
+        float seam=kitPosition.y*182.+.63*sin(fabricUV.x*95.);
+        diffuseColor.rgb*=.84+.12*sin(seam)+.15*nap;
+      }
       if(surfaceType==1.){
         float fold=kitPosition.y*233.+sin(kitPosition.x*32.+kitPosition.y*41.)+7.*kitPosition.z;
         diffuseColor.rgb*=.89+.21*sin(fold)+.11*sin(fold*2.34);
@@ -86,7 +112,7 @@ function fabric(shade, state) {
 
 // The three meshes share buffers across the whole cast. Only the relative
 // socket transform and the spring values belong to an individual actor.
-export function settleKit(a, dt) {
+export function settleKit(a, dt, world) {
   const k = a.clothing;
   if (!k) return;
   const [head, chest] = a.uniform;
@@ -97,6 +123,7 @@ export function settleKit(a, dt) {
     .invert()
     .multiply(chest.matrixWorld)
     .multiply(k.rest);
+  simulateGear(a, dt, world);
   const m = a.motion;
   const sway = a.dead
     ? 0
@@ -416,8 +443,66 @@ function build() {
   b(dark, 0, 0.051, 0, 0.383, 0.074, 0.266, 0, 0.026);
   b(web, 0, 0.051, 0.136, 0.084, 0.047, 0.02);
   for (const s of [-1, 1]) {
-    b(shell, s * 0.191, 0.022, 0.007, 0.088, 0.154, 0.151, 0, 0.017);
-    b(web, s * 0.194, 0.052, 0.078, 0.083, 0.046, 0.019);
+    panel = 7;
+    // Gathered side pockets wrap into the belt. Leave the upper seam
+    // attached while the lower corners yield to the animated leg.
+    b(band, s * 0.175, 0.012, 0.006, 0.095, 0.148, 0.14, 0, 0.029);
+    b(dark, s * 0.205, 0.029, 0.005, 0.04, 0.057, 0.143, 0, 0.013);
+    b(shell, s * 0.201, 0.049, 0.006, 0.059, 0.069, 0.153, 0, 0.016);
+    b(web, s * 0.221, 0.016, 0.005, 0.018, 0.011, 0.138, 0, 0.004);
+    for (const z of [-0.038, 0.045]) {
+      b(charcoal, s * 0.223, 0.001, z, 0.012, 0.092, 0.019);
+      b(web, s * 0.232, 0.022, z, 0.009, 0.034, 0.027, 0, 0.004);
+      b(dark, s * 0.237, 0.023, z, 0.007, 0.016, 0.017);
+      b(edge, s * 0.228, -0.031, z, 0.003, 0.003, 0.016);
+    }
+    b(dark, s * 0.174, 0.018, -0.062, 0.071, 0.034, 0.014);
+    b(web, s * 0.184, 0.051, 0.08, 0.083, 0.049, 0.021, 0, 0.007);
+  }
+  // A folded woven tail at each hip, batched into the existing belt mesh.
+  panel = 6;
+  for (const side of [-1, 1]) {
+    const pts = [],
+      ids = [],
+      cols = [-0.017, -0.014, -0.012, 0.012, 0.014, 0.017];
+    for (let row = 0; row <= 12; row++) {
+      for (let col = 0; col < cols.length; col++) {
+        const u = cols[col],
+          f = row / 12;
+        pts.push(
+          0.181 * side + u,
+          0.042 - 3 * tailLength * f,
+          0.092 + 0.002 * Math.sin(f * 8) + 0.003 * (1 - (u / 0.017) ** 2),
+        );
+        if (row && col) {
+          const j = row * cols.length + col,
+            k = j - cols.length;
+          ids.push(k - 1, j - 1, j, k - 1, j, k);
+        }
+      }
+    }
+    const ribbon = new T.BufferGeometry();
+    ribbon.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
+    ribbon.setIndex(ids);
+    ribbon.computeVertexNormals();
+    // Give the webbing a back face for a turn past the camera.
+    const inner = ids.slice().reverse();
+    ribbon.setIndex(ids.concat(inner));
+    const face = ribbon.toNonIndexed();
+    const normals = face.attributes.normal;
+    for (let i = ids.length; i < normals.count; i++)
+      normals.setXYZ(i, -normals.getX(i), -normals.getY(i), -normals.getZ(i));
+    part(face, charcoal, 0, 0, 0);
+    for (let i = 0; i < face.attributes.position.count; i++) {
+      const u = Math.abs(face.attributes.position.getX(i) - side * 0.181);
+      if (u > 0.013 && u < 0.016)
+        face.attributes.color.setXYZ(i, 0.17, 0.154, 0.107);
+    }
+    ribbon.dispose();
+    panel = 7;
+    b(charcoal, side * 0.181, 0.045, 0.094, 0.046, 0.029, 0.012, 0, 0.004);
+    b(web, side * 0.181, 0.046, 0.102, 0.036, 0.014, 0.005);
+    panel = 6;
   }
   const belt = finish();
   return { helmet, vest, belt };
@@ -431,6 +516,7 @@ export function uniform(a, slot) {
   });
   const slim = a.variant === "female";
   const state = (a.clothing = {
+    physics: gearState(),
     tension: new T.Vector4(),
     collar: new T.Matrix4(),
     sway: new Spring(14, 8),

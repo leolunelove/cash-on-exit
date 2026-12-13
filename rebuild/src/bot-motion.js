@@ -2,7 +2,18 @@ import { Vector3 as V, Quaternion as Q } from "three";
 import { angleDelta, clamp, damp } from "./math.js";
 import { Spring, smooth } from "./motion.js";
 import { limb, aim } from "./recovery.js";
-import { rotateBoneWorld } from "./character-performance.js";
+// Rotate in parent space so each change only updates its ancestor path.
+// The renderer resolves the whole skeleton once the pose is complete.
+const parentFrame = new Q(),
+  localAxis = new V();
+function turnJoint(bone, axis, angle) {
+  if (Math.abs(angle) < 0.0001) return;
+  bone.parent.getWorldQuaternion(parentFrame).invert();
+  bone.rotateOnWorldAxis(
+    localAxis.copy(axis).applyQuaternion(parentFrame),
+    angle,
+  );
+}
 
 const up = new V(0, 1, 0),
   leg = ["thigh", "calf", "foot"];
@@ -17,7 +28,16 @@ export function startMotion(a) {
   const [width, timing, lead, lean] = styles[a.slot % 4];
   const feet = ["l", "r"].map((side, i) => {
     const bone = a.bones.get("foot_" + side);
+    const thigh = a.bones.get("thigh_" + side),
+      hip = thigh.getWorldPosition(new V());
+    const knee = a.bones.get("calf_" + side).getWorldPosition(new V());
     return {
+      thigh,
+      hip,
+      reach:
+        hip.distanceTo(knee) +
+        knee.distanceTo(bone.getWorldPosition(new V())) -
+        0.009,
       bone,
       side,
       sign: i ? -1 : 1,
@@ -57,6 +77,7 @@ export function startMotion(a) {
     twist: new Spring(12, 10),
     swing: null,
     planted: false,
+    drop: 0,
   };
 }
 
@@ -64,8 +85,9 @@ export function startMotion(a) {
 export function travel(a, dt, world, x, z) {
   const m = a.motion;
   const k = a.stagger ? 21 : 10 / m.timing;
-  m.vx = damp(m.vx, x, k, dt);
-  m.vz = damp(m.vz, z, k, dt);
+  const pivot = 1 - 0.6 * smooth(Math.abs(m.turn), 1.4, 3.8);
+  m.vx = damp(m.vx, x * pivot, k, dt);
+  m.vz = damp(m.vz, z * pivot, k, dt);
   world.move(a.pos, dt * m.vx, dt * m.vz, 0.22);
 }
 export function giveSpace(a, dt, world, delta, distance) {
@@ -104,64 +126,121 @@ export function startle(a, zone, force) {
   m.direction = 0;
 }
 
-// Keep one boot in world space until the other accepts the weight. A turn
-// in place can also trigger a step even when the root hasn't travelled.
+// Turn into the free step, keeping the planted boot in world space.
+// Limit the twist the hips can ask of a loaded knee until the next transfer.
+export function turnBot(a, heading, dt) {
+  const m = a.motion,
+    yaw = a.root.rotation.y,
+    error = angleDelta(yaw, heading);
+  let delta = clamp(error * 6.25, -4.15, 4.15) * dt * (1 - 0.68 * m.flinch);
+  if (m.planted) {
+    for (const f of m.feet) {
+      if (f === m.swing?.foot) continue;
+      const twist = angleDelta(f.yaw, yaw);
+      if (delta * twist > 0)
+        delta =
+          Math.sign(delta) *
+          Math.min(Math.abs(delta), Math.max(0, 1.05 - Math.abs(twist)));
+    }
+  }
+  a.root.rotation.y += delta;
+}
+
+// Probe sole and toe only when planning a step. Pull a blocked target
+// inward along the approach rather than planting through the obstacle.
+function landing(f, to, a, yaw, world) {
+  const x = to.x,
+    z = to.z,
+    ox = 0.102 * Math.sin(yaw),
+    oz = 0.102 * Math.cos(yaw);
+  for (let i = 0; i <= 4; i++) {
+    if (
+      !world.blocked?.(to.x, to.z, 0.06) &&
+      !world.blocked?.(to.x + ox, to.z + oz, 0.055)
+    )
+      break;
+    to.x = x + (a.pos.x - x) * (i + 1) * 0.2;
+    to.z = z + (a.pos.z - z) * (i + 1) * 0.2;
+  }
+  to.y = (world.ground?.(to.x, to.z) ?? a.pos.y) + f.height;
+}
+
 function step(a, m, dt, right, forward, velocity, world, sound) {
   const yaw = a.root.rotation.y;
+  const turn = clamp(angleDelta(yaw, m.facing), -1, 1);
+  const hurry = Math.min(1, Math.abs(turn) + 0.14 * Math.abs(m.turn));
+  const duration =
+    clamp(0.29 - 0.088 * m.speed - 0.131 * hurry, 0.136, 0.29) * m.timing;
+  const heading = yaw + turn * 0.49;
+  const cos = Math.cos(heading),
+    sin = Math.sin(heading);
   let next,
-    largest = 0.078;
+    largest = 0.071;
   for (const f of m.feet) {
-    f.goal
-      .copy(a.pos)
-      .addScaledVector(right, f.sign * m.width)
-      .addScaledVector(forward, f.sign * m.lead * 0.067);
-    f.goal.y += f.height;
+    const x = f.sign * m.width,
+      z = f.sign * m.lead * 0.054;
     if (!m.planted) {
-      f.at.copy(f.goal);
+      f.at.copy(a.pos).addScaledVector(right, x).addScaledVector(forward, z);
+      landing(f, f.at, a, yaw, world);
       f.yaw = yaw;
     }
+    f.goal.set(
+      a.pos.x + x * cos + z * sin,
+      f.at.y,
+      a.pos.z - x * sin + z * cos,
+    );
     const error =
-      f.goal.distanceTo(f.at) + 0.087 * Math.abs(angleDelta(f.yaw, yaw));
+      f.goal.distanceTo(f.at) + 0.114 * Math.abs(angleDelta(f.yaw, heading));
     if (error > largest) {
-      largest = error;
       next = f;
+      largest = error;
     }
   }
   m.planted = true;
   if (!m.swing && next) {
-    const f = next;
-    const duration = clamp(0.315 - m.speed * 0.08, 0.163, 0.318) * m.timing;
-    const to = f.goal.clone().addScaledVector(velocity, duration * 1.19);
-    const other = m.feet[f.sign === 1 ? 1 : 0];
-    const separation = to.clone().sub(other.at);
-    const gap = separation.dot(right) * f.sign;
-    if (gap < 0.114) to.addScaledVector(right, f.sign * (0.114 - gap));
-    if (to.distanceTo(other.at) > 0.595)
-      to.sub(other.at).setLength(0.595).add(other.at);
-    if (world.blocked?.(to.x, to.z, 0.074)) to.copy(f.goal);
-    m.swing = {
-      foot: f,
-      from: f.at.clone(),
-      to,
-      time: 0,
-      duration,
-      fromYaw: f.yaw,
-      lift: clamp(0.027 + f.at.distanceTo(to) * 0.106, 0.036, 0.109),
-    };
+    const f = next,
+      other = m.feet[f.sign === 1 ? 1 : 0];
+    const to = f.goal
+      .clone()
+      .addScaledVector(velocity, duration * (1.25 - 0.64 * hurry));
+    const gap =
+      ((to.x - other.at.x) * cos - (to.z - other.at.z) * sin) * f.sign;
+    if (gap < 0.14) {
+      to.x += cos * f.sign * (0.14 - gap);
+      to.z -= sin * f.sign * (0.14 - gap);
+    }
+    if (to.distanceTo(other.at) > 0.55)
+      to.sub(other.at).setLength(0.55).add(other.at);
+    landing(f, to, a, heading, world);
+    const distance = f.at.distanceTo(to);
+    if (distance > 0.026 || Math.abs(angleDelta(f.yaw, heading)) > 0.26)
+      m.swing = {
+        foot: f,
+        from: f.at.clone(),
+        to,
+        time: 0,
+        duration,
+        fromYaw: f.yaw,
+        toYaw: heading,
+        lift: clamp(0.028 + 0.099 * distance, 0.033, 0.09),
+      };
   }
   let lift = 0;
   const s = m.swing;
   if (s) {
-    const p = Math.min(1, (s.time += dt) / s.duration);
     const f = s.foot,
+      support = m.feet[f.sign === 1 ? 1 : 0];
+    const stretched = support.at.distanceTo(support.goal);
+    s.time += dt * (1 + smooth(stretched, 0.14, 0.32) + 0.42 * hurry);
+    const p = Math.min(1, s.time / s.duration),
       t = smooth(p, 0, 1);
-    lift = Math.sin(p * Math.PI);
+    lift = Math.sin(Math.PI * p);
     f.at.lerpVectors(s.from, s.to, t);
     f.at.y += lift * s.lift;
-    f.yaw = s.fromYaw + t * angleDelta(s.fromYaw, yaw);
+    f.yaw = s.fromYaw + t * angleDelta(s.fromYaw, s.toYaw);
     if (p === 1) {
       m.swing = null;
-      m.settle.v -= 0.39 + 0.39 * m.speed;
+      m.settle.v -= 0.27 + 0.34 * m.speed;
       sound.boot?.(f.at, a.slot, f.sign, m.speed);
     }
   }
@@ -172,6 +251,22 @@ function step(a, m, dt, right, forward, velocity, world, sound) {
     dt,
   );
   return lift;
+}
+
+// Intersect each leg's reach sphere with the vertical line through its
+// hip. Yield at the pelvis before IK straightens the loaded knee. Keep
+// the recovery damped but never smooth past the hard reach limit.
+function fitHips(a, m, dt) {
+  let drop = 0;
+  for (const f of m.feet) {
+    const hip = f.thigh.getWorldPosition(f.hip);
+    const x = hip.x - f.at.x,
+      z = hip.z - f.at.z;
+    const rise = Math.sqrt(Math.max(0, f.reach * f.reach - x * x - z * z));
+    drop = Math.max(drop, hip.y - f.at.y - rise);
+  }
+  m.drop = Math.min(0.18, Math.max(drop, damp(m.drop, 0, 13, dt)));
+  a.visual.position.y -= m.drop;
 }
 
 export function poseBot(a, dt, world, sound, distance, heading, visible) {
@@ -221,34 +316,33 @@ export function poseBot(a, dt, world, sound, distance, heading, visible) {
   a.visual.position.x += m.shift * 0.022;
   a.visual.position.y +=
     dip + 0.011 * lift - guard - 0.015 * m.speed - 0.083 * Math.max(shock, 0);
+  fitHips(a, m, dt);
   const lead = clamp(angleDelta(yaw, heading), -0.6, 0.6);
-  rotateBoneWorld(
+  const contact = a.clothing.physics.lean;
+  turnJoint(
     a.bones.get("spine_01"),
     right,
-    m.lean * (0.43 + 0.61 * m.ready) +
+    contact.dot(forward) * 2.4 +
+      m.lean * (0.43 + 0.61 * m.ready) +
       0.057 * m.stride +
       0.144 * shock -
       0.34 * brace +
       0.012 * m.breath,
   );
-  rotateBoneWorld(
+  turnJoint(
     a.bones.get("spine_02"),
     forward,
-    -0.085 * m.side - 0.042 * m.shift + 0.14 * twist,
+    -contact.dot(right) * 2.4 - 0.085 * m.side - 0.042 * m.shift + 0.14 * twist,
   );
-  rotateBoneWorld(
+  turnJoint(
     a.bones.get("spine_03"),
     up,
     0.37 * lead - 0.096 * m.side + 0.052 * m.lead + 0.075 * twist,
   );
-  rotateBoneWorld(
-    a.neck,
-    right,
-    -0.092 * m.ready + 0.19 * m.flinch + 0.22 * brace,
-  );
+  turnJoint(a.neck, right, -0.092 * m.ready + 0.19 * m.flinch + 0.22 * brace);
   for (const f of m.feet) {
     const shoulder = a.bones.get("clavicle_" + f.side);
-    rotateBoneWorld(
+    turnJoint(
       shoulder,
       forward,
       f.sign *

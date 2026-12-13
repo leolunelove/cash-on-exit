@@ -120,7 +120,7 @@ export function facialPerformance(a, dt) {
 export function lookAtPlayer(a, player, distance, dt) {
   if (!a.head || !a.lookAxis || distance > (a.motion ? 8.4 : 5) || a.dead)
     return;
-  a.root.updateMatrixWorld(true);
+  if (!a.motion) a.root.updateMatrixWorld(true);
   const at = a.head.getWorldPosition(new THREE.Vector3());
   const target = player
     .clone()
@@ -181,7 +181,7 @@ export function lookAtPlayer(a, player, distance, dt) {
       .invert()
       .multiply(orientation),
   );
-  a.head.updateWorldMatrix(false, true);
+  if (!a.motion) a.head.updateWorldMatrix(false, true);
   if (attentive || a.motion || a.kind === "infected")
     fixate(a, target.add(at), attentive ? 0.91 : 0.75);
 }

@@ -1,6 +1,6 @@
 # Cash on Exit
 
-[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 27 · Desktop mouse and keyboard · WebGL 2
+[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 28 · Desktop mouse and keyboard · WebGL 2
 
 Take a private contract, meet the contact and get out alive. Payment clears when you extract.
 
@@ -8,7 +8,7 @@ Take a private contract, meet the contact and get out alive. Payment clears when
 
 **Getting out** — Finish the assignment and look for the van’s red lamps. Open the rear doors if needed, climb all the way in and stop moving. Hold **E** for two seconds to signal the driver. Release E or move to cancel. Clear the doorway and any infected inside the van before trying again. Once both doors lock and the hold completes, payment clears and the driver pulls away.
 
-**Field Build 27** — In Bot Match the four opponents now plant their boots as they turn and sidestep. Listen for footfalls and fabric movement. Their goggles sit on the helmet so you can see them look around, blink and brace at close range. Scarves follow both head and chest, and the gear settles after they move.
+**Field Build 28** — Watch the bots turn in the aisles of Dispatch. They shift their weight onto a planted boot, take shorter steps to pivot and lower their hips when needed. The shoulder webbing, front pouches and hip bags respond to body movement and nearby surfaces. Loose strap ends swing and settle against the legs.
 
 **Contract tips** — At Wick House check the porter’s register for the spare or buzz 3B and risk waking the block. On recovery jobs, detach the chirping fob. Press **T** to ring the abandoned pager once from a distance. Witnesses now need corroboration. Centre the evidence in your headlight beam and hold **E** to record it. Power calls need the matching circuit confirmed on the way out.
 

@@ -810,3 +810,103 @@ test("a close encounter provokes one brace and impacts settle on the correct sid
   }
   system.clear();
 });
+
+test("boots hold fixed through reversals across rigs and frame rates", async () => {
+  const axis = new THREE.Vector3(),
+    actual = new THREE.Vector3();
+  for (const [slot, role] of [
+    "worker",
+    "female",
+    "resident",
+    "contact",
+  ].entries()) {
+    const { bot, player, system, update } = await arenaBot(role, slot);
+    for (const hz of [30, 60, 120]) {
+      const m = bot.motion;
+      let transfer = 0;
+      for (let i = 0; i < hz * 2; i++) {
+        const t = i / hz,
+          angle = t < 0.15 ? 0 : t < 0.98 ? 3.12 : t < 1.58 ? 0.24 : -2.4;
+        const anchors = m.feet.map((f) => f.at.clone());
+        const swinging = m.swing?.foot;
+        player.set(
+          bot.pos.x + 2 * Math.sin(angle),
+          0,
+          bot.pos.z + 2 * Math.cos(angle),
+        );
+        update(true, 1 / hz);
+        if (m.swing?.foot && m.swing.foot !== swinging) transfer++;
+        axis.set(1, 0, 0).applyQuaternion(bot.root.quaternion);
+        const gap = m.feet[0].at.clone().sub(m.feet[1].at).dot(axis);
+        assert.ok(gap > 0, role + " crossed stance " + gap);
+        m.feet.forEach((f, j) => {
+          if (f === m.swing?.foot) return;
+          if (i > 0 && f !== swinging)
+            assert.ok(f.at.distanceTo(anchors[j]) < 1e-6);
+          const err = f.bone.getWorldPosition(actual).distanceTo(f.at);
+          assert.ok(err < 0.001, role + " plant error " + err + " at " + hz);
+          assert.ok(
+            f.thigh.getWorldPosition(actual).distanceTo(f.at) < f.reach + 0.002,
+          );
+          assert.ok(
+            Math.abs(
+              Math.atan2(
+                Math.sin(f.yaw - bot.root.rotation.y),
+                Math.cos(f.yaw - bot.root.rotation.y),
+              ),
+            ) < 1.08,
+          );
+        });
+      }
+      assert.ok(transfer >= 3);
+    }
+    system.clear();
+  }
+});
+
+test("gear compresses against a shelf, stays tethered and releases with the body", async () => {
+  const { bot, system, update } = await arenaBot();
+  const k = bot.clothing.physics;
+  system.world.boxes = [];
+  for (let i = 0; i < 40; i++) update(false);
+  const bag = k.nodes[4],
+    other = k.nodes[3];
+  const free = bag.at.x;
+  assert.ok(other.offset.w > 0, "the opposite leg presses against its pouch");
+  const face = free + bag.radius - 0.018;
+  const shelf = { x: face + 0.1, w: 0.2, z: 0, d: 1, minY: 0, maxY: 1.4 };
+  system.world.boxes.push(shelf);
+  for (let i = 0; i < 12; i++) update(false);
+  assert.ok(bag.at.x + bag.radius < face + 0.001);
+  assert.ok(bag.offset.w > 0.2);
+  assert.ok(other.offset.w < bag.offset.w);
+  for (const n of k.nodes) {
+    assert.ok(n.at.distanceTo(n.rest) <= n.travel + 0.001);
+    if (n.parent >= 0) assert.ok(n.at.distanceTo(k.nodes[n.parent].at) < 0.06);
+  }
+  system.world.boxes.length = 0;
+  for (let i = 0; i < 40; i++) update(false);
+  assert.ok(bag.at.x > free - 0.008);
+  assert.equal(k.near.length, 0);
+  system.clear();
+});
+
+test("distant gear uses a bounded update rate and resets after a teleport", async () => {
+  const { bot, player, system, update } = await arenaBot("female", 1);
+  player.z = 8;
+  update(false);
+  const k = bot.clothing.physics;
+  update(false);
+  assert.ok(k.elapsed > 0);
+  update(false);
+  assert.equal(k.elapsed, 0);
+  bot.pos.set(3, 0, 1);
+  player.copy(bot.pos);
+  player.z += 2;
+  update(false);
+  for (const n of k.nodes) {
+    assert.ok(n.at.distanceTo(n.rest) < 0.115);
+    assert.ok(n.v.length() < 1.71);
+  }
+  system.clear();
+});

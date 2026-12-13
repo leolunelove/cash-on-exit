@@ -31,11 +31,14 @@ export function dress(a) {
       previous(s, r);
       s.uniforms.clothTone = { value: a.outfit?.color ?? new Color() };
       s.uniforms.clothCut = { value: a.outfit?.cut ?? -1 };
+      s.uniforms.clothPressure = {
+        value: a.clothing?.physics.pressure ?? new Vector4(),
+      };
       s.uniforms.fabricMotion = { value: motion };
       s.uniforms.fabricLoad = { value: a.drape.load };
       s.uniforms.fabricUnit = { value: mesh.geometry.userData.unit };
       s.vertexShader =
-        "attribute vec4 drape; uniform int clothCut; uniform vec4 fabricMotion,fabricLoad; uniform float fabricUnit; varying vec3 clothPos; varying vec2 hemShade;\n" +
+        "attribute vec4 drape; uniform int clothCut; uniform vec4 fabricMotion,fabricLoad,clothPressure; uniform float fabricUnit; varying vec3 clothPos; varying vec2 hemShade;\n" +
         s.vertexShader.replace(
           "#include <skinning_vertex>",
           `
@@ -59,6 +62,10 @@ export function dress(a) {
          // Extra ease gathers over a bent knee or a raised elbow.
          float elbow=sleeve*(1.-smoothstep(.04,.16,abs(dropY-.47)));
          float concertina=dropY*159.+sin(drape.x*71.)*1.7+pull*3.+drape.z*36.;
+         float loadPad=side>0.?clothPressure.x:clothPressure.y;
+         float loadBelt=side>0.?clothPressure.z:clothPressure.w;
+         float contact=loadPad*shoulder+loadBelt*hem*smoothstep(.06,.17,abs(drape.x));
+         crease+=contact*(.004*sin(concertina)-.007);
          crease+=.005*elbow*sin(concertina)+.004*knee*drag*sin(concertina*.8);
        }
        crease+=shoulder*pull*.0037*sin(125.*armpit+4.*pull);
