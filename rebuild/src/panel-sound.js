@@ -172,7 +172,7 @@ export class PanelSound {
     this.lastMove = -1;
     this.active = new Map();
   }
-  play(name) {
+  play(name, render = panelPCM) {
     const { ctx, muted, master } = this.sound;
     if (!ctx || ctx.state !== "running" || muted || document.hidden) return;
     let take = 0;
@@ -183,7 +183,7 @@ export class PanelSound {
     }
     const key = name + take;
     if (!this.buffers.has(key))
-      this.buffers.set(key, this.sound.stereo(panelPCM(name, take)));
+      this.buffers.set(key, this.sound.stereo(render(name, take)));
     const source = ctx.createBufferSource(),
       gain = ctx.createGain();
     source.buffer = this.buffers.get(key);

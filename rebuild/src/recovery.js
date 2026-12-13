@@ -10,7 +10,7 @@ const sign = (s) => (s === "l" ? 1 : -1);
 
 // Keep the joint lengths from the animated rig. The pole selects the bend
 // plane, so a pinned wrist can stay still while the shoulder drops.
-function aim(bone, from, to, weight) {
+export function aim(bone, from, to, weight) {
   const q = bone
     .getWorldQuaternion(new Q())
     .premultiply(new Q().setFromUnitVectors(from.normalize(), to.normalize()));
@@ -19,7 +19,7 @@ function aim(bone, from, to, weight) {
     weight,
   );
 }
-function limb(a, side, names, target, pole, weight) {
+export function limb(a, side, names, target, pole, weight) {
   const [upper, lower, end] = names.map((n) => a.bones.get(n + "_" + side));
   const start = upper.getWorldPosition(new V()),
     mid = lower.getWorldPosition(new V()),

@@ -39,7 +39,7 @@ function bags(w, x, z, n, lift = 0) {
       );
   }
 }
-function motel(w, { cabinet }) {
+function motel(w, { cabinet, customScreen = false }) {
   const m = w.library.materials,
     b = w.box.bind(w);
   const glow = lit(w, "#ffbe76", 1.26);
@@ -143,6 +143,8 @@ function motel(w, { cabinet }) {
       if (n !== 104) {
         cabinet(w, s * 2.94, z - 1.917, 1.367, 0.706, 0.65, "#504434", 3);
         b(s * 2.94, 1.06, z - 1.9, 0.83, 0.62, 0.421, dark);
+      }
+      if (n !== 104 && !(n === 103 && customScreen)) {
         b(
           s * 2.88,
           1.065,
@@ -163,7 +165,7 @@ function motel(w, { cabinet }) {
             "#353c39",
           );
       }
-      if (n === 103) {
+      if (n === 103 && !customScreen) {
         const scan = b(
           s * 2.88,
           1.08,

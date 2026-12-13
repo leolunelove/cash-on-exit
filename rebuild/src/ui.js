@@ -304,7 +304,7 @@ export class UI {
     get("location").hidden = false;
     get("location").innerHTML = nav;
     get("meta").innerHTML =
-      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} ${this.page === "start" ? "<span>Field build 23</span>" : ""}`;
+      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} ${this.page === "start" ? "<span>Field build 24</span>" : ""}`;
   }
   show(page, game) {
     const prev = this.page;

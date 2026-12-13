@@ -1591,7 +1591,7 @@ function stopTitle() {
 export async function titleScene(menu) {
   await preload();
   if (menu.page !== "start" || playing || title) return;
-  title = nightWatch(library, scene.environment);
+  title = nightWatch(library, scene.environment, menu.sound.panel);
   resize();
   const active = title;
   prevTitle = 0;
@@ -1615,7 +1615,12 @@ export async function titleScene(menu) {
       menu.clock?.(second);
     }
     const shot = title;
-    const gain = shot.frame(clock, dt, camera.aspect);
+    const gain = shot.frame(
+      clock,
+      dt,
+      camera.aspect,
+      !player.reduced && !menu.launching,
+    );
     const pass = composer.passes[0],
       u = sensor.uniforms;
     pass.scene = shot.stage;
@@ -1627,6 +1632,7 @@ export async function titleScene(menu) {
     u.uGrain.value = 0.029;
     u.uRoom.value.set(0.64, 0);
     u.uExposure.value = gain * 1.31;
+    u.uBalance.value = 0;
     u.uVisor.value =
       u.uHurt.value =
       u.uLamp.value =
