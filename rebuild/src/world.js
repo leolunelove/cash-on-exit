@@ -1,3 +1,4 @@
+import { deskSign } from "./lettering.js";
 import { plans, shell, fitWing } from "./floorplans.js";
 import { fitRearDoor, fitBulkhead } from "./van.js";
 import { polishFloor } from "./practicals.js";
@@ -158,11 +159,14 @@ export class World {
     ctx.font = text.length <= 3 ? "bold 137px monospace" : "600 64px monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    text
-      .split("\n")
-      .forEach((s, i, a) =>
-        ctx.fillText(s, 384, 128 + (i - (a.length - 1) / 2) * 76, 690),
-      );
+    if (text === "PRIVATE CONTRACTS" && typeof Path2D !== "undefined")
+      deskSign(ctx);
+    else
+      text
+        .split("\n")
+        .forEach((s, i, a) =>
+          ctx.fillText(s, 384, 128 + (i - (a.length - 1) / 2) * 76, 690),
+        );
     ctx.fillStyle = "#151410";
     for (let j = 0; j < 125; j++) {
       ctx.globalAlpha = 0.06 + (0.14 * (j % 5)) / 4;
@@ -1385,7 +1389,7 @@ export class World {
     this.radiator(-3.24, -2.3, Math.PI / 2);
     this.chair(0.38, -2.65, -0.16);
     this.box(0, 1.9, -4.38, 1.3, 0.78, 0.03, this.library.materials.timber);
-    this.label("CASH ON EXIT\nPRIVATE CONTRACTS", 0, 2.02, -4.35, 1.18);
+    this.label("PRIVATE CONTRACTS", 0, 2.02, -4.35, 1.18);
     for (const [x, y] of [
       [-0.4, 1.75],
       [-0.03, 1.7],

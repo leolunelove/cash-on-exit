@@ -1,5 +1,6 @@
 import { WEAPONS, JOBS } from "./state.js";
-import title from "./title.svg";
+import title from "./title.svg?raw";
+import { lettering } from "./lettering.js";
 export const money = (n) => Math.round(n).toLocaleString("en-GB") + " CR";
 const escape = (s) =>
   String(s).replace(
@@ -44,8 +45,8 @@ function options(items) {
     "</nav>"
   );
 }
-const heading = (tag, h) =>
-  `<div class="tag">${escape(tag)}</div><h2 id="panel-title">${escape(h)}</h2>`;
+const heading = (tag, h, value = "") =>
+  `<header><h2 id="panel-title" aria-label="${escape(h)}">${lettering(h) ?? escape(h)}</h2><div class="tag">${escape(tag)}<i aria-hidden="true"></i>${value ? `<b>${escape(value)}</b>` : ""}</div></header>`;
 const stats = (items) =>
   "<dl>" +
   items
@@ -53,7 +54,7 @@ const stats = (items) =>
     .join("") +
   "</dl>";
 const back = ["Back", "back"];
-const logo = `<h1 id="panel-title"><img width="285" height="292" alt="Cash on Exit" src="${title}"></h1>`;
+const logo = `<h1 id="panel-title" aria-label="Cash on Exit">${title}</h1>`;
 function pageContent(page, game) {
   const { session: s, profile, offer } = game ?? {};
   const home = ["Return to safehouse", "home"];
@@ -82,7 +83,7 @@ function pageContent(page, game) {
       return (
         heading("Mouse & keyboard", "Controls") +
         stats(keys) +
-        '<p class="note">Mouse look unavailable? Right-drag or turn with ← →. Page Up / Down adjusts height. Home levels the camera.</p>' +
+        '<p class="note">Right-drag or use ← → to look. Page Up / Down tilts the view. Home levels it.</p>' +
         options([back])
       );
     case "pause":
@@ -93,8 +94,11 @@ function pageContent(page, game) {
             : s.mode === "contracts"
               ? s.job.site
               : game.trainingName,
-          "Recording held",
+          "Paused",
         ) +
+        (s.mode === "contracts" && s.phase !== "safehouse"
+          ? `<p class="paused-task">${escape(game.objective().text)}</p>`
+          : "") +
         options([
           ["Resume", "resume"],
           ["Controls", "controls"],
@@ -104,23 +108,24 @@ function pageContent(page, game) {
       );
     case "brief":
       return (
-        heading(offer.type + "  /  " + offer.site, offer.name) +
-        `<p>${escape(offer.brief)}</p>` +
-        stats([["Payment on exit", money(offer.fee)]]) +
+        heading(offer.type, offer.name, money(offer.fee)) +
+        `<div class="site">${escape(offer.site)}</div><p class="brief">${escape(offer.brief)}</p>` +
         options([
           ["Accept & depart", "deploy", WEAPONS[profile.weapon].name],
           ["Accept & stay", "accept", "Prepare kit"],
           [
             "Next contract",
             "next-contract",
-            JOBS.indexOf(offer) + 1 + " / " + JOBS.length,
+            String(JOBS.indexOf(offer) + 1).padStart(2, "0") +
+              " / " +
+              JOBS.length,
           ],
           ["Close", "close"],
         ])
       );
     case "kit":
       return (
-        heading("Balance  /  " + money(profile.cash), "Workbench") +
+        heading("Balance", "Workbench", money(profile.cash)) +
         options(
           Object.values(WEAPONS)
             .filter((w) => w.id !== "marker")
@@ -140,18 +145,17 @@ function pageContent(page, game) {
               ];
             }),
         ) +
-        '<div class="tag">Other modes</div>' +
+        '<div class="group-label">Training</div>' +
         options([...modes, ["Close", "close"]])
       );
     case "dialogue":
       return `<h2 id="panel-title">${escape(game.speaker)}</h2><p class="transcript"><span class="transcript-space" aria-hidden="true">${escape(game.line)}</span><span data-dialogue-copy></span></p><div class="conversation-controls"><span data-dialogue-state>Listening</span><button data-action="talk-next">Read line <kbd>E</kbd></button></div>`;
     case "settled":
       return (
-        heading(s.job.name + " / " + s.job.site, "Extracted") +
+        heading(s.job.name, "Extracted", "+ " + money(s.payout)) +
         stats([
           ["Contract fee", money(s.job.fee)],
           ["Time bonus", money(s.payout - s.job.fee)],
-          ["Payment cleared", "+ " + money(s.payout)],
           ["Time on site", clock(s.time)],
           ["Balance", money(profile.cash)],
         ]) +
@@ -208,6 +212,7 @@ export class UI {
     });
     this.panel.addEventListener("pointermove", (e) => {
       const btn = e.target.closest("button:enabled");
+      if (document.body.hasAttribute("data-intro")) return;
       if (btn && btn !== this.selected && (e.movementX || e.movementY))
         this.select(btn);
     });
@@ -271,18 +276,24 @@ export class UI {
     setText("timecode", clock(seconds));
   }
   footer() {
-    const back = ["controls", "brief", "kit", "pause"].includes(this.page);
+    const back = {
+      controls: "Back",
+      brief: "Close",
+      kit: "Close",
+      pause: "Resume",
+    }[this.page];
     const nav =
       this.page === "loading"
         ? ""
-        : `<kbd>↑</kbd><kbd>↓</kbd> Select <kbd>Enter</kbd> Confirm ${back ? "<kbd>Esc</kbd> Back" : ""}`;
+        : `<kbd>↑</kbd><kbd>↓</kbd> Select <kbd>Enter</kbd> Confirm ${back ? "<kbd>Esc</kbd> " + back : ""}`;
     get("location").hidden = false;
     get("location").innerHTML = nav;
     get("meta").innerHTML =
-      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 21</span>`;
+      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} ${this.page === "start" ? "<span>Field build 22</span>" : ""}`;
   }
   show(page, game) {
     const prev = this.page;
+    const previousAction = this.selected?.dataset.action;
     this.page = page;
     this.onPage?.(page);
     this.modal = !["brief", "kit", "dialogue"].includes(page);
@@ -305,7 +316,13 @@ export class UI {
     this.select(
       this.buttons.find(
         (b) =>
-          (page === "start" && b.dataset.action === prev) ||
+          (prev === "controls" &&
+            (page === "start" || page === "pause") &&
+            b.dataset.action === "controls") ||
+          (prev === "brief" &&
+            page === "brief" &&
+            previousAction === "next-contract" &&
+            b.dataset.action === "next-contract") ||
           (page === "kit" && prev === "kit" && b.dataset.action === "close"),
       ) || this.buttons[0],
       true,
@@ -356,7 +373,10 @@ export class UI {
     get(id).innerHTML = html;
   }
   update(dt, game) {
-    if (this.open) return;
+    if (this.open) {
+      if (!this.modal) this.clock(game.recordTime);
+      return;
+    }
     if (this.toastTime > 0 && (this.toastTime -= dt) <= 0)
       get("toast").classList.remove("show");
     const s = game.session,
