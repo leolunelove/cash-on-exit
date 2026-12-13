@@ -193,7 +193,37 @@ export function approach(w, id) {
   }
   w.floor(0, 4.7, 11, 9.4, "damagedFloor");
   const back = id === "clinic" || id === "market" ? 2.3 : s.height;
-  w.box(0, back / 2, 9.4, s.width * 2, back, 0.2, m[s.wall], true);
+  // The van noses into a covered lane under the building. The side
+  // returns keep pedestrians out of the vehicle-only part of the lane.
+  for (const side of [-1, 1]) {
+    const edge = s.park + side * 1.31;
+    const end = side * s.width;
+    w.box(
+      (edge + end) / 2,
+      back / 2,
+      9.4,
+      Math.abs(end - edge),
+      back,
+      0.2,
+      m[s.wall],
+      true,
+    );
+    w.box(edge, 1.3, 11.6, 0.09, 2.6, 4.6, m.concrete, true);
+  }
+  if (back > 2.6)
+    w.box(
+      s.park,
+      (back + 2.6) / 2,
+      9.4,
+      2.62,
+      back - 2.6,
+      0.2,
+      m[s.wall],
+      true,
+    );
+  w.box(s.park, 2.6, 11.6, 2.7, 0.13, 4.6, m.concrete);
+  w.box(s.park, -0.063, 11.6, 2.7, 0.12, 4.6, m.concrete);
+  w.box(s.park, 1.28, 13.9, 2.7, 2.6, 0.19, ink, true);
   for (const side of [-1, 1]) {
     // The enclosing walls meet the outside of the existing playable rooms.
     w.box(
@@ -253,7 +283,7 @@ export function approach(w, id) {
   if (id === "flat" || id === "wash") {
     for (const x of [-2.13, 0.15, 2.44])
       for (const y of [1.91, 4.96, 7.84])
-        if (y < s.height + 0.25)
+        if (y < s.height + 0.25 && (y > 3 || Math.abs(x - s.park) > 2.1))
           w.window(x, y, 9.26, 1.44, 1.45, Math.PI, false);
     w.cable(
       [

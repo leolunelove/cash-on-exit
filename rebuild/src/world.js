@@ -46,6 +46,12 @@ export class World {
     this.linens?.clear();
     this.paperMaterial = null;
     this.machine = null;
+    this.cargo =
+      this.cabin =
+      this.tailLights =
+      this.parcel =
+      this.vehicle =
+        null;
     this.siteId = this.street = this.streetLamp = this.rain = null;
     for (const light of [...this.lights, ...this.daylights]) light.dispose();
     this.lightOrigin = null;
@@ -268,55 +274,105 @@ export class World {
     const angle = pivot.rotation.y,
       leaf = new THREE.Group();
     pivot.add(leaf);
-    this.box(
-      width / 2,
-      1.22,
-      0,
-      width,
-      2.44,
-      0.075,
-      this.mat(paint, 0.64, 0.12),
-      false,
-      leaf,
-    );
-    this.box(
-      width / 2,
-      1.2,
-      0.044,
-      width - 0.13,
-      2.1,
-      0.018,
-      this.mat(paint, 0.7, 0.05),
-      false,
-      leaf,
-    );
-    // Separate cargo door stamping and edge seals. The rear doors
-    // share a hinge origin with the collision panel, including the pair.
-    if (id === "van") {
+    if (id !== "van") {
+      this.box(
+        width / 2,
+        1.22,
+        0,
+        width,
+        2.44,
+        0.075,
+        this.mat(paint, 0.64, 0.12),
+        false,
+        leaf,
+      );
+      this.box(
+        width / 2,
+        1.2,
+        0.044,
+        width - 0.13,
+        2.1,
+        0.018,
+        this.mat(paint, 0.7, 0.05),
+        false,
+        leaf,
+      );
+    } else {
+      // A stamped steel frame around real tinted panes. Keep the latch,
+      // glass and weather strips in the same moving local frame.
       leaf.scale.y = 0.915;
-      for (const side of [-1, 1]) {
+      const steel = this.mat(paint, 0.64, 0.12);
+      const seal = this.mat("#1c2221", 0.86);
+      this.box(width / 2, 0.66, 0, width, 1.32, 0.091, steel, false, leaf);
+      this.box(width / 2, 2.28, 0, width, 0.32, 0.091, steel, false, leaf);
+      for (const sign of [-1, 1]) {
         this.box(
-          width / 2,
+          width / 2 + sign * (width / 2 - 0.059),
           1.72,
-          side * 0.069,
-          width - 0.22,
-          0.797,
-          0.034,
-          "#525954",
+          0,
+          0.118,
+          0.8,
+          0.091,
+          steel,
+          false,
+          leaf,
+        );
+        this.box(
+          width / 2 + sign * (width / 2 - 0.126),
+          1.72,
+          0,
+          0.033,
+          0.8,
+          0.107,
+          seal,
           false,
           leaf,
         );
         this.box(
           width / 2,
-          1.72,
-          side * 0.088,
-          width - 0.264,
-          0.75,
+          1.72 + sign * 0.39,
+          0,
+          width - 0.23,
+          0.035,
+          0.107,
+          seal,
+          false,
+          leaf,
+        );
+      }
+      const tint = this.own(
+        new THREE.MeshStandardMaterial({
+          color: "#263436",
+          roughness: 0.28,
+          transparent: true,
+          opacity: 0.43,
+          depthWrite: false,
+        }),
+      );
+      this.box(
+        width / 2,
+        1.72,
+        0,
+        width - 0.244,
+        0.76,
+        0.013,
+        tint,
+        false,
+        leaf,
+      ).castShadow = false;
+      for (let i = 0; i < 6; i++)
+        this.box(
+          width / 2,
+          1.434 + i * 0.102,
+          0,
+          width - 0.25,
+          0.0035,
           0.014,
-          "#282e30",
+          seal,
           false,
           leaf,
         );
+      for (const side of [-1, 1]) {
         for (let i = 0; i < 3; i++)
           this.box(
             width / 2,
@@ -566,7 +622,9 @@ export class World {
       c = Math.cos(door.base),
       s = Math.sin(door.base),
       side = dx * s + dz * c;
-    door.target = door.base + (side >= 0 ? 1 : -1) * 1.47;
+    // Rear leaves can only fold out, including when boarding from the street.
+    const out = door.id === "van" ? Math.cos(door.base) : Math.sign(side) || 1;
+    door.target = door.base + out * 1.47;
     door.open = true;
   }
   // Project the impulse onto the direction of travel at the contact point.
@@ -626,7 +684,7 @@ export class World {
       const drag = Math.exp(-3.55 * dt);
       const next = d.free
         ? d.angle + (d.velocity * (1 - drag)) / 3.55
-        : damp(d.angle, d.target, 5, dt);
+        : damp(d.angle, d.target, d.latchTime > 0.156 ? 1.15 : 5, dt);
       d.velocity *= drag;
       const steps = Math.max(1, Math.ceil(Math.abs(next - d.angle) / 0.06));
       const increment = (next - d.angle) / steps;
@@ -1199,6 +1257,24 @@ export class World {
         g,
       );
     this.box(0, 0.025, -0.21, 0.2, 0.04, 0.03, "#1c2420", false, g);
+    if (id !== "kit") {
+      // Bail and evidence seal on the case that travels back to the van.
+      for (const sign of [-1, 1])
+        this.box(
+          0.077 * sign,
+          0.153,
+          0,
+          0.016,
+          0.048,
+          0.022,
+          "#666961",
+          false,
+          g,
+        );
+      this.box(0, 0.177, 0, 0.17, 0.024, 0.026, "#131617", false, g);
+      this.box(0.148, 0.123, 0, 0.045, 0.005, 0.32, "#a64b21", false, g);
+      this.box(0.148, 0.024, -0.18, 0.045, 0.193, 0.006, "#a64b21", false, g);
+    }
     const item = {
       id,
       group: g,
@@ -1452,7 +1528,30 @@ export class World {
     kit.pos.y = 1.08;
     this.doorway(-1.12, 5.85, "z", 2.24, "van", "#52635b");
     this.label("CASH ON EXIT\nPRIVATE HIRE", 0, 1.7, 9.24, 1.6, Math.PI);
-    this.light(0, 2.18, 8, "#ffe6bc", 7);
+    this.cabin = this.light(0, 2.18, 8, "#ffe6bc", 7);
+    this.cargo = this.doors.filter((d) => d.id === "van");
+    this.tailLights = this.own(
+      new THREE.MeshStandardMaterial({
+        color: "#80231a",
+        emissive: "#ff3e19",
+        emissiveIntensity: 0,
+      }),
+    );
+    this.box(0, 2.252, 5.772, 0.418, 0.046, 0.044, this.tailLights);
+    for (const side of [-1, 1]) {
+      this.box(side * 0.86, 2.207, 6.22, 0.23, 0.043, 0.064, this.tailLights);
+      this.box(side * 1.043, 1.71, 7.67, 0.025, 0.274, 0.37, "#272b28");
+      for (let i = 0; i < 6; i++)
+        this.box(
+          side * 1.026,
+          1.672 + i * 0.023,
+          7.67,
+          0.013,
+          0.01,
+          0.24,
+          "#4c5550",
+        );
+    }
     for (const side of [-1, 1]) {
       for (let i = 0; i < 3; i++) {
         const x = 1.06 * side,
@@ -1488,7 +1587,7 @@ export class World {
       const x = side * 1.214;
       this.box(x, 1.08, 5.801, 0.152, 2.18, 0.134, "#858681");
       for (const [i, paint] of [
-        "#7e221b",
+        this.tailLights,
         "#d9c2a1",
         "#95511f",
         "#751d14",
@@ -1510,7 +1609,12 @@ export class World {
         ).rotation.z = Math.PI / 2;
       }
     }
-    for (const o of this.root.children.slice(start)) o.position.x += dx;
+    for (const o of this.root.children.slice(start)) {
+      o.position.x += dx;
+      o.userData.vehicle = true;
+      if (o.userData.furnishing)
+        for (const child of o.children) child.userData.vehicle = true;
+    }
     for (const b of this.boxes.slice(solids)) b.x += dx;
     for (const d of this.doors) if (d.id === "van") d.x += dx;
     kit.pos.x += dx;
@@ -1526,8 +1630,10 @@ export class World {
       this.library.materials.timber,
       true,
     );
-    this.case(x, z, job.item);
+    this.parcel = this.case(x, z, job.item);
+    this.parcel.pos.y = this.parcel.group.position.y + 0.177;
     finishRoom(this);
+    this.vehicle = this.root.children.filter((o) => o.userData.vehicle);
     return { spawn: new THREE.Vector3(dx, 0, 7), yaw: -1.05, pitch: -0.28 };
   }
   arena(kind) {

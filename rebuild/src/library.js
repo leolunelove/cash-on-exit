@@ -14,8 +14,8 @@ export class Library {
     this.decals = {};
   }
   ready() {
-    // 1 operator, 7 models, 6 variants, motion info, 10 materials, 9 props, 3 decals.
-    this.progress(++this.loaded / 37);
+    // 1 operator, 7 models, 1 portrait atlas, 6 variants, motion info, 10 materials, 9 props, 3 decals.
+    this.progress(++this.loaded / 38);
   }
   async load() {
     const names = [
@@ -63,6 +63,13 @@ export class Library {
     );
     this.infected = {};
     const textureLoader = new THREE.TextureLoader();
+    this.portraits = await textureLoader.loadAsync(
+      new URL("assets/people/portraits.webp", document.baseURI).href,
+    );
+    this.portraits.colorSpace = THREE.SRGBColorSpace;
+    this.portraits.flipY = false;
+    this.portraits.anisotropy = 4;
+    this.ready();
     await Promise.all(
       ["resident", "worker", "female"].map(async (role) => {
         this.infected[role] = {};

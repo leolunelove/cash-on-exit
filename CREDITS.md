@@ -104,3 +104,9 @@ New in-engine artwork includes original coastal prints, screen static, ward divi
 ## Field Build 16
 
 The five street approaches, lettering, van details, spectacles, rain and exterior lighting were built for Cash on Exit using the existing credited material library. The portrait shading, garment masks and performance layers adapt the credited character rigs. The extended sleeves, finger poses and hand contact adaptations use DJMaesen’s credited operator model. No new third-party models, textures or audio files were added.
+
+## Field Build 17
+
+The nine fictional adult portraits in `public/people/portraits.webp` were generated for this project using OpenAI’s built-in image generation tool. The portrait textures are fitted to skin in the neutral pose. The character geometry is derived from the four MIT-licensed Rocketbox bases credited above. The new runtime reshapes the head, hair and torso, adds curved surface detail, transfers skeletal weights and facial expressions, and fits workwear to each contact. These characters retain the underlying rigs and are not new photogrammetry scans.
+
+The moving van, door glazing, return sequence, case animation and sound cues were created for this game.

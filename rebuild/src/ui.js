@@ -24,7 +24,7 @@ const keys = [
   ["Sprint / Quiet", "Shift / Ctrl"],
   ["Lean", "Q / C"],
   ["Use / Talk / Pick up", "E"],
-  ["Extract / Rebuild", "Hold E"],
+  ["Leave in van / Rebuild", "Hold E"],
   ["Throw / Set down", "G / X"],
   ["Aim / Fire", "RMB / LMB"],
   ["Reload / Holster", "R / B"],
@@ -147,9 +147,11 @@ function pageContent(page, game) {
       return `<h2 id="panel-title">${escape(game.speaker)}</h2><p class="transcript"><span class="transcript-space" aria-hidden="true">${escape(game.line)}</span><span data-dialogue-copy></span></p><div class="conversation-controls"><span data-dialogue-state>Listening</span><button data-action="talk-next">Read line <kbd>E</kbd></button></div>`;
     case "settled":
       return (
-        heading(s.job.name, "Extracted") +
+        heading(s.job.name + " / " + s.job.site, "Extracted") +
         stats([
-          ["Payment", "+ " + money(s.payout)],
+          ["Contract fee", money(s.job.fee)],
+          ["Time bonus", money(s.payout - s.job.fee)],
+          ["Payment cleared", "+ " + money(s.payout)],
           ["Time on site", clock(s.time)],
           ["Balance", money(profile.cash)],
         ]) +
@@ -273,7 +275,7 @@ export class UI {
     get("location").hidden = false;
     get("location").innerHTML = nav;
     get("meta").innerHTML =
-      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 16</span>`;
+      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 17</span>`;
   }
   show(page, game) {
     const prev = this.page;
@@ -368,7 +370,7 @@ export class UI {
       this.recall = 5;
     }
     this.recall = Math.max(0, (this.recall ?? 0) - dt);
-    const quiet = inside && !this.recall && !s.extraction;
+    const quiet = inside && !this.recall && !s.complete;
     get("hud").classList.toggle("quiet", quiet);
     get("vitals").classList.toggle("essential", s.hp < 65);
     get("ammo").classList.toggle(
@@ -415,11 +417,13 @@ export class UI {
       "ammo",
       held
         ? `<strong>${{ bottle: "Glass bottle", can: "Empty tin", nut: "Steel fitting" }[held.kind]}</strong><small>LMB / G  Throw  ·  X  Set down</small>`
-        : game.weapon.drawn
-          ? `<small>${escape(mag.weapon.name)}</small><strong class="${mag.ammo === 0 ? "critical" : ""}">${String(mag.ammo).padStart(2, "0")} <span>/ ${mag.reserve}</span></strong>${mag.plan ? `<small>${mag.plan.shell ? mag.plan.inserted + " / " + mag.plan.count + " shells" : "Reloading"}</small>` : mag.ammo < 3 ? "<small>R  Reload</small>" : ""}`
-          : s.ready
-            ? "<small>B  Draw</small>"
-            : "",
+        : s.extraction > 0
+          ? ""
+          : game.weapon.drawn
+            ? `<small>${escape(mag.weapon.name)}</small><strong class="${mag.ammo === 0 ? "critical" : ""}">${String(mag.ammo).padStart(2, "0")} <span>/ ${mag.reserve}</span></strong>${mag.plan ? `<small>${mag.plan.shell ? mag.plan.inserted + " / " + mag.plan.count + " shells" : "Reloading"}</small>` : mag.ammo < 3 ? "<small>R  Reload</small>" : ""}`
+            : s.ready
+              ? "<small>B  Draw</small>"
+              : "",
     );
   }
 }

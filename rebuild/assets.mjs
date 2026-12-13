@@ -61,3 +61,5 @@ for (const file of [
   "textures/beretta_metallicRoughness.jpg",
 ])
   assets[`operator/${file}`] = `rig/pistol/${file}`;
+
+assets["people/portraits.webp"] = "people/portraits.webp";

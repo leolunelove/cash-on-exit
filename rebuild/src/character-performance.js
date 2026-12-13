@@ -68,7 +68,7 @@ export function facialPerformance(a, dt) {
       ? 0.13
       : a.kind === "infected"
         ? 0.22 + vocal * 0.34 + 0.061 * Math.sin(a.phase * 2)
-        : talking * syllable * (phoneme === 0 ? 0.12 : 0.36),
+        : talking * syllable * (phoneme === 0 ? 0.11 : 0.278),
     mouth_close: talking && phoneme === 0 ? syllable * 0.31 : 0,
     mouth_funnel: talking && phoneme === 4 ? syllable * 0.26 : 0,
     mouth_pucker: talking && phoneme === 4 ? syllable * 0.18 : 0,
@@ -130,8 +130,16 @@ export function lookAtPlayer(a, player, distance, dt) {
     dt,
   );
   const attentive = a.kind === "contact" || a.kind === "civilian";
+  const emphasis =
+    {
+      caretaker: 0.042,
+      manager: 0.061,
+      attendant: 0.035,
+      nurse: 0.052,
+      auditor: 0.026,
+    }[a.identity] ?? 0.049;
   const nod = attentive
-    ? (a.speech?.accent ?? 0) * 0.049 - 0.14 * Math.abs(glance)
+    ? (a.speech?.accent ?? 0) * emphasis - 0.14 * Math.abs(glance)
     : 0;
   const heading = a.root.rotation.y + a.lookYaw;
   const desired = new THREE.Vector3(

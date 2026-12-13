@@ -270,17 +270,21 @@ export class Weapon {
     this.sound.gear?.("fabric");
     return true;
   }
-  advanceGesture(dt) {
+  advanceGesture(dt, poseCamera) {
     const a = this.reach;
     if (!a) return;
     a.time += dt;
+    poseCamera?.(a);
     if (!a.committed && a.time >= a.contact) {
       a.committed = true;
-      a.onContact?.();
+      a.onContact?.(a);
     }
     if (a.kind === "case" && a.committed && this.drawn && a.time >= 0.86)
       this.clearCase();
-    if (a.time >= a.end) this.reach = null;
+    if (a.time >= a.end) {
+      if (a.parcel) a.parcel.visible = false;
+      this.reach = null;
+    }
   }
   update(dt, opts = {}) {
     const {
@@ -601,12 +605,13 @@ export class Weapon {
       // The fingers follow the moving edge only while they have purchase.
       // Preserve the release in camera space, even if the hinge swings past us.
       const kit = a.kind === "case";
-      const free = kit ? 0.536 : a.hold;
+      const free = kit ? 0.49 : a.kind === "door" ? a.contact + 0.042 : a.hold;
       if (t <= free || !a.release) a.release = goal.clone();
       else goal.copy(a.release);
-      goal.clampLength(0, kit ? 0.625 : 0.64);
+      goal.clampLength(0, 0.648);
       goal.x = clamp(goal.x, -0.47, 0.43);
-      if (kit) goal.add(v(-0.024, 0.006, 0.022));
+      if (kit) goal.add(v(-0.02, 0.006, 0.022));
+      if (a.kind === "collect") goal.add(v(-0.01, 0.027, 0.02));
       if (a.kind === "door") goal.add(v(-0.014, -0.002, 0.041));
       const returning = t > a.hold;
       const arc = Math.sin(engage * Math.PI);
@@ -643,6 +648,16 @@ export class Weapon {
         (-0.28 + goal.x * 0.41) * angle,
         (-0.44 + 0.05 * a.bias) * angle - 0.24 * turn,
       );
+      if (take && a.parcel) {
+        // Keep the same mesh under the closed glove until it drops out of view.
+        const lift = smooth(t, a.contact, a.hold + 0.09),
+          stow = smooth(t, a.hold + 0.04, a.end);
+        left.position
+          .copy(goal)
+          .lerp(v(-0.13, -0.09, -0.45), lift)
+          .lerp(v(-0.19, -0.68, -0.21), stow);
+        left.rotation.set(-0.59 - 0.22 * lift, -0.26, -0.43 + 0.21 * stow);
+      }
       if (wipe) {
         left.position.set(
           -0.27 + 0.56 * slide,
@@ -662,20 +677,33 @@ export class Weapon {
               free,
               free + 0.103,
             );
+      if (a.parcel) grip = 0.91;
       right.position.lerp(v(0.24, -0.41, -0.23), reach);
       if (a.kind === "case" && this.caseProp && this.drawn) {
         const grab = smooth(t, 0.425, 0.672),
           pull = smooth(t, 0.705, 0.86);
         const carrier = this.caseProp;
         carrier.visible = t > a.contact + 0.046;
-        carrier.position.set(0, 0.115 + 0.108 * pull, -0.23 * pull);
+        carrier.position.set(0, 0.115 + 0.108 * pull, -0.15 * pull);
         carrier.rotation.x = 0.32 * pull;
-        const contact = at(carrier).add(v(0.037, 0.018, 0.03));
+        // Carry the same prop all the way out of the frame. The grip
+        // offset remains in the prop's own coordinates under either wrist.
+        const offset = v(0.02, 0.012, -0.033);
+        const contact = this.hands.worldToLocal(
+          carrier.localToWorld(offset.clone()),
+        );
         const curl = Math.sin(grab * Math.PI);
         right.position
-          .lerp(contact.clampLength(0, 0.636), grab)
+          .lerp(contact.clampLength(0, 0.646), grab)
           .add(v(0.049 * curl, 0.097 * curl, 0))
-          .lerp(v(0.19, -0.43, -0.3), pull * 0.77);
+          .lerp(v(0.19, -0.43, -0.3), pull);
+        if (pull > 0) {
+          const gripWorld = this.hands.localToWorld(right.position.clone());
+          const localGrip = carrier.parent.worldToLocal(gripWorld);
+          carrier.position.copy(
+            localGrip.sub(offset.applyQuaternion(carrier.quaternion)),
+          );
+        }
         right.rotation.set(
           -0.48 * grab + 0.21 * pull,
           -0.39 * grab,
@@ -685,6 +713,16 @@ export class Weapon {
     }
     this.photoHands.pose(this.palms);
     this.photoHands.fingerGrip("l", grip);
+    if (a?.parcel) {
+      const object = a.parcel;
+      const lift = smooth(a.time, a.contact, a.hold + 0.09);
+      object.rotation.y = this.camera.rotation.y * lift;
+      object.rotation.z = 0.084 * Math.sin(lift * Math.PI);
+      const anchor = this.photoHands.limbs[0].anchor.getWorldPosition(v());
+      object.position
+        .copy(anchor)
+        .sub(v(-0.01, 0.203, 0.02).applyQuaternion(object.quaternion));
+    }
     const press = envelope(this.shotAge, -0.014, 0.015, 0.047, 0.12);
     if (!pistol && !marker) {
       const release = this.recover

@@ -35,11 +35,25 @@ export function characterSurface(a) {
       }
       geo.setAttribute("neutral", attr);
     }
+    const mapped = skin && a.portraits && geo.hasAttribute("portraitUV");
     mat.customProgramCacheKey = () =>
-      healthy ? "portrait" : skin ? "sick-skin" : "sick-cloth";
+      (mapped ? "atlas-" : "") +
+      (healthy ? "portrait" : skin ? "sick-skin" : "sick-cloth");
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.strain = { value: (a.id * 1.173) % 7 };
       shader.uniforms.whiskers = { value: a.beard ?? 0 };
+      if (mapped) {
+        shader.uniforms.portraits = { value: a.portraits };
+        shader.vertexShader =
+          "attribute vec3 portraitUV; varying vec3 vSkin;\n" +
+          shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\nvSkin=portraitUV;",
+          );
+        shader.fragmentShader =
+          "varying vec3 vSkin; uniform sampler2D portraits;\n" +
+          shader.fragmentShader;
+      }
       shader.vertexShader =
         "attribute vec3 neutral; varying vec3 vRest;\n" +
         shader.vertexShader.replace(
@@ -52,6 +66,7 @@ export function characterSurface(a) {
           .replace(
             "#include <map_fragment>",
             "#include <map_fragment>\n" +
+              (mapped ? atlasSkin : "") +
               (healthy ? portrait : skin ? face : cloth),
           )
           .replace(
@@ -78,6 +93,10 @@ float patchNoise(vec2 p){
  vec2 d=floor(p), f=fract(p); f=f*f*(3.-2.*f);
  return mix(mix(fleck(d),fleck(d+vec2(1,0)),f.x),mix(fleck(d+vec2(0,1)),fleck(d+1.),f.x),f.y);
 }
+`;
+const atlasSkin = `
+vec3 reference=texture2D(portraits,vSkin.xy).rgb;
+diffuseColor.rgb=mix(diffuseColor.rgb,reference,clamp(vSkin.z,0.,1.)*.956);
 `;
 const shared = `
 vec3 rp=vRest;
@@ -144,6 +163,7 @@ float pore=patchNoise(skinUV*470.);
 float skinRough=mix(.63+.21*(fine-.5),.19,eye);
 vec3 skinTone=diffuseColor.rgb;
 skinTone*=mix(vec3(1.),vec3(.79,.63,.61),orbit*(1.-eye));
+skinTone*=1.-eye*.37;
 skinTone*=mix(vec3(1.),vec3(1.12,.88,.82),flush*.63+lip*.55);
 skinTone*=(.88+.12*coarse+.075*pore+.06*fine);
 skinTone*=mix(vec3(1.),vec3(.35,.39,.43),whiskers*whiskerMask*(.54+pore*.59));

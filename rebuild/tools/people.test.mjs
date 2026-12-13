@@ -1,3 +1,4 @@
+import { selectCharacterDetail } from "../src/cast.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -477,4 +478,58 @@ test("the contact wardrobe leaves the skin atlas alone and spectacles remain att
     system.update(1 / 60, new THREE.Vector3(0.44, 0, 1.4));
   assert.ok(eye.quaternion.angleTo(start) < 0.25);
   system.clear();
+});
+
+test("the five fitted contacts have distinct faces, working skin weights and preserved speech shapes", async () => {
+  const ids = new Set(),
+    meshes = new Set();
+  for (const [site, role] of Object.entries({
+    flat: "worker",
+    market: "contact",
+    wash: "resident",
+    clinic: "female",
+    press: "contact",
+  })) {
+    const { system } = await actor(role);
+    system.world.siteId = site;
+    const contact = system.add("contact", new THREE.Vector3(), "", role);
+    ids.add(contact.identity);
+    let face;
+    contact.visual.traverse((m) => {
+      if (m.material?.name === "Face") face = m;
+    });
+    const g = face.geometry,
+      a = g.attributes;
+    meshes.add(g);
+    assert.ok(g.morphAttributes.position.length > 5);
+    assert.equal(a.portraitUV.count, a.position.count);
+    assert.equal(g.morphAttributes.position[0].count, a.position.count);
+    let mapped = 0;
+    for (let i = 0; i < a.position.count; i++) {
+      const weight = new THREE.Vector4().fromBufferAttribute(a.skinWeight, i);
+      const norm = new THREE.Vector3()
+        .fromBufferAttribute(a.normal, i)
+        .length();
+      assert.ok(Math.abs(weight.x + weight.y + weight.z + weight.w - 1) < 0.01);
+      assert.ok(norm > 0.8 && norm < 1.2);
+      if (a.portraitUV.getZ(i) > 0.5) mapped++;
+    }
+    assert.ok(mapped > 150);
+    selectCharacterDetail(contact, 16);
+    assert.equal(face.geometry.index.count * 4, g.index.count);
+    assert.equal(
+      face.geometry.attributes.portraitUV.array.buffer,
+      g.attributes.portraitUV.array.buffer,
+    );
+    assert.equal(
+      face.geometry.attributes.position.count,
+      face.geometry.morphAttributes.position[0].count,
+    );
+    selectCharacterDetail(contact, 10);
+    assert.notEqual(face.geometry, g);
+    selectCharacterDetail(contact, 4);
+    assert.equal(face.geometry, g);
+  }
+  assert.equal(ids.size, 5);
+  assert.equal(meshes.size, 5);
 });

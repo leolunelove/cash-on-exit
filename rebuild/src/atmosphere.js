@@ -10,6 +10,7 @@ export class RoomTone {
   }
   reset() {
     this.indoor = false;
+    this.returnAge = 0;
     this.clock = 0;
     this.next = 1.85;
     this.turn = 0;
@@ -74,6 +75,21 @@ export class RoomTone {
       this.effort = Math.max(0, this.effort - dt * 0.64);
     }
     this.clock += dt;
+    // A single sound at the front of the building after collection.
+    // It stays in that room and obeys exactly the same occlusion as footsteps.
+    if (session.complete) {
+      this.returnAge += dt;
+      if (
+        this.returnAge >= 1.2 &&
+        this.returnAge - dt < 1.2 &&
+        indoor &&
+        !pursuit &&
+        quiet
+      ) {
+        const origin = new T.Vector3(0, 1.34, -0.82);
+        sound.unease(origin, !world.sightClear(player.pos, origin), "settling");
+      }
+    }
     if (zone !== "van") {
       const still = player.speed < 0.18;
       this.next -= dt * (still ? 1 : player.speed > 2.3 ? 0.48 : 0.86);
@@ -212,6 +228,15 @@ export class RoomTone {
         : 0.033 * Math.sin(this.clock * 0.81 + 4.2 * i);
       const gain =
         (bunker ? 0.84 : 0.73) *
+        (player.reduced
+          ? 1
+          : 1 -
+            0.32 *
+              smooth(
+                this.returnAge,
+                1.2 + 0.18 * (i % 4),
+                2.1 + 0.18 * (i % 4),
+              )) *
         (1 + drift) *
         (lamp === this.lamp ? 1 - 0.76 * drop : 1);
       lamp.intensity = lamp.powerLevel * gain;

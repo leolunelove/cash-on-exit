@@ -1,10 +1,12 @@
 # Cash on Exit
 
-[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 16 · Desktop mouse and keyboard · WebGL 2
+[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 17 · Desktop mouse and keyboard · WebGL 2
 
 Take a private contract, meet the contact and get out alive. Payment clears when you extract.
 
-Field Build 16 gives each contract a different arrival. The van parks under balconies at Wick House, opposite the shutters at Northway, in the rain at Rinse, in the St Anne ambulance bay or outside the Rowe Print loading gate. The contacts have new facial shading, eye movements and gestures. Watch the glove turn the handle as the door swings away.
+**Getting out** — Bring the recovered case back through the building and look for the van’s red lamps. Open the rear doors if needed, climb all the way in and stop moving. Hold **E** for two seconds to signal the driver. Release E or move to cancel. Clear the doorway and any infected inside the van before trying again. Once both doors lock and the hold completes, payment clears and the driver pulls away.
+
+Field Build 17 introduces five contacts. Marlon waits under the balconies at Wick House, Evan outside Northway Market, Idris in the rain at Rinse, Nina by the ambulance bay at St Anne and Arthur at Rowe Print. Hands follow the latch, lid and recovered case. You can interrupt the automatic glance back at the doors by moving the mouse. Reduced motion skips that turn and the moving departure shot.
 
 Listen for the chillers cutting out at Northway and watch for movement behind the ward curtains. The infected may turn to listen before they move. During quiet contract exploration, press **Tab** to recall the task and status display. The game lowers internal resolution in sustained slow scenes and restores it once frame times recover. HUD text stays at display resolution.
 

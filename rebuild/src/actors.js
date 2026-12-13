@@ -1,3 +1,4 @@
+import { fitCharacter, selectCharacterDetail } from "./cast.js";
 import { characterSurface } from "./infection.js";
 import { loseBalance, recover } from "./recovery.js";
 import { findOpponent } from "./match.js";
@@ -27,7 +28,7 @@ import {
   beginCollapse,
   collapsePose,
 } from "./character-performance.js";
-// The auditor and night manager share a base scan. Seat the auditor’s
+// Seat the auditor’s
 // spectacles against the neutral eye line before the mixer starts.
 const rim = new THREE.TorusGeometry(1, 0.079, 5, 24);
 const bar = new THREE.BoxGeometry();
@@ -65,20 +66,54 @@ function dressContact(a, id) {
       }
       g.setAttribute("garment", mask);
     }
+    // Markings are cut in the same neutral coordinates as the fabric. They
+    // follow the shoulders and shirt folds through the full talk animation.
+    if (!g.hasAttribute("cut")) return;
     n.material.customProgramCacheKey = () => "uniform-fabric";
     n.material.onBeforeCompile = (shader) => {
+      shader.uniforms.job = {
+        value: { flat: 0, market: 1, wash: 2, clinic: 3, press: 4 }[id],
+      };
       shader.uniforms.dye = { value: new THREE.Color(dye) };
       shader.vertexShader =
-        "attribute float garment; varying float clothMask;\n" +
+        "attribute float garment; attribute vec3 cut; varying vec3 seam; varying float clothMask;\n" +
         shader.vertexShader.replace(
           "#include <begin_vertex>",
-          "#include <begin_vertex>\nclothMask=garment;",
+          "#include <begin_vertex>\nclothMask=garment; seam=cut;",
         );
       shader.fragmentShader =
-        "uniform vec3 dye; varying float clothMask;\n" +
+        "uniform vec3 dye; uniform int job; varying vec3 seam; varying float clothMask;\n" +
         shader.fragmentShader.replace(
           "#include <map_fragment>",
-          "#include <map_fragment>\ndiffuseColor.rgb*=mix(vec3(1.),dye,clothMask);",
+          `#include <map_fragment>
+          vec3 dyed=diffuseColor.rgb*dye;
+          float warp=dot(diffuseColor.rgb,vec3(.31,.57,.12));
+          float front=smoothstep(-.04,.014,seam.z);
+          float x=abs(seam.x), y=seam.y+.016*sin(seam.x*12.);
+          float coat=1.-smoothstep(.636,.65,y);
+          if(job==0){
+            float stripe=1.-smoothstep(.018,.022,min(abs(y-.48),abs(y-.55)));
+            float band=1.-smoothstep(.016,.022,abs(x-.121));
+            float tape=max(stripe,band*(1.-smoothstep(.46,.47,y)));
+            dyed=mix(dyed,vec3(1.,.94,.76)*(.19+warp*.65),tape*coat);
+          }else if(job==2){
+            float bib=(1.-smoothstep(.146,.15,x))*smoothstep(.302,.307,y);
+            float apron=max(bib,1.-smoothstep(.01,.013,abs(x-.097)))*front*(1.-smoothstep(.756,.767,y));
+            float edge=1.-smoothstep(.002,.004,abs(y-.414));
+            dyed=mix(dyed,vec3(.49,.61,.62)*(.045+warp*.38+edge*.07),apron);
+          }else if(job==1||job==3){
+            if(job==3)dyed=mix(dyed,vec3(.24,.69,.67)*warp,coat);
+            vec2 uv=seam.xy-vec2(.089,.356);
+            uv.y+=uv.x*.088;
+            float tag=(1.-smoothstep(.043,.047,abs(uv.x)))*(1.-smoothstep(.017,.02,abs(uv.y)))*front;
+            float rule=1.-smoothstep(.001,.003,abs(uv.y-.004));
+            vec3 enamel=uv.y<-.01?vec3(.52,.096,.034):vec3(.69,.68,.56)*(1.-rule*.78);
+            dyed=mix(dyed,enamel*(.39+warp),tag);
+          }else{
+            float tie=1.-smoothstep(.021,.024,abs(x-.004*sin(y*17.))+.048*abs(y-.52));
+            dyed=mix(dyed,vec3(.092,.051,.056)*(warp+.17),tie*front*coat);
+          }
+          diffuseColor.rgb=mix(diffuseColor.rgb,dyed,clothMask);`,
         );
     };
   });
@@ -242,8 +277,9 @@ export class Actors {
       }
     });
     root.updateMatrixWorld(true);
+    fitCharacter(actor, this.world.siteId, this.library.portraits);
     if (kind === "contact") dressContact(actor, this.world.siteId);
-    if (kind !== "bot") characterSurface(actor);
+    characterSurface(actor);
     if (actor.head)
       actor.lookAxis = new THREE.Vector3(0, 0, 1).applyQuaternion(
         actor.head.getWorldQuaternion(new THREE.Quaternion()).invert(),
@@ -393,6 +429,7 @@ export class Actors {
     if (paused) return;
     this.hearing.update(dt);
     for (const a of this.list) {
+      selectCharacterDetail(a, player.distanceToSquared(a.pos));
       if (!a.dead) {
         resetPose(a);
         a.mixer.update(dt);

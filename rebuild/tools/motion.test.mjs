@@ -293,3 +293,32 @@ test("the glove lands at the van latch and the camera stays braced as the door t
     globalThis.matchMedia = previous;
   }
 });
+
+test("the player steps into a distant oblique interaction and the palm reaches the latch", () => {
+  const previous = globalThis.matchMedia;
+  globalThis.matchMedia = () => ({ matches: false });
+  try {
+    const { w } = prepare("pistol");
+    const p = new Player(w.camera, {
+      move(pos, x, z) {
+        pos.x += x;
+        pos.z += z;
+      },
+      blocked: () => false,
+    });
+    p.place({ spawn: new Vector3(), pitch: -0.24 });
+    const handle = new Vector3(0.54, 1.08, -1.47);
+    w.interact("door", () => handle);
+    for (let frame = 0; frame < 19; frame++) {
+      p.approach(w.reach, 1 / 60);
+      p.update(1 / 60, new Set());
+      w.advanceGesture(1 / 60, (a) => p.reach(a));
+      w.update(1 / 60, { gestureAdvanced: true });
+    }
+    assert.ok(p.pos.length() > 0.45 && p.pos.length() <= 0.62);
+    const error = position(w.photoHands.limbs[0].anchor).distanceTo(handle);
+    assert.ok(error < 0.055, "palm error " + error);
+  } finally {
+    globalThis.matchMedia = previous;
+  }
+});

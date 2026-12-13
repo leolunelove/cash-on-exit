@@ -145,7 +145,7 @@ export const JOBS = [
     type: "CONTAINMENT",
     fee: 1350,
     brief:
-      "Five patients were left behind after isolation failed. Clear the clinic, retrieve the sample case from triage and return to the entrance.",
+      "Five patients were left behind after isolation failed. Clear the clinic, retrieve the sample case from triage and bring the case back to the van.",
     contact: "The duty nurse",
     lines: [
       "The waiting room leads to the ward on the right. They’ve been moving between the beds.",
@@ -256,6 +256,7 @@ export class Session {
     this.dead = false;
     this.kills = 0;
     this.payout = 0;
+    this.route = null;
     this.extraction = 0;
     this.mode = "contracts";
   }
@@ -273,6 +274,10 @@ export class Session {
       dead: false,
       kills: 0,
       payout: 0,
+      route: null,
+      departure: 0,
+      reopen: false,
+      wasDrawn: false,
       extraction: 0,
     });
   }
@@ -281,18 +286,20 @@ export class Session {
     this.hp = Math.max(0, this.hp - damage);
     if (this.hp === 0) this.dead = true;
   }
-  extract(dt, held, near) {
+  extract(dt, held, aboard, sealed) {
     if (
       this.dead ||
       !held ||
-      !near ||
+      !aboard ||
+      this.mode !== "contracts" ||
       this.phase !== "inside" ||
       !this.complete
     ) {
       this.extraction = 0;
       return false;
     }
-    this.extraction += dt;
+    // A stalled door cannot be bypassed by a long frame or a held key.
+    this.extraction = Math.min(sealed ? 2 : 1.1, this.extraction + dt);
     if (this.extraction >= 2) {
       this.phase = "settled";
       this.payout =

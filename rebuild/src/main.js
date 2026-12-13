@@ -1,3 +1,9 @@
+import {
+  returnRoute,
+  returnObjective,
+  updateReturn,
+  rollOut,
+} from "./extraction.js";
 import { FrameBudget } from "./performance.js";
 import { RoomTone, dustField } from "./atmosphere.js";
 import { Match, roster } from "./match.js";
@@ -197,6 +203,7 @@ function lockMouse() {
   canvas.focus({ preventScroll: true });
 }
 function open(page) {
+  if (page === "pause" && game.session.phase === "settled") page = "settled";
   if (ui.page === "dialogue" && page !== "dialogue") endConversation();
   keys.clear();
   trigger = aim = false;
@@ -239,6 +246,7 @@ function fade(action) {
   }, 250);
 }
 function reset() {
+  document.querySelector("#hud").hidden = false;
   sound.stopCharacters();
   scene.fog.color.set("#687780");
   scene.background.set("#485353");
@@ -366,6 +374,16 @@ function startTraining(mode) {
     sound.gear("catch");
   });
 }
+function speakerName(actor) {
+  const names = {
+    caretaker: "Marlon",
+    manager: "Evan",
+    attendant: "Idris",
+    nurse: "Nina",
+    auditor: "Arthur",
+  };
+  return names[actor.identity] + " · " + actor.name.replace(/^The /, "");
+}
 function conversation(actor, line, final, after) {
   sound.stopCharacters("dialogue");
   if (ui.page !== "dialogue") {
@@ -373,11 +391,11 @@ function conversation(actor, line, final, after) {
     weapon.holster();
   }
   game.dialogueActor = actor;
-  game.speaker = actor.name;
+  game.speaker = actor === game.contact ? speakerName(actor) : actor.name;
   game.line = line;
   game.dialogueFinal = final;
   game.afterDialogue = after;
-  game.utterance = new Utterance(line, actor.name + ":" + actor.variant);
+  game.utterance = new Utterance(line, game.speaker + ":" + actor.variant);
   actor.response = 0.35;
   open("dialogue");
 }
@@ -495,14 +513,14 @@ function objective() {
   } else if (s.phase === "inside") {
     const ready = readyForPickup(s);
     text = s.complete
-      ? "Return to the entrance"
+      ? returnObjective(s.route, s)
       : ready
         ? s.job.objective
         : s.job.person
           ? s.job.find
           : `Clear the ${s.job.area} · ${s.kills} / ${s.job.spawns.length}`;
     const goal = s.complete
-      ? new THREE.Vector3(0, 0, -0.4)
+      ? s.route.destination
       : ready
         ? world.items.find((i) => i.id === s.job.item).pos
         : s.job.person
@@ -511,11 +529,18 @@ function objective() {
     if (!goal || (s.job.id === "recover" && !s.complete))
       hint = "F FLASHLIGHT · CTRL QUIET WALK";
     destination = goal;
-    if (s.extraction > 0)
-      text =
-        "EXTRACTING · " +
-        Math.min(100, Math.floor((s.extraction / 2) * 100)) +
-        "%";
+    if (s.complete) {
+      label =
+        (s.extraction > 0.42 ? "Case secured" : "Case recovered") +
+        "  /  " +
+        s.job.name;
+      if (!goal)
+        hint = distractions.occupied
+          ? "X  Set object down"
+          : s.extraction
+            ? "Release E to cancel"
+            : "";
+    }
   } else if (s.phase === "training") {
     if (s.mode === "bots") {
       const [leader, score] = game.match.table.filter(([n]) => n !== "You")[0];
@@ -628,8 +653,17 @@ function offer() {
       };
   }
   if (s.phase === "inside") {
-    if (s.complete && near(new THREE.Vector3(0, 1, -0.4), 1.6))
-      return { label: "Extract · keep still", hold: true, use: () => {} };
+    if (s.complete && s.route?.stage === "aboard" && !distractions.occupied)
+      return {
+        label:
+          s.extraction > 1.14
+            ? "Departing"
+            : s.extraction > 0
+              ? "Stay aboard"
+              : "Secure van and leave",
+        hold: true,
+        departure: true,
+      };
     if (
       s.job.id === "debt" &&
       s.step === 0 &&
@@ -657,12 +691,14 @@ function offer() {
         label: s.job.objective,
         at: item.pos,
         use: () =>
-          reach("collect", item.pos, () => {
+          reach("collect", item.pos, (a) => {
             sound.latch();
             item.active = false;
-            item.group.visible = false;
+            a.parcel = item.group;
             s.complete = true;
-            ui.toast("Job complete. Return to the entrance and hold E.", 5);
+            s.route = returnRoute(world, player.pos, actors.list);
+            sound.gear("fabric");
+            ui.toast("Case recovered. Payment on departure.", 2.1);
           }),
       };
   }
@@ -734,8 +770,19 @@ function reach(kind, target, commit) {
   trigger = aim = false;
   buffered = 0;
   const from = player.pos.clone();
-  weapon.interact(kind, target, () => {
-    if (from.distanceTo(player.pos) < 0.95) commit();
+  weapon.interact(kind, target, (a) => {
+    const point = typeof target === "function" ? target() : target;
+    const local = camera.worldToLocal(point.clone());
+    if (
+      from.distanceTo(player.pos) >= 0.95 ||
+      local.length() > 0.635 ||
+      Math.abs(local.x) > 0.43 ||
+      local.z > -0.06
+    ) {
+      ui.toast("Move closer and face it.", 1.4);
+      return;
+    }
+    commit(a);
   });
 }
 function use() {
@@ -773,7 +820,7 @@ function score(name, victim) {
     );
 }
 function shoot(held = false) {
-  if (weapon.reach || weapon.swapTo) return;
+  if (weapon.reach || weapon.swapTo || game.session.extraction) return;
   const s = game.session;
   if (distractions.occupied) {
     trigger = aim = false;
@@ -1087,6 +1134,18 @@ function tick(now) {
   if (!game || document.hidden || (ui.paused && !transitioning)) return;
   const s = game.session,
     paused = ui.paused || transitioning || document.hidden;
+  if (s.phase === "settled" && !paused) {
+    const stopped = rollOut(s, world, camera, dt, player.reduced);
+    sensor.uniforms.uTime.value += dt;
+    sensor.uniforms.uExposure.value =
+      meter.exposure *
+      (player.reduced
+        ? 1
+        : 1 - 0.74 * THREE.MathUtils.smoothstep(s.departure, 0.72, 1.18));
+    composer.render(dt);
+    if (stopped) open("settled");
+    return;
+  }
   if (!paused && !ui.open && game.recordTime > 1 && budget.sample(dt)) resize();
   if (!paused) {
     elapsed += dt;
@@ -1096,9 +1155,9 @@ function tick(now) {
   player.aiming =
     aim && weapon.drawn && !weapon.mag.plan && !weapon.reach && !weapon.swapTo;
   player.listening = ui.page === "dialogue";
+  if (!paused && !s.dead) player.approach(weapon.reach, dt, actors.list);
   player.update(dt, keys, paused || s.dead || !!distractions.bending);
-  weapon.advanceGesture(paused ? 0 : dt);
-  player.reach(weapon.reach);
+  weapon.advanceGesture(paused ? 0 : dt, (a) => player.reach(a));
   distractions.update(paused ? 0 : dt, player.pos, { paused });
   sound.listen(player.pos, player.viewYaw, paused, world);
   light.target.position.x = -0.04 + player.shutterYaw * 7;
@@ -1151,21 +1210,36 @@ function tick(now) {
       playerAlive: !s.dead,
       onScore: score,
     });
+    const returning = s.complete && s.phase === "inside" && !s.dead;
+    if (returning) s.route = returnRoute(world, player.pos, actors.list);
     game.interaction = offer();
     if (
-      s.extract(
+      returning &&
+      updateReturn(
+        s,
+        world,
+        keys.has("KeyE") &&
+          game.interaction?.departure &&
+          !keys.has("KeyW") &&
+          !keys.has("KeyS") &&
+          !keys.has("KeyA") &&
+          !keys.has("KeyD"),
         dt,
-        keys.has("KeyE"),
-        game.interaction?.hold &&
-          !game.interaction?.window &&
-          player.speed < 0.35,
+        player,
+        sound,
+        weapon,
       )
     ) {
       game.profile.cash += s.payout;
       game.profile.jobs++;
       saveProfile(game.profile);
-      sound.tone(660, 0.16, 0.06, "sine", 880);
-      open("settled");
+      sound.tone(68, 0.64, 0.12, "triangle", 49);
+      keys.clear();
+      game.interaction = null;
+      trigger = aim = false;
+      sound.noise(1.06, 0.11, 210);
+      sound.tone(51, 1.18, 0.095, "triangle", 128);
+      document.querySelector("#hud").hidden = true;
     }
     if (s.phase === "training") training(dt);
     if (buffered > 0) {
@@ -1190,7 +1264,7 @@ function tick(now) {
         player.pos,
       );
     }
-    ambience(dt, s);
+    if (s.phase !== "settled") ambience(dt, s);
   }
   weapon.root.visible = !distractions.occupied;
   let wall = 0;
@@ -1216,6 +1290,15 @@ function tick(now) {
         );
       }
     }
+  }
+  if (!paused && s.extraction > 1.38 && !player.reduced) {
+    // Suspension compresses as the engine takes up the load.
+    const travel = s.extraction - 1.38;
+    const lean = Math.sin(travel * 7.8) * Math.exp(-2.8 * travel);
+    camera.position.z -= lean * 0.086;
+    camera.position.y += 0.017 * lean + 0.002 * Math.sin(travel * 97);
+    camera.rotation.z += 0.031 * lean;
+    camera.rotation.x -= 0.063 * lean;
   }
   weapon.update(paused ? 0 : dt, {
     gestureAdvanced: true,
@@ -1323,12 +1406,14 @@ addEventListener("keydown", (e) => {
     return;
   }
 
+  if (game.session.phase === "settled") return;
   if (e.code === "KeyE" && !e.repeat) {
     e.preventDefault();
     use();
   }
   if (ui.paused || game.session.dead) return;
   keys.add(e.code);
+  if (game.session.extraction) return;
   if (e.code === "Tab" && !ui.open) ui.recall = 3.5;
   if (e.code === "Home") player.pitch = 0;
   if (

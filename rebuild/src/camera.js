@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { damp, clamp, angleDelta } from "./math.js";
-import { Spring, envelope } from "./motion.js";
+import { Spring, envelope, smooth } from "./motion.js";
 import { sourceFov } from "./optics.js";
 export class Player {
   constructor(camera, world) {
@@ -59,7 +59,29 @@ export class Player {
       this.suspension.v -= amount * 0.105;
     }
   }
-  // Only bend the camera toward a live interaction. Look input stays independent.
+  // At the outer edge of the use radius, take one short, collision-checked
+  // step into reach. Explicit movement always wins and cancels the assist.
+  approach(action, dt, people = []) {
+    if (!action?.target || !dt || action.committed || action.kind === "board")
+      return;
+    if (this.speed > 0.28) action.manual = true;
+    if (action.manual) return;
+    const at =
+      typeof action.target === "function" ? action.target() : action.target;
+    const delta = at.clone().sub(this.pos).setY(0),
+      distance = delta.length();
+    const rest =
+      action.kind === "door" ? 1.035 : action.kind === "case" ? 0.68 : 0.885;
+    if (distance <= rest) return;
+    const start = action.time,
+      end = action.contact * 0.86;
+    const fraction = smooth(start + dt, 0, end) - smooth(start, 0, end);
+    action.stride ??= Math.min(0.62, distance - rest);
+    delta.setLength(Math.min(distance - rest, action.stride * fraction));
+    const to = this.pos.clone().add(delta);
+    if (people.some((p) => !p.dead && p.pos.distanceTo(to) < 0.52)) return;
+    this.world.move(this.pos, delta.x, delta.z);
+  }
   reach(action) {
     if (!action?.target || action.kind === "wipe") return;
     // Follow the original contact, not the swinging door or rising lid.
@@ -78,13 +100,18 @@ export class Player {
       door = action.kind === "door";
     const bend =
       amount *
-      (kit ? 0.212 : clamp((this.pos.y + 1.54 - point.y) * 0.665, 0, 0.86));
+      (kit
+        ? 0.222
+        : clamp((this.pos.y + 1.56 - point.y) * (door ? 0.68 : 0.8), 0, 1.05));
     this.camera.position.y -= bend;
     const offset = point.clone().sub(this.camera.position);
     const length = Math.hypot(offset.x, offset.z);
     const travel =
-      clamp(length - (kit ? 0.39 : 0.45), 0, kit ? 0.29 : door ? 0.57 : 0.41) *
-      amount;
+      clamp(
+        length - (kit ? 0.302 : door ? 0.422 : 0.35),
+        0,
+        kit ? 0.415 : door ? 0.59 : 0.56,
+      ) * amount;
     const steps = Math.ceil(travel / 0.055);
     for (let i = 0; i < steps; i++) {
       const dist = travel / (steps * Math.max(length, 0.001));
@@ -96,10 +123,10 @@ export class Player {
     offset.subVectors(point, this.camera.position);
     const yaw = angleDelta(this.viewYaw, Math.atan2(-offset.x, -offset.z));
     this.camera.rotation.y +=
-      clamp(yaw, -0.46, 0.46) * amount * (this.reduced ? 0.17 : 0.73);
+      clamp(yaw, -1.12, 1.12) * amount * (this.reduced ? 0.26 : 0.84);
     const targetPitch =
       action.kind === "case"
-        ? -0.45
+        ? -0.47
         : Math.atan2(offset.y, Math.hypot(offset.x, offset.z));
     this.camera.rotation.x +=
       clamp(targetPitch - this.camera.rotation.x, -0.64, 0.27) *

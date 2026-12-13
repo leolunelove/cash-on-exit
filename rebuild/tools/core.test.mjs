@@ -64,15 +64,15 @@ test("extraction requires completed work, a living operator and a continuous hol
   const s = new Session();
   s.begin(JOBS[0]);
   s.phase = "inside";
-  assert.equal(s.extract(3, true, true), false);
+  assert.equal(s.extract(3, true, true, true), false);
   s.complete = true;
-  s.extract(1.2, true, true);
-  s.extract(0.1, false, true);
+  s.extract(1.2, true, true, true);
+  s.extract(0.1, false, true, true);
   assert.equal(s.extraction, 0);
-  assert.equal(s.extract(1.1, true, true), false);
-  assert.equal(s.extract(1, true, true), true);
+  assert.equal(s.extract(1.1, true, true, true), false);
+  assert.equal(s.extract(1, true, true, true), true);
   assert.equal(s.phase, "settled");
-  assert.equal(s.extract(4, true, true), false);
+  assert.equal(s.extract(4, true, true, true), false);
 });
 test("carrying the payment does not make the operator invulnerable", () => {
   const s = new Session();
@@ -83,7 +83,7 @@ test("carrying the payment does not make the operator invulnerable", () => {
   assert.equal(s.hp, 60);
   s.hit(60);
   assert.equal(s.dead, true);
-  assert.equal(s.extract(3, true, true), false);
+  assert.equal(s.extract(3, true, true, true), false);
   assert.equal(s.payout, 0);
 });
 test("profile storage failure is safe and a reload retains earned currency", () => {
@@ -293,7 +293,9 @@ test("inactive infected remain harmless during the arrival briefing", async () =
   assert.equal(hits, 0, "an attack must visibly wind up before contact");
   actors.update(0.35, new THREE.Vector3(0, 0, 0.6), {
     active: true,
-    onAttack() { hits++; },
+    onAttack() {
+      hits++;
+    },
   });
   assert.equal(hits, 1);
 });

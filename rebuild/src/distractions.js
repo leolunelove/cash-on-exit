@@ -229,15 +229,36 @@ export class Distractions {
         a.kind === "pickup"
           ? smooth(a.time / 0.32) * (1 - smooth((a.time - 0.44) / 0.43))
           : Math.sin(Math.min(1, a.time / 0.8) * Math.PI);
-      const depth = Math.max(0, Math.min(1, (1.45 - a.point.y) * 0.75));
+      const depth = THREE.MathUtils.clamp(
+        this.camera.position.y - a.point.y - 0.33,
+        0,
+        1.174,
+      );
       this.camera.position.y -= down * depth;
-      this.camera.rotation.x -= down * 0.24;
+      const delta = a.point.clone().sub(this.camera.position);
+      const yaw = Math.atan2(-delta.x, -delta.z) - this.camera.rotation.y;
+      this.camera.rotation.y +=
+        THREE.MathUtils.clamp(
+          Math.atan2(Math.sin(yaw), Math.cos(yaw)),
+          -0.97,
+          0.97,
+        ) *
+        down *
+        0.77;
+      this.camera.rotation.x += (-0.71 - this.camera.rotation.x) * down * 0.76;
       const lean = a.point
         .clone()
         .sub(player)
         .setY(0)
         .normalize()
-        .multiplyScalar(down * 0.15);
+        .multiplyScalar(
+          down *
+            THREE.MathUtils.clamp(
+              Math.hypot(delta.x, delta.z) - 0.365,
+              0,
+              0.71,
+            ),
+        );
       const to = this.camera.position.clone().add(lean);
       if (!sweepObject(this.world, this.camera.position, to, 0.07))
         this.camera.position.copy(to);
@@ -285,7 +306,7 @@ export class Distractions {
           gesture.end,
         );
         left.position.lerp(
-          this.camera.worldToLocal(goal.clone()).clampLength(0, 0.51),
+          this.camera.worldToLocal(goal.clone()).clampLength(0, 0.648),
           mix,
         );
         left.rotation.set(-0.3 * mix, -0.3 * mix, -0.46 * mix);
@@ -300,7 +321,9 @@ export class Distractions {
         right.position.lerp(local, smooth(a.time / 0.32));
       } else if (a?.kind === "pickup") {
         const old = this.camera.worldToLocal(
-          a.point.clone().add(new THREE.Vector3(0, 0.075, 0)),
+          a.point
+            .clone()
+            .add(new THREE.Vector3(0, a.item.kind === "bottle" ? 0.075 : 0, 0)),
         );
         right.position
           .copy(old)
@@ -360,7 +383,12 @@ export class Distractions {
               ? smooth((a.time - 0.26) / 0.12)
               : 1,
       );
-      this.rig.fingerGrip("l", 0.15);
+      this.rig.fingerGrip(
+        "l",
+        gesture?.kind === "door"
+          ? 0.15 + 0.74 * envelope(gesture.time, 0.19, 0.32, 0.38, 0.51)
+          : 0.15,
+      );
       if (this.held) {
         const grip = this.rig.limbs[1].anchor.getWorldPosition(
           new THREE.Vector3(),
