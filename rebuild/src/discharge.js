@@ -54,16 +54,17 @@ export class Discharge {
   }
   start(origin, kind) {
     this.origin.copy(origin);
-    this.size = kind === "shotgun" ? 0.53 : kind === "carbine" ? 0.38 : 0.235;
+    this.burst = kind === "carbine";
+    this.size = kind === "shotgun" ? 0.55 : this.burst ? 0.31 : 0.235;
     this.uniforms.variant.value = (this.uniforms.variant.value + 13.38) % 173;
   }
   update(camera, age, first, reduced) {
     const show = (this.card.visible = !reduced && age < 0.44);
     if (!show) return;
-    this.uniforms.age.value = age;
+    this.uniforms.age.value = this.burst ? age * 1.85 : age;
     this.uniforms.flash.value = first
       ? 1
-      : 1 - THREE.MathUtils.smoothstep(age, 0.012, 0.043);
+      : 1 - THREE.MathUtils.smoothstep(age, 0.012, this.burst ? 0.029 : 0.043);
     this.card.scale.setScalar(this.size * (1 + age * 1.65));
     const pos = this.card.position.copy(this.origin);
     pos.y += age * 0.36;

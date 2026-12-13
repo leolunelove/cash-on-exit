@@ -35,6 +35,7 @@ import { World } from "./world.js";
 import { Library } from "./library.js";
 import { Player } from "./camera.js";
 import { Actors } from "./actors.js";
+import { shotDirection } from "./shot-response.js";
 import { Weapon } from "./weapon.js";
 
 import { Utterance } from "./utterance.js";
@@ -1106,8 +1107,12 @@ function shoot(held = false) {
       : s.mode === "zombies"
         ? "hall"
         : "room";
-  if (!weapon.fire()) {
-    if (!weapon.mag.ammo) trigger = false;
+  if (!weapon.fire(held)) {
+    const plan = weapon.mag.plan;
+    const nearEnd =
+      weapon.id === "carbine" && plan && plan.duration - plan.elapsed <= 0.15;
+    if (!weapon.mag.ammo && !nearEnd) trigger = false;
+    if (!held && nearEnd) buffered = 0.19;
     if (
       !held &&
       weapon.drawn &&
@@ -1120,29 +1125,37 @@ function shoot(held = false) {
       buffered = 0.11;
     return;
   }
+  if (!weapon.mag.ammo && weapon.mag.weapon.auto) trigger = false;
   hudTime = 0.1;
   buffered = 0;
   player.bump(
-    { pistol: 0.54, carbine: 0.46, shotgun: 1.04, marker: 0.075 }[weapon.id],
+    { pistol: 0.54, carbine: 0.58, shotgun: 1.21, marker: 0.075 }[weapon.id],
   );
   sensor.uniforms.uPulse.value =
     player.reduced || weapon.id === "marker"
       ? 0
       : weapon.id === "shotgun"
         ? 1
-        : 0.52;
+        : weapon.id === "carbine"
+          ? 0.33
+          : 0.52;
   actors.noise(weapon.id, player.pos);
   camera.getWorldDirection(player.forward);
   const force = { pistol: 1, shotgun: 0.44, carbine: 0.78 }[weapon.id];
   let confirmed = false,
     scuff = false;
   world.root.updateMatrixWorld(true);
-  for (let i = 0; i < (weapon.mag.weapon.pellets ?? 1); i++) {
-    const direction = player.forward.clone(),
-      spread = (weapon.mag.weapon.spread ?? 0.007) * (aim ? 0.45 : 1);
-    direction.x += (Math.random() - 0.5) * spread;
-    direction.y += (Math.random() - 0.5) * spread;
-    direction.normalize();
+  const spec = weapon.mag.weapon;
+  const spin = spec.pellets ? Math.random() * Math.PI * 2 : 0;
+  for (let i = 0; i < (spec.pellets ?? 1); i++) {
+    const direction = shotDirection(
+      player.forward.clone(),
+      camera.quaternion,
+      spec,
+      i,
+      spin,
+      aim,
+    );
     ray.set(camera.position, direction);
     const geometryHit = visibleHit(ray, world),
       personHit = actors.rayHit(
@@ -1586,11 +1599,15 @@ function tick(now) {
     if (s.phase === "training") training(dt);
     if (buffered > 0) {
       buffered = Math.max(0, buffered - dt);
-      if (weapon.mag.cooldown <= 0 && weapon.switching <= 0) {
+      if (
+        weapon.mag.cooldown <= 0 &&
+        weapon.switching <= 0 &&
+        !weapon.mag.plan
+      ) {
         buffered = 0;
         shoot();
       }
-    } else if (trigger) shoot(true);
+    } else if (trigger && !weapon.mag.plan) shoot(true);
     if (player.footfall) {
       sound.step(
         world.mode === "site" && player.pos.z > 0

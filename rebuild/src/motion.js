@@ -37,18 +37,18 @@ export const profiles = {
     bank: 0.018,
   },
   shotgun: {
-    rise: 0.184,
-    push: 0.083,
-    rate: 24,
-    settle: 11,
+    rise: 0.127,
+    push: 0.053,
+    rate: 27,
+    settle: 15,
     mass: 1.48,
     bank: -0.053,
   },
   carbine: {
-    rise: 0.084,
-    push: 0.034,
-    rate: 35,
-    settle: 18,
+    rise: 0.059,
+    push: 0.025,
+    rate: 48,
+    settle: 28,
     mass: 1.24,
     bank: 0.024,
   },
@@ -87,7 +87,7 @@ export function reloadPose(plan) {
       tilt: envelope(t, 0, 0.32, last + 0.06, plan.duration),
       palm: envelope(t, 0.045, 0.3, last + 0.08, plan.duration - 0.08),
       lift: envelope(beat, -0.235, -0.015, 0.018, 0.235),
-      grip: 0.85 - 0.55 * smooth(beat, 0, 0.15),
+      grip: 0.34 + 0.5 * envelope(beat, -0.22, -0.12, 0.006, 0.135),
       withdraw: 0,
     };
   }
@@ -97,6 +97,7 @@ export function reloadPose(plan) {
     lift: envelope(p, 0.48, 0.69, 0.74, 0.86),
     grip: 0.36 + 0.57 * envelope(p, 0.09, 0.21, 0.71, 0.85),
     withdraw: envelope(p, 0.24, 0.415, 0.51, 0.68),
+    latch: envelope(p, 0.625, 0.68, 0.688, 0.744),
   };
 }
 export class Handling {
@@ -113,6 +114,7 @@ export class Handling {
     this.follow = new Spring(18, 13);
     this.roll = new Spring(27, 18);
     this.round = 0;
+    this.pressure = 0;
     this.turn.reset();
     this.pitch.reset();
     this.heave.reset();
@@ -128,6 +130,8 @@ export class Handling {
   impulse() {
     const { rate, settle } = this.profile;
     // First frame transmits the strike. A slower spring carries the weight back.
+    if (this.profile === profiles.carbine)
+      this.pressure = Math.min(1, this.pressure + 0.41);
     this.kick.x += 0.24;
     this.follow.v += 21;
     this.roll.v += Math.sin(++this.round * 2.4) * 24;
@@ -164,6 +168,7 @@ export class Handling {
     this.clearance = damp(this.clearance, wall, 16, dt);
     this.cant = damp(this.cant, strafe * strength, 11, dt);
     this.travel += dt;
+    this.pressure *= Math.exp(-dt * 3.85);
     const f = this.focus,
       scale = (1 - f * 0.78) * mass,
       stride = this.walk * scale;

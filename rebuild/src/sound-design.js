@@ -172,6 +172,48 @@ export function impactPCM(
 // Build one reusable mono buffer per sound and vary playback subtly per event.
 // The leading edge stays centred. Only the wall returns and late wash
 // diverge between ears, keeping the initial hit intact in mono.
+// Close-mic cloth drag, metal chatter and a short resonant stop. Generate
+// once when the sound bank opens, then reuse these one-shots.
+export function handlingPCM(cue, rate = 22050) {
+  const [seed, duration, stop, pitch, drag, level] = {
+    slideBack: [203, 0.22, 0.132, 384, 0.17, 0.34],
+    slideForward: [104, 0.24, 0.134, 252, 0.12, 0.52],
+    insert: [326, 0.125, 0.019, 566, 0.035, 0.32],
+    release: [499, 0.15, 0.028, 625, 0.06, 0.33],
+    catch: [711, 0.19, 0.012, 311, 0.05, 0.5],
+    settle: [824, 0.135, 0.026, 191, 0.055, 0.17],
+  }[cue];
+  const rnd = random(seed);
+  const out = new Float32Array(Math.ceil(duration * rate));
+  let low = 0,
+    body = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate,
+      u = t - stop,
+      air = rnd() * 2 - 1;
+    low += 0.62 * (air - low);
+    body += 0.12 * (low - body);
+    const scrape =
+      (low - body) *
+      Math.sin(Math.PI * Math.min(t / stop, 1)) *
+      (1 + 0.38 * Math.sin(330 * t + 1620 * t * t));
+    const knock = (v) =>
+      v < 0
+        ? 0
+        : (1.6 * (air - low) + 1.2 * low) * Math.exp(-v * 226) +
+          (0.51 * Math.sin(TAU * pitch * v) +
+            0.24 * Math.sin(TAU * pitch * 3.72 * v) +
+            body * 2.3) *
+            Math.exp(-v * 79);
+    out[i] =
+      Math.tanh(
+        drag * scrape +
+          level * (0.42 * knock(t) + knock(u) + 0.35 * knock(u - 0.013)),
+      ) * Math.min(1, (out.length - 1 - i) / 120);
+  }
+  return out;
+}
+
 export function reportPCM(
   kind,
   rate = 22050,
@@ -182,8 +224,8 @@ export function reportPCM(
   const [duration, pitch, crack, weight, seed] = {
     marker: [0.14, 190, 0.23, 0.28, 137],
     pistol: [0.49, 102, 1.15, 0.86, 119],
-    carbine: [0.39, 117, 1.32, 0.79, 39],
-    shotgun: [0.69, 76, 1.21, 1.14, 93],
+    carbine: [0.35, 104, 1.52, 0.84, 39],
+    shotgun: [0.75, 72, 1.33, 1.23, 93],
   }[kind];
   const hall = space === "hall",
     street = space === "street";
@@ -223,7 +265,24 @@ export function reportPCM(
     const knock = 0.4 * Math.sin(phase * 2.32 + 0.2) * Math.exp(-t * 69);
     const tear =
       (body * 3.3 + low * 0.42 + bass * 4.8) * Math.exp((-t * 17) / weight);
-    dry[i] = Math.tanh(1.65 * (snap + weight * (sub + knock + tear)));
+    let mix = snap + weight * (sub + knock + tear);
+    if (kind === "carbine") {
+      // Leave a gap in the wash for a crisp double tick between beats.
+      const ms = t - 0.036;
+      mix *= 0.59 + 0.41 * Math.exp(-t * 45);
+      if (ms >= 0)
+        mix +=
+          (air - low + body + 0.22 * Math.sin(TAU * 631 * ms)) *
+          (0.51 * Math.exp(-ms * 132) +
+            (ms < 0.014 ? 0 : 0.24 * Math.exp(-(ms - 0.014) * 218)));
+    } else if (kind === "shotgun") {
+      const ms = t - 0.009;
+      if (ms >= 0)
+        mix +=
+          (bass * 5.8 + 0.54 * Math.sin(phase * 0.82) + low * 0.45) *
+          Math.exp(-ms * 23);
+    }
+    dry[i] = Math.tanh(1.65 * mix);
     let echo = 0;
     for (let k = 0; k < delays.length; k++) {
       if (i >= delays[k]) echo += dry[i - delays[k]] * (0.38 / (1 + k * 0.42));
@@ -236,7 +295,9 @@ export function reportPCM(
       weight *
       Math.exp((-5.1 * t) / span) *
       Math.min(1, Math.max(0, (t - delays[0] / rate) * 25));
-    const wet = street ? 0.35 : hall ? 1.12 : 0.91;
+    const wet =
+      (street ? 0.35 : hall ? 1.12 : 0.91) *
+      (kind === "carbine" ? 0.72 : kind === "shotgun" ? 1.09 : 1);
     out[i] =
       Math.tanh(1.32 * dry[i] + wet * (wall + tail)) *
       Math.min(1, (out.length - i - 1) / 220);

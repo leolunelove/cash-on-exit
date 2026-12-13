@@ -1,3 +1,4 @@
+import { cycle, longGunPose, pumpTravel } from "./shot-response.js";
 import { wrapGlove, seatOffset } from "./contact.js";
 import * as THREE from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -86,12 +87,14 @@ export class Weapon {
   holster() {
     if (this.drawn) this.sound.gear?.("fabric");
     this.drawn = false;
+    this.reloadQueued = false;
     this.mag.plan = null;
   }
   swap(id) {
     if (this.reach || this.id === id || this.swapTo) return;
     this.swapTo = id;
     this.swapTime = 0;
+    this.reloadQueued = false;
     this.mag.plan = null;
     this.sound.gear?.("fabric");
   }
@@ -104,6 +107,7 @@ export class Weapon {
       });
     this.clearCase();
     if (refill) this.loadouts.clear();
+    this.reloadQueued = false;
     this.mag.equip(id);
     const saved = !refill && this.loadouts.get(id);
     if (saved) {
@@ -121,6 +125,7 @@ export class Weapon {
     this.recover = 0;
     this.reloadBlend = 0;
     this.magGrip = null;
+    this.ejectSocket = null;
     if (this.shellProp) {
       this.shellProp.removeFromParent();
       this.shellProp.children.forEach((m) => {
@@ -197,6 +202,7 @@ export class Weapon {
       );
       this.lightOffset.z -= 0.031;
     }
+    this.ejectSocket = model.getObjectByName("EjectionPort");
     this.magGrip = model.getObjectByName("MagazineGripSocket");
     if (id === "shotgun") {
       // A tiny painted prop that stays in the support hand until each cue.
@@ -215,7 +221,7 @@ export class Weapon {
       shell.add(
         new THREE.Mesh(
           barrel,
-          new THREE.MeshStandardMaterial({ color: 0x882d1d, roughness: 0.65 }),
+          new THREE.MeshStandardMaterial({ color: 0xab2618, roughness: 0.47 }),
         ),
         cap,
       );
@@ -224,7 +230,7 @@ export class Weapon {
     }
     this.switching = 0.3;
   }
-  fire() {
+  fire(held = false) {
     if (
       !this.drawn ||
       this.switching > 0 ||
@@ -234,11 +240,12 @@ export class Weapon {
     )
       return false;
     const interrupt = this.mag.plan?.shell;
-    if (!this.mag.fire()) {
+    if (!this.mag.fire(held)) {
       if (this.mag.ammo === 0 && !this.mag.plan)
         this.sound.tone(260, 0.025, 0.07, "square");
       return false;
     }
+    this.reloadQueued = false;
     this.shotAge = 0;
     this.motion.impulse();
     if (interrupt && this.lastSupport) this.recover = 0.145;
@@ -250,6 +257,17 @@ export class Weapon {
   reload() {
     if (!this.drawn || this.reach || this.swapTo || this.switching > 0)
       return false;
+    // Keep an early reload press through the end of the current animation.
+    // No inventory changes until the actual reload starts.
+    if (
+      this.mag.cooldown > 0 &&
+      (this.id === "carbine" || this.id === "shotgun") &&
+      this.mag.reserve > 0 &&
+      this.mag.ammo < this.mag.weapon.capacity
+    ) {
+      this.reloadQueued = true;
+      return true;
+    }
     const ok = this.mag.reload();
     if (ok) {
       this.pistolEmptyReload = this.mag.ammo === 0;
@@ -259,6 +277,7 @@ export class Weapon {
   }
   interact(kind = "door", target = null, onContact = null) {
     if (this.reach || this.swapTo || !gestures[kind]) return false;
+    this.reloadQueued = false;
     this.mag.plan = null;
     this.reach = {
       kind,
@@ -315,6 +334,10 @@ export class Weapon {
     const prev = this.mag.plan,
       oldTime = prev?.elapsed;
     const inserted = this.mag.update(dt);
+    if (this.reloadQueued && this.mag.cooldown === 0) {
+      this.reloadQueued = false;
+      this.reload();
+    }
     if (prev) {
       if (prev.shell) {
         for (let i = 0; i < inserted; i++) this.sound.shell();
@@ -331,24 +354,15 @@ export class Weapon {
             : [0.23, 0.4, 0.68, 0.82];
         cues.forEach((t, i) => {
           if (oldTime < prev.duration * t && prev.elapsed >= prev.duration * t)
-            this.sound.gear?.(["release", "fabric", "catch", "settle"][i]);
+            this.sound.gear?.(
+              ["release", "fabric", "catch", "settle"][i],
+              this.id,
+            );
         });
       }
     }
-    const clink = this.id === "shotgun" ? 0.235 : 0.035;
-    if (prior < clink && this.shotAge >= clink)
-      this.onEject?.(
-        this.id,
-        this.root.localToWorld(
-          this.id === "pistol"
-            ? v(0.016, 0.04, -0.015)
-            : v(0.036, -0.013, -0.38),
-        ),
-      );
-    if (this.id === "shotgun") {
-      if (prior < 0.19 && this.shotAge >= 0.19) this.sound.gear?.("release");
-      if (prior < 0.43 && this.shotAge >= 0.43) this.sound.gear?.("catch");
-    }
+    const clink = this.id === "shotgun" ? cycle.eject : 0.035;
+    const eject = prior < clink && this.shotAge >= clink;
     const suppressed = opts.reduced || this.id === "marker" || !this.drawn;
     const first = prior === 0 && this.shotAge < 0.09;
 
@@ -468,7 +482,29 @@ export class Weapon {
         0.29 * raised,
       "YXZ",
     );
+    if (!pistol && !marker)
+      longGunPose(this.root, this.id, this.shotAge, m, pose, opts.reduced);
     this.camera.updateWorldMatrix(true, false);
+    // Cross all animation markers in order even if a frame spans two.
+    if (
+      this.id === "shotgun" &&
+      prior < cycle.pull &&
+      this.shotAge >= cycle.pull
+    )
+      this.sound.gear?.("slideBack");
+    if (eject)
+      this.onEject?.(
+        this.id,
+        this.ejectSocket
+          ? this.ejectSocket.getWorldPosition(v())
+          : this.root.localToWorld(v(0.016, 0.04, -0.015)),
+      );
+    if (
+      this.id === "shotgun" &&
+      prior < cycle.return &&
+      this.shotAge >= cycle.return
+    )
+      this.sound.gear?.("slideForward");
     this.muzzle.position
       .copy(this.lightOffset)
       .applyQuaternion(this.root.quaternion)
@@ -495,7 +531,7 @@ export class Weapon {
       return;
     }
     const [left, right] = this.palms;
-    const pump = 0.077 * envelope(this.shotAge, 0.135, 0.29, 0.33, 0.49);
+    const pump = pumpTravel(this.shotAge);
     for (const [name, e] of Object.entries(this.parts)) {
       e.part.position.copy(e.position);
       e.part.rotation.copy(e.rotation);
@@ -547,7 +583,10 @@ export class Weapon {
       if (pose.palm || this.recover > 0) {
         const t = this.recover ? smooth(this.recover / 0.145) : pose.palm;
         const target = shotgun
-          ? local(-0.052, -0.162 + 0.098 * pose.lift, -0.05 - 0.097 * pose.lift)
+          ? local(-0.052, -0.064, -0.147).lerp(
+              v(-0.222, -0.299, -0.258),
+              1 - pose.lift,
+            )
           : marker
             ? local(
                 -0.028 - 0.09 * pose.withdraw,
@@ -555,8 +594,20 @@ export class Weapon {
                 -0.14,
               )
             : this.magGrip
-              ? at(this.magGrip).add(v(-0.025, -0.035, 0.043))
+              ? at(this.magGrip).add(
+                  v(-0.023, -0.03, 0.036).applyQuaternion(this.root.quaternion),
+                )
               : local(-0.04, -0.105, -0.125);
+        if (shotgun && !this.recover) {
+          const arc = Math.sin(Math.PI * pose.lift);
+          target.x -= 0.041 * arc;
+          target.z += 0.018 * arc;
+        }
+        if (!shotgun && !marker) {
+          const arc = Math.sin(Math.PI * t);
+          target.x -= arc * 0.13;
+          target.y -= arc * 0.135;
+        }
         if (this.recover > 0) target.copy(this.lastSupport);
         left.position.lerp(target, t);
         left.quaternion.slerp(
@@ -583,9 +634,16 @@ export class Weapon {
           this.shellProp.visible = true;
           this.shellProp.position
             .copy(left.position)
-            .add(v(0.023, 0.026, -0.038).applyQuaternion(left.quaternion));
+            .add(v(0.034, 0.035, -0.026).applyQuaternion(left.quaternion));
+          // Close the last gap under the hand before the inventory cue.
+          const seat = smooth(0.09 - (reload.next - reload.elapsed), 0, 0.09);
+          this.shellProp.position.addScaledVector(
+            v(0.017, -0.023, -0.021).applyQuaternion(this.root.quaternion),
+            seat,
+          );
           this.shellProp.quaternion.copy(left.quaternion);
-          this.shellProp.rotateX(-1.17);
+          this.shellProp.rotateX(-0.99);
+          this.shellProp.rotateZ(0.53 * (1 - pose.lift));
         }
       }
       this.lastSupport ??= v();

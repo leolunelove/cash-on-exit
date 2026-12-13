@@ -8,7 +8,9 @@ import { loadPistolFixture } from "../../tools/pistol-fixture.mjs";
 import { Weapon } from "../src/weapon.js";
 import { Handling, gestures, Spring, reloadPose } from "../src/motion.js";
 import { Player } from "../src/camera.js";
-import { reportPCM } from "../src/sound-design.js";
+import { shotDirection, cycle } from "../src/shot-response.js";
+import { Magazine, WEAPONS } from "../src/state.js";
+import { reportPCM, handlingPCM } from "../src/sound-design.js";
 
 const fixture = (await loadPistolFixture())();
 const library = {
@@ -320,5 +322,104 @@ test("the player steps into a distant oblique interaction and the palm reaches t
     assert.ok(error < 0.055, "palm error " + error);
   } finally {
     globalThis.matchMedia = previous;
+  }
+});
+
+test("held fire retains its fractional beat without carrying time into a fresh tap", () => {
+  for (const rate of [30, 60, 90, 120, 144]) {
+    const mag = new Magazine("carbine");
+    assert.ok(mag.fire());
+    for (let frame = 1; frame <= rate * 3; frame++) {
+      mag.update(1 / rate);
+      if (mag.fire(true)) {
+        const error = frame / rate - (mag.shot - 1) * mag.weapon.delay;
+        assert.ok(
+          error >= -1e-7 && error < 1 / rate + 1e-7,
+          rate + " Hz drift " + error,
+        );
+      }
+    }
+    assert.equal(mag.shot, 24);
+    mag.update(1);
+    assert.ok(mag.fire());
+    assert.equal(mag.cooldown, mag.weapon.delay);
+    mag.update(1);
+    assert.ok(mag.fire(true));
+    assert.ok(mag.cooldown > 0.08);
+  }
+});
+
+test("early reload waits for recovery and cancels on a switch or gesture", () => {
+  for (const id of ["shotgun", "carbine"]) {
+    for (const cancel of ["swap", "reach", "holster", null]) {
+      const { w } = prepare(id);
+      assert.ok(w.fire());
+      w.update(0.062);
+      assert.ok(w.reload());
+      assert.equal(w.mag.plan, null);
+      if (cancel === "swap") w.swap("pistol");
+      if (cancel === "reach") w.interact("door");
+      if (cancel === "holster") w.holster();
+      w.update(1);
+      assert.equal(w.reloadQueued, false);
+      assert.equal(!!w.mag.plan, !cancel);
+      if (!cancel) assert.equal(w.mag.ammo, w.mag.weapon.capacity - 1);
+    }
+  }
+});
+test("lens-plane spread follows camera rotation, including a sideways view", () => {
+  const camera = new PerspectiveCamera();
+  for (const id of ["shotgun", "carbine"]) {
+    const spec = WEAPONS[id];
+    for (let i = 0; i < (spec.pellets ?? 1); i++) {
+      const at = () =>
+        shotDirection(
+          camera.getWorldDirection(new Vector3()),
+          camera.quaternion,
+          spec,
+          i,
+          0.4,
+          false,
+          () => 0.8,
+        );
+      camera.rotation.set(0, 0, 0);
+      const start = at();
+      if (id === "shotgun" && i === 0) close(start.z, -1);
+      else assert.ok(Math.hypot(start.x, start.y) > 0.001);
+      camera.rotation.set(0.32, Math.PI / 2, -0.11, "YXZ");
+      close(at().distanceTo(start.applyQuaternion(camera.quaternion)), 0);
+    }
+  }
+});
+test("the pump sounds and prop cue survive a dropped frame and pause", () => {
+  const { w, events } = prepare("shotgun");
+  w.onEject = (id, at) => {
+    close(position(w.ejectSocket).distanceTo(at), 0);
+    events.push("eject");
+  };
+  w.fire();
+  w.update(cycle.pull + 0.01);
+  assert.deepEqual(events, ["shotgun", "slideBack"]);
+  const hand = position(w.palms[0]);
+  w.update(0);
+  close(hand.distanceTo(position(w.palms[0])), 0);
+  w.update(0.19);
+  w.update(0.2);
+  assert.deepEqual(events, ["shotgun", "slideBack", "eject", "slideForward"]);
+});
+test("gear sounds have distinct bounded attacks and silent ends", () => {
+  const sounds = [
+    "slideBack",
+    "slideForward",
+    "insert",
+    "catch",
+    "release",
+    "settle",
+  ].map((c) => handlingPCM(c));
+  assert.equal(new Set(sounds.map((s) => s[1])).size, sounds.length);
+  for (const pcm of sounds) {
+    assert.ok(pcm.every((x) => Math.abs(x) <= 1));
+    assert.ok(pcm.some((x) => Math.abs(x) > 0.1));
+    close(pcm.at(-1), 0);
   }
 });

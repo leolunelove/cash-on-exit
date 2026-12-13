@@ -5,6 +5,7 @@ import {
   spatialMix,
   impactPCM,
   reportPCM,
+  handlingPCM,
   contactPCM,
   locationPCM,
 } from "./sound-design.js";
@@ -38,7 +39,35 @@ export class Sound {
     }
     if (this.ctx.state !== "running") this.ctx.resume().catch(() => {});
   }
+  handlingBuffer(cue) {
+    const key = "handling:" + cue;
+    if (!this.reports.has(key)) {
+      const pcm = handlingPCM(cue);
+      const buffer = this.ctx.createBuffer(1, pcm.length, 22050);
+      buffer.copyToChannel(pcm, 0);
+      this.reports.set(key, buffer);
+    }
+    return this.reports.get(key);
+  }
+  handling(cue) {
+    if (!this.ctx || this.muted || this.characterPaused) return;
+    const source = this.ctx.createBufferSource();
+    source.buffer = this.handlingBuffer(cue);
+    source.playbackRate.value = 0.985 + Math.random() * 0.03;
+    source.connect(this.characterBus);
+    source.start();
+  }
   prepareRoom(site) {
+    if (this.ctx)
+      for (const cue of [
+        "slideBack",
+        "slideForward",
+        "insert",
+        "release",
+        "catch",
+        "settle",
+      ])
+        this.handlingBuffer(cue);
     if (!this.ctx || typeof Worker === "undefined") return;
     this.generator?.terminate();
     let generator;
@@ -414,7 +443,13 @@ export class Sound {
     source.connect(this.master);
     source.start();
   }
-  gear(kind) {
+  gear(kind, id) {
+    if (
+      kind === "slideBack" ||
+      kind === "slideForward" ||
+      (id === "carbine" && kind !== "fabric")
+    )
+      return this.handling(kind);
     const pitch = 0.93 + Math.random() * 0.14;
     if (kind === "fabric") return this.noise(0.16, 0.057, 1370 * pitch);
     const [duration, level, hz, ring] = {
@@ -453,8 +488,7 @@ export class Sound {
     this.tone(180, 0.05, 0.08, "triangle", 110);
   }
   shell() {
-    this.noise(0.07, 0.15, 2400);
-    this.tone(470, 0.035, 0.045, "triangle", 240);
+    this.handling("insert");
   }
   door() {
     this.noise(0.65, 0.11, 350);

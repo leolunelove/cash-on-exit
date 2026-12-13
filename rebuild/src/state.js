@@ -332,6 +332,7 @@ export class Magazine {
     this.reserve = this.weapon.reserve;
     this.plan = null;
     this.cooldown = 0;
+    this.overrun = 0;
     this.shot = 0;
   }
   reload() {
@@ -339,17 +340,25 @@ export class Magazine {
     this.plan = reloadPlan(this.weapon, this.ammo, this.reserve);
     return !!this.plan;
   }
-  fire() {
+  fire(continuous = false) {
     if (this.cooldown > 0 || this.ammo === 0 || (this.plan && !this.plan.shell))
       return false;
     this.plan = null;
     this.ammo--;
-    this.cooldown = this.weapon.delay;
+    // A held burst keeps its fractional clock. A tap starts a new one.
+    // Never pay back a long stall with a pair of shots on adjacent frames.
+    const carry = continuous && this.weapon.auto ? this.overrun : 0;
+    this.cooldown =
+      this.weapon.delay - Math.min(carry, this.weapon.delay * 0.32);
+    this.overrun = 0;
     this.shot++;
     return true;
   }
   update(dt) {
-    this.cooldown = Math.max(0, this.cooldown - dt);
+    if (dt > 0) {
+      this.overrun = this.cooldown > 0 ? Math.max(0, dt - this.cooldown) : 0;
+      this.cooldown = this.cooldown - dt < 1e-8 ? 0 : this.cooldown - dt;
+    }
     if (this.plan) {
       const n = advanceReload(this.plan, dt);
       this.ammo += n;
