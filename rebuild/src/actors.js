@@ -1,4 +1,12 @@
-import { uniform } from "./uniform.js";
+import {
+  glove,
+  startMotion,
+  poseBot,
+  giveSpace,
+  travel,
+  startle,
+} from "./bot-motion.js";
+import { uniform, settleKit } from "./uniform.js";
 import { headwear, outfit } from "./wardrobe.js";
 import { insidePlan } from "./floorplans.js";
 import { dress, followBody } from "./drape.js";
@@ -327,8 +335,10 @@ export class Actors {
       visual.position.y *= h;
       root.updateMatrixWorld(true);
     }
-    if (kind === "bot") uniform(actor, slot);
-    else outfit(actor, this.world.siteId);
+    if (kind === "bot") {
+      uniform(actor, slot);
+      startMotion(actor);
+    } else outfit(actor, this.world.siteId);
     characterSurface(actor);
     dress(actor);
     // A conservative envelope for the whole animated body, expressed in each
@@ -425,6 +435,7 @@ export class Actors {
   ) {
     if (a.dead) return false;
     a.hp -= damage;
+    startle(a, zone, force);
     a.impact = { head: zone === "head", zone };
     a.stagger = zone.startsWith("leg") ? 0.49 : zone === "head" ? 0.45 : 0.33;
     impulseActor(a, point ?? a.pos, direction, zone, force, this.world);
@@ -533,7 +544,8 @@ export class Actors {
     if (paused) return;
     this.hearing.update(dt);
     for (const a of this.list) {
-      selectCharacterDetail(a, player.distanceToSquared(a.pos));
+      a.playerDistanceSq = player.distanceToSquared(a.pos);
+      selectCharacterDetail(a, a.playerDistanceSq);
       if (!a.dead) {
         resetPose(a);
         a.mixer.update(dt);
@@ -549,6 +561,7 @@ export class Actors {
         collapsePose(a, dt, this.sound);
         followBody(a, dt);
         const body = a.collapse?.body;
+        if (a.clothing && !body?.culled) settleKit(a, dt);
         if (body?.asleep && !body.culled) {
           for (const n of a.bounds ?? []) {
             n.boundingBox.getBoundingSphere(n.boundingSphere);
@@ -589,14 +602,21 @@ export class Actors {
         }
         a.flashTime = Math.max(0, (a.flashTime ?? 0) - dt);
         if (a.flash) a.flash.visible = a.flashTime > 0;
-        if (!a.rival) continue;
-        focus = a.rival.pos;
+        if (a.rival) focus = a.rival.pos;
       }
       const delta = focus.clone().sub(a.pos),
         distance = Math.hypot(delta.x, delta.z);
       const hostile = a.kind === "infected" || a.kind === "bot";
       let target = focus,
         pursuit = hostile && active;
+      const bot = a.motion;
+      const seen =
+        bot &&
+        a.rival &&
+        active &&
+        distance < 8.4 &&
+        this.world.sightClear(a.pos, focus);
+      let travelled = false;
       if (a.awareness) {
         const brain = a.awareness;
         const previous = brain.state;
@@ -709,7 +729,7 @@ export class Actors {
         3,
         dt,
       );
-      if (hostile && active) {
+      if (hostile && active && (!bot || a.rival)) {
         if (a.kind === "infected" && a.swing) {
           a.swing.time += dt;
           if (!a.swing.struck && a.swing.time >= 0.34) {
@@ -743,19 +763,14 @@ export class Actors {
           a.kind === "bot" &&
           !a.stagger &&
           distance < 8.4 &&
-          (this.world.sightClear?.(a.pos, focus) ??
-            this.lineOfSight(a, focus.clone().setY(1.2)))
+          (bot
+            ? seen
+            : (this.world.sightClear?.(a.pos, focus) ??
+              this.lineOfSight(a, focus.clone().setY(1.2))))
         ) {
-          if (mode === "bots") {
-            const sidestep = Math.sin(a.phase * 2.7) * 0.82,
-              advance = distance > 5 ? 0.75 : distance < 2 ? -0.9 : 0;
-            const dir = delta.clone().setY(0).normalize();
-            this.world.move(
-              a.pos,
-              (dir.x * advance + dir.z * sidestep) * dt,
-              (dir.z * advance - dir.x * sidestep) * dt,
-              0.22,
-            );
+          if (bot) {
+            giveSpace(a, dt, this.world, delta, distance);
+            travelled = true;
           }
           if (
             a.attack <= 0 &&
@@ -817,12 +832,16 @@ export class Actors {
               );
               irregular = a.drive;
             }
-            this.world.move(
-              a.pos,
-              v.x * a.speed * irregular * dt,
-              v.z * a.speed * irregular * dt,
-              0.22,
-            );
+            if (bot) {
+              travel(a, dt, this.world, v.x * a.speed, v.z * a.speed);
+              travelled = true;
+            } else
+              this.world.move(
+                a.pos,
+                v.x * a.speed * irregular * dt,
+                v.z * a.speed * irregular * dt,
+                0.22,
+              );
             facing = Math.atan2(v.x, v.z);
           }
           if (
@@ -872,6 +891,7 @@ export class Actors {
         this.world.move(a.pos, away.x, away.z, 0.22);
         retreating = true;
       }
+      if (bot && !travelled) travel(a, dt, this.world, 0, 0);
       if (!pursuit || a.stagger) a.drive = 0;
       const actualSpeed = before.distanceTo(a.pos) / Math.max(0.001, dt),
         moved = actualSpeed > 0.025;
@@ -886,7 +906,11 @@ export class Actors {
           );
         }
       }
-      if (!a.recovery)
+      if (bot) {
+        const error = angleDelta(a.root.rotation.y, facing);
+        const turn = clamp(error * 6.25, -4.15, 4.15);
+        a.root.rotation.y += turn * dt * (1 - 0.68 * bot.flinch);
+      } else if (!a.recovery)
         a.root.rotation.y +=
           angleDelta(a.root.rotation.y, facing) *
           (1 - Math.exp(-dt * (moved ? 6 : 2.2)));
@@ -915,7 +939,15 @@ export class Actors {
               : a.variant === "female"
                 ? "femaleIdle"
                 : "idle";
-      if (a.kind === "bot" && moved) action = "walk";
+      if (bot) {
+        // Boots have their own contacts. Keep the slower torso motion on side steps.
+        action =
+          moved && bot.stride > 0.59
+            ? "walk"
+            : a.variant === "female"
+              ? "femaleIdle"
+              : "idle";
+      }
       if (!a.clips?.[action]) action = moved ? "walk" : "idle";
       this.action(a, action);
       const clip = a.clips?.[action];
@@ -951,13 +983,21 @@ export class Actors {
           .get("neck_01")
           ?.rotateZ(-0.015 * load * Math.sin(step - 0.34) - 0.48 * uneven);
       }
-      followBody(a, dt, actualSpeed);
+      if (!bot) followBody(a, dt, actualSpeed);
       reactionPose(a, dt);
-      if (!a.awareness || a.awareness.visible)
+      if (bot) {
+        updateBalance(a, dt, this.world, rotateBoneWorld);
+        poseBot(a, dt, this.world, this.sound, distance, facing, seen);
+      }
+      if (bot && active && !seen) {
+        const waypoint = a.path[0];
+        if (waypoint) lookAtPlayer(a, waypoint, a.pos.distanceTo(waypoint), dt);
+      } else if (!a.awareness || a.awareness.visible)
         lookAtPlayer(a, focus, distance, dt);
       else if (target) lookAtPlayer(a, target, a.pos.distanceTo(target), dt);
-      updateBalance(a, dt, this.world, rotateBoneWorld);
+      if (!bot) updateBalance(a, dt, this.world, rotateBoneWorld);
       if (a.gear) {
+        settleKit(a, dt);
         const shoulder = a.bones
           .get("neck_01")
           .getWorldPosition(new THREE.Vector3());
@@ -967,10 +1007,19 @@ export class Actors {
             new THREE.Vector3(-0.024, -0.13, 0.294 - (a.flashTime ?? 0) * 0.51),
           );
         a.gear.rotation.x =
-          -(a.flashTime ?? 0) * 1.3 + 0.024 * Math.sin(a.phase * 4);
+          -(a.flashTime ?? 0) * 1.3 +
+          0.013 * bot.breath +
+          0.23 * (1 - bot.ready) +
+          0.28 * bot.flinch;
+        a.gear.rotation.z =
+          0.074 * bot.side + 0.21 * bot.twist.x + 0.028 * bot.shift;
+        a.gear.rotation.y =
+          Math.PI +
+          clamp(angleDelta(a.root.rotation.y, facing) * 0.31, -0.23, 0.23) +
+          0.055 * bot.twist.x;
       }
       if ((a.kind === "bot" || a.swing) && a.bones?.size) {
-        a.root.updateMatrixWorld(true);
+        if (!bot) a.root.updateMatrixWorld(true);
         const rig = { root: a.root, bones: a.bones, aim: Hands.prototype.aim };
         const reach = a.swing
           ? Math.sin(Math.min(1, a.swing.time / 0.72) * Math.PI)
@@ -978,10 +1027,8 @@ export class Actors {
         for (const [side, x, y, z] of [
           ["r", -0.12, 1.13, 0.34],
           ["l", 0.12, 1.17, 0.56],
-        ])
-          Hands.prototype.solve.call(
-            rig,
-            side,
+        ]) {
+          const goal =
             a.handholds?.[side === "r" ? 0 : 1]
               ?.getWorldPosition(new THREE.Vector3())
               .add(
@@ -991,10 +1038,13 @@ export class Actors {
                   -0.025,
                 ).applyQuaternion(a.root.quaternion),
               ) ??
-              a.root.localToWorld(
-                new THREE.Vector3(x, y + reach * 0.22, z + reach * 0.24),
-              ),
-          );
+            a.root.localToWorld(
+              new THREE.Vector3(x, y + reach * 0.22, z + reach * 0.24),
+            );
+          if (bot) glove(a, side, goal);
+          else Hands.prototype.solve.call(rig, side, goal);
+        }
+        if (bot) followBody(a, dt, actualSpeed);
       }
     }
     // Bodies occupy space, so a group cannot stack several faces in one place.

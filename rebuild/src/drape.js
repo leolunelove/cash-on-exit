@@ -35,7 +35,7 @@ export function dress(a) {
       s.uniforms.fabricLoad = { value: a.drape.load };
       s.uniforms.fabricUnit = { value: mesh.geometry.userData.unit };
       s.vertexShader =
-        "attribute vec4 drape; uniform vec4 fabricMotion,fabricLoad; uniform float fabricUnit; varying vec3 clothPos; varying vec2 hemShade;\n" +
+        "attribute vec4 drape; uniform int clothCut; uniform vec4 fabricMotion,fabricLoad; uniform float fabricUnit; varying vec3 clothPos; varying vec2 hemShade;\n" +
         s.vertexShader.replace(
           "#include <skinning_vertex>",
           `
@@ -55,6 +55,12 @@ export function dress(a) {
        foldAngle+=sin(drape.x*56.+dropY*37.)+shoulder*pull*2.7;
        float wav=.68*sin(foldAngle)+.32*sin(foldAngle*1.86+.7);
        float crease=wav*.0049*compression;
+       if(clothCut==4){
+         // Extra ease gathers over a bent knee or a raised elbow.
+         float elbow=sleeve*(1.-smoothstep(.04,.16,abs(dropY-.47)));
+         float concertina=dropY*159.+sin(drape.x*71.)*1.7+pull*3.+drape.z*36.;
+         crease+=.005*elbow*sin(concertina)+.004*knee*drag*sin(concertina*.8);
+       }
        crease+=shoulder*pull*.0037*sin(125.*armpit+4.*pull);
        vec3 fold=vec3(.010*hem*fabricMotion.x,.004*slack*drag,
          -.014*drag*hem+.009*fabricMotion.z*chest+.008*fabricMotion.w*side*knee-.009*drag*sleeve);
@@ -96,8 +102,15 @@ export function dress(a) {
            dye=mix(dye,vec3(.125,.104,.061),smoothstep(1.,1.13,camoShape));
            float stitch=fract(sin(dot(floor(cloth*230.),vec2(37.2,73.4)))*1356.);
            dye*=clamp(.3+lum*2.43,.32,1.28)*(.72+.36*stitch+.14*cos(125.*cloth.y+4.*sin(56.*cloth.x)));
-           float boot=smoothstep(1.23,1.42,clothPos.y);
-           diffuseColor.rgb=mix(mix(vec3(.035,.033,.029),dye,hemShade.y*(1.-boot)),diffuseColor.rgb,1.-smoothstep(.066,.131,clothPos.y));
+           float boot=smoothstep(1.29,1.33,clothPos.y);
+           float arm=smoothstep(.174,.23,abs(clothPos.x));
+           float cuff=1.-smoothstep(.002,.009,abs(clothPos.y-.458));
+           float knee=1.-smoothstep(.057,.085,abs(clothPos.y-1.039)+abs(abs(clothPos.x)-.107)*.52);
+           float binding=1.-smoothstep(.003,.009,abs(abs(clothPos.y-1.039)-.069));
+           dye*=1.-.52*arm*cuff-.4*knee-.42*binding;
+           float gloveShade=clamp(lum*1.9+.34,.39,1.31);
+           vec3 lining=vec3(.035,.036,.031)*gloveShade*(.87+.27*stitch);
+           diffuseColor.rgb=mix(mix(lining,dye,hemShade.y*(1.-boot)),diffuseColor.rgb,1.-smoothstep(.066,.131,clothPos.y));
          }else diffuseColor.rgb=mix(diffuseColor.rgb,tint*(lum*3.3+.038),hemShade.y*shirt*.72);
        }
        // Fine threads disappear before they become subpixel. A directional

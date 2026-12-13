@@ -1,4 +1,5 @@
 import {
+  bootPCM,
   syllablePCM,
   infectedPCM,
   spatialMix,
@@ -284,6 +285,17 @@ export class Sound {
       blocked,
       volume: kind === "bottle" ? 0.8 : 0.68,
       group: "objects",
+    });
+  }
+  boot(at, slot, sign, speed) {
+    if (!this.ctx || this.muted || this.characterPaused) return;
+    const take = slot * 2 + Number(sign > 0),
+      key = "boot" + take;
+    if (!this.reports.has(key)) this.reports.set(key, bootPCM(take));
+    this.character(this.reports.get(key), {
+      origin: at,
+      group: "boots",
+      volume: 0.17 + 0.08 * Math.min(speed, 1.7),
     });
   }
   creature(kind, actor, blocked = false) {

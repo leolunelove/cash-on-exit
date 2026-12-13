@@ -1,3 +1,4 @@
+import { settleKit } from "../src/uniform.js";
 import { JOBS } from "../src/state.js";
 import { casting, selectCharacterDetail } from "../src/cast.js";
 import test from "node:test";
@@ -688,4 +689,124 @@ test("only bots wear the three fitted uniform pieces, retained on respawn", asyn
     });
     system.clear();
   }
+});
+
+async function arenaBot(role = "worker", slot = 0) {
+  const { system } = await actor(role);
+  system.clear();
+  system.world.sightClear = () => true;
+  system.library.models.carbine = {
+    scene: new THREE.Mesh(
+      new THREE.BoxGeometry(),
+      new THREE.MeshBasicMaterial(),
+    ),
+  };
+  const bot = system.add("bot", new THREE.Vector3(), "", role, slot);
+  bot.attack = 999;
+  bot.phase = 1.25;
+  bot.mixer.setTime(0.48);
+  const player = new THREE.Vector3(0, 0, 2.7);
+  const update = (active = true, dt = 1 / 60) =>
+    system.update(dt, player, { mode: "bots", active });
+  return { bot, system, player, update };
+}
+test("bot sidesteps alternate load and land audibly with a planted support foot", async () => {
+  for (const [slot, role] of [
+    "worker",
+    "female",
+    "resident",
+    "contact",
+  ].entries()) {
+    const { bot, system, update } = await arenaBot(role, slot);
+    let steps = 0,
+      lift = 0;
+    system.sound.boot = (at, id, sign, speed) => {
+      assert.equal(id, slot);
+      assert.ok(at.y < 0.12 && at.y > 0.08 && Number.isFinite(speed));
+      steps++;
+    };
+    for (let i = 0; i < 110; i++) {
+      update(true, slot % 2 ? 1 / 45 : 1 / 60);
+      const m = bot.motion;
+      const support = m.feet.filter((f) => f !== m.swing?.foot);
+      const planted = Math.min(
+        ...support.map((f) =>
+          f.bone.getWorldPosition(new THREE.Vector3()).distanceTo(f.at),
+        ),
+      );
+      assert.ok(planted < 0.061, role + " support " + planted);
+      if (m.swing)
+        lift = Math.max(lift, m.swing.foot.at.y - m.swing.foot.height);
+      assert.ok(m.feet[0].at.distanceTo(m.feet[1].at) < 0.61);
+    }
+    assert.ok(lift > 0.03 && steps >= 2);
+    assert.ok(bot.clothing.tension.toArray().every(Number.isFinite));
+    system.clear();
+  }
+});
+test("the lower scarf follows the chest as the head turns, and each vest settles independently", async () => {
+  const { bot, player, system, update } = await arenaBot();
+  const other = system.add(
+    "bot",
+    new THREE.Vector3(-5, 0, -4),
+    "",
+    "worker",
+    0,
+  );
+  assert.equal(other.uniform[0].geometry, bot.uniform[0].geometry);
+  assert.notEqual(other.clothing.tension, bot.clothing.tension);
+  assert.notEqual(other.uniform[0].material, bot.uniform[0].material);
+  player.x = 1.84;
+  for (let i = 0; i < 12; i++) update(false);
+  bot.head.rotateY(0.38);
+  settleKit(bot, 0);
+  const [helmet, chest] = bot.uniform,
+    k = bot.clothing;
+  const hem = new THREE.Vector3(0, -0.23, -0.09);
+  const moved = hem
+    .clone()
+    .applyMatrix4(k.collar)
+    .applyMatrix4(helmet.matrixWorld);
+  const expected = hem
+    .clone()
+    .applyMatrix4(k.rest)
+    .applyMatrix4(chest.matrixWorld);
+  assert.ok(expected.distanceTo(moved) < 1e-5);
+  assert.ok(
+    moved.distanceTo(hem.clone().applyMatrix4(helmet.matrixWorld)) > 0.005,
+  );
+  assert.ok(Math.abs(k.tension.x) > 0.02);
+  for (let i = 0; i < 100; i++) update(false);
+  // Only the slow idle weight shift remains once the turn settles.
+  assert.ok(Math.abs(k.tension.x - bot.motion.shift * 0.35) < 0.018);
+  assert.ok(Math.abs(k.sway.v) < 0.15);
+  system.clear();
+});
+test("a close encounter provokes one brace and impacts settle on the correct side", async () => {
+  const { bot, system, player, update } = await arenaBot();
+  player.z = 1.35;
+  update();
+  assert.ok(bot.motion.brace.x > 0);
+  const blink = bot.closedAt;
+  for (let i = 0; i < 9; i++) update();
+  assert.equal(blink, bot.closedAt);
+  for (const [side, sign] of [
+    ["l", 1],
+    ["r", -1],
+  ]) {
+    system.hit(
+      bot,
+      10,
+      locationOf(bot, "upperarm_" + side),
+      new THREE.Vector3(0, 0, -1),
+      "shoulder_" + side,
+      0.86,
+    );
+    update(false);
+    assert.ok(bot.motion.twist.x * sign > 0);
+    assert.ok(bot.motion.flinch > 0.75);
+    for (let i = 0; i < 90; i++) update(false);
+    assert.ok(bot.motion.flinch < 0.01 && Math.abs(bot.motion.twist.x) < 0.01);
+  }
+  system.clear();
 });

@@ -484,3 +484,34 @@ export function locationPCM(site, seed, rate = 22050) {
   }
   return out;
 }
+
+// Heel contact, softer toe roll and a short trailing rustle of webbing.
+export function bootPCM(seed, rate = 22050) {
+  const noise = random(181 + seed * 23),
+    out = new Float32Array(Math.ceil(0.285 * rate));
+  let low = 0,
+    mid = 0;
+  const pitch = 87 + noise() * 21;
+  const toe = 0.064 + noise() * 0.018;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate,
+      n = noise() * 2 - 1;
+    low += 0.058 * (n - low);
+    mid += 0.39 * (n - mid);
+    const thump = Math.sin(TAU * t * (pitch - 63 * t)) * 0.31 + low * 1.62;
+    const scuff = (mid - low) * 0.59 + low * 0.77;
+    const pad = Math.max(0, t - toe);
+    const shoe =
+      thump * Math.exp(-t * 36) +
+      scuff * Math.exp(-t * 58) +
+      (t > toe ? (0.26 * thump + 0.61 * scuff) * Math.exp(-pad * 38) : 0);
+    const rustle =
+      (n - mid) *
+      (0.065 + 0.022 * Math.sin(101 * t)) *
+      Math.sin((Math.PI * t) / 0.285) ** 3;
+    out[i] =
+      Math.tanh(1.4 * (shoe + rustle)) *
+      Math.min(1, t * 228, (out.length - i - 1) / 360);
+  }
+  return out;
+}

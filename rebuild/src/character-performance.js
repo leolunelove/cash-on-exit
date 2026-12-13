@@ -118,7 +118,8 @@ export function facialPerformance(a, dt) {
 }
 
 export function lookAtPlayer(a, player, distance, dt) {
-  if (!a.head || !a.lookAxis || distance > 5 || a.dead) return;
+  if (!a.head || !a.lookAxis || distance > (a.motion ? 8.4 : 5) || a.dead)
+    return;
   a.root.updateMatrixWorld(true);
   const at = a.head.getWorldPosition(new THREE.Vector3());
   const target = player
@@ -127,8 +128,9 @@ export function lookAtPlayer(a, player, distance, dt) {
     .sub(at);
   const yaw = Math.atan2(target.x, target.z);
   const relative = clamp(angleDelta(a.root.rotation.y, yaw), -0.65, 0.65);
-  const glance =
-    a.kind === "infected"
+  const glance = a.motion
+    ? 0.047 * Math.sin(a.phase * 2.66 + a.slot) * (1 - a.motion.ready)
+    : a.kind === "infected"
       ? Math.sin(a.phase * 0.91 + a.id) * 0.075
       : (a.speaking ? 0.124 : 0.28) *
         Math.max(0, Math.cos(a.phase * 1.17 + a.id)) ** 9 *
@@ -136,7 +138,7 @@ export function lookAtPlayer(a, player, distance, dt) {
   a.lookYaw = damp(
     a.lookYaw ?? 0,
     relative + glance,
-    a.speaking ? 10 : a.kind === "infected" ? 3.5 : 6,
+    a.motion ? 13 : a.speaking ? 10 : a.kind === "infected" ? 3.5 : 6,
     dt,
   );
   a.lookPitch = damp(
@@ -160,7 +162,7 @@ export function lookAtPlayer(a, player, distance, dt) {
   const heading = a.root.rotation.y + a.lookYaw;
   const desired = new THREE.Vector3(
     Math.sin(heading),
-    Math.tan(a.lookPitch + nod),
+    Math.tan(a.lookPitch + nod - (a.motion?.flinch ?? 0) * 0.21),
     Math.cos(heading),
   ).normalize();
   const current = a.lookAxis
@@ -180,7 +182,7 @@ export function lookAtPlayer(a, player, distance, dt) {
       .multiply(orientation),
   );
   a.head.updateWorldMatrix(false, true);
-  if (attentive || a.kind === "infected")
+  if (attentive || a.motion || a.kind === "infected")
     fixate(a, target.add(at), attentive ? 0.91 : 0.75);
 }
 
