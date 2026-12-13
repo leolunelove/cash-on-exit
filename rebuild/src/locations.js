@@ -1,4 +1,6 @@
+import { linen, washerGlass } from "./finishes.js";
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { market } from "./market.js";
 import { arenaInterior } from "./arenas.js";
 export { arenaInterior };
@@ -8,46 +10,110 @@ const chalk = "#c8c7ba",
   ebony = "#192020",
   mint = "#557873";
 
-// Contact darkening follows solid footprints. One draw for all of the
-// baseboards, cabinet feet and furniture, including the bunker gallery.
-// Batch repeated static fixtures in world space. Moving leaves, planks,
-// interactive lights and per-instance decals keep their own identity.
+// Assemble opaque static architecture once. Keep groups local so the
+// camera and each light can cull the opposite side of the building.
+// Dynamic parts, including breakable light tubes, keep their own meshes.
 function batch(w) {
   const individual = new Set([
     ...w.windows.flatMap((win) => win.boards),
     ...w.lights.map((l) => l.tube),
   ]);
-  const sets = new Map();
-  for (const o of w.root.children) {
+  const finishes = new Set(w.materials.values());
+  const groups = new Map();
+  const paints = new Map();
+  const pieces = [];
+  for (const obj of w.root.children) {
+    if (obj.userData.furnishing) {
+      obj.updateMatrix();
+      pieces.push(...obj.children);
+    } else pieces.push(obj);
+  }
+  for (const o of pieces) {
     if (
       !o.isMesh ||
       o.isInstancedMesh ||
       o.children.length ||
+      !o.visible ||
       !o.castShadow ||
       individual.has(o) ||
-      o.material.transparent
+      o.material.transparent ||
+      !["BoxGeometry", "CylinderGeometry"].includes(o.geometry.type)
     )
       continue;
-    const key = o.material.uuid + o.geometry.uuid;
-    const list = sets.get(key) ?? [];
-    list.push(o);
-    sets.set(key, list);
+    const m = o.material,
+      paint = finishes.has(m);
+    const materialKey = paint
+      ? "paint:" + m.roughness + ":" + m.metalness
+      : m.uuid;
+    const z = o.parent === w.root ? o.position.z : o.parent.position.z;
+    const zone =
+      w.mode === "site"
+        ? z > 0
+          ? "street"
+          : z < -6
+            ? "back"
+            : "front"
+        : Math.sign(z);
+    const key = zone + ":" + materialKey;
+    if (!groups.has(key)) groups.set(key, { list: [], materialKey, paint });
+    groups.get(key).list.push(o);
   }
-  for (const list of sets.values()) {
-    if (list.length < 4) continue;
-    const first = list[0];
-    const mesh = w.own(
-      new T.InstancedMesh(first.geometry, first.material, list.length),
-    );
-    list.forEach((o, i) => {
+  for (const { list, paint, materialKey } of groups.values()) {
+    if (list.length < 2) continue;
+    let material = list[0].material;
+    if (paint) {
+      if (!paints.has(materialKey)) {
+        const base = w.own(material.clone());
+        const wear = w.library.materials.worn.map;
+        if (wear) {
+          base.map = wear;
+          base.customProgramCacheKey = () => "pigment";
+          base.onBeforeCompile = (shader) => {
+            shader.fragmentShader = shader.fragmentShader.replace(
+              "#include <map_fragment>",
+              `
+              vec3 stains=texture2D(map,vMapUv).rgb;
+              diffuseColor.rgb*=mix(vec3(.76),vec3(1.17),stains);
+            `,
+            );
+          };
+        }
+        base.vertexColors = true;
+        base.color.set(0xffffff);
+        paints.set(materialKey, base);
+      }
+      material = paints.get(materialKey);
+    }
+    const parts = list.map((o) => {
       o.updateMatrix();
-      mesh.setMatrixAt(i, o.matrix);
-      o.removeFromParent();
+      const g = o.geometry.clone().applyMatrix4(o.matrix);
+      if (o.parent !== w.root) g.applyMatrix4(o.parent.matrix);
+      if (paint) {
+        const color = o.material.color,
+          p = g.attributes.position;
+        const tint = new Float32Array(p.count * 3);
+        for (let i = 0; i < p.count; i++) {
+          // Subtle accumulated dirt on skirting and lower cabinet panels.
+          const light =
+            0.78 + 0.22 * T.MathUtils.smoothstep(p.getY(i), 0.025, 0.45);
+          tint[i * 3] = color.r * light;
+          tint[i * 3 + 1] = color.g * light;
+          tint[i * 3 + 2] = color.b * light;
+        }
+        g.setAttribute("color", new T.BufferAttribute(tint, 3));
+      }
+      return g;
     });
+    const mesh = new T.Mesh(w.own(mergeGeometries(parts)), material);
     mesh.castShadow = mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    mesh.geometry.computeBoundingSphere();
+    for (const o of list) o.removeFromParent();
     w.root.add(mesh);
   }
 }
+
+// Contact darkening follows the solid footprints.
 export function finishRoom(w) {
   batch(w);
 
@@ -225,10 +291,10 @@ function flat(w) {
   w.cylinder(1.92, 0.85, -2.08, 0.038, 0.142, "#a69b86");
   // Mattress, folded duvet, pillows, slatted timber headboard.
   b(3.45, 0.228, -7.42, 1.74, 0.455, 1.41, w.library.materials.timber, true);
-  b(3.45, 0.502, -7.42, 1.78, 0.158, 1.44, chalk);
-  b(3.17, 0.622, -7.42, 1.244, 0.142, 1.455, "#49575b");
+  linen(w, 3.45, 0.502, -7.42, 1.78, 0.158, 1.44, chalk);
+  linen(w, 3.17, 0.622, -7.42, 1.244, 0.142, 1.455, "#49575b");
   for (const z of [-7.74, -7.1])
-    b(4.06, 0.638, z, 0.406, 0.146, 0.526, "#ccc8b6").rotation.y = 0.12;
+    linen(w, 4.06, 0.638, z, 0.406, 0.146, 0.526, "#ccc8b6").rotation.y = 0.12;
   for (let i = 0; i < 10; i++)
     b(
       4.354,
@@ -239,6 +305,16 @@ function flat(w) {
       0.117,
       w.library.materials.timber,
     );
+  // Bedside light and a tangle of personal effects.
+  cabinet(w, 3.75, -8.548, 0.59, 0.474, 0.545, w.library.materials.timber, 2);
+  w.paper(3.611, 0.507, -8.493, -0.21);
+  w.cylinder(3.842, 0.53, -8.55, 0.114, 0.035, iron);
+  w.cylinder(3.842, 0.709, -8.55, 0.018, 0.342, iron);
+  w.cylinder(3.842, 0.91, -8.55, 0.151, 0.216, warm);
+  const glow = new T.PointLight("#ffb269", 1.32, 2.6);
+  glow.position.set(3.66, 0.887, -8.43);
+  w.root.add(glow);
+  w.grime(3.282, 1.565, -9.89, 2.07, 2.19, 0, "leaking003", 0.5);
   w.radiator(4.14, -8.98, -pi / 2);
   w.clutter(0.11, -9.35);
   w.light(0.45, 2.56, -1.54, "#f4dcb0", 6);
@@ -248,7 +324,7 @@ function flat(w) {
   w.light(2.34, 2.59, -8.97, "#a6c4d8", 4);
 }
 const lensRim = new T.TorusGeometry(0.297, 0.021, 6, 40);
-function machine(w, x, z, sign, index) {
+function machine(w, x, z, sign, index, centers) {
   const b = w.box.bind(w),
     steel = w.mat("#b6bbb1", 0.26, 0.57);
   b(x, 0.99, z, 0.906, 1.978, 0.931, "#aeb3ad", true);
@@ -265,6 +341,37 @@ function machine(w, x, z, sign, index) {
       const ring = w.cylinder(x + sign * off, y - 0.016, z, r, h, material);
       ring.rotation.z = pi / 2;
     }
+    centers.push([x + sign * 0.586, y - 0.016, z, sign]);
+    for (let key = 0; key < 4; key++) {
+      b(
+        x + sign * 0.524,
+        y + 0.391,
+        z + sign * (0.02 + key * 0.039),
+        0.023,
+        0.026,
+        0.029,
+        key === index % 4 ? "#d4ae60" : "#bcb9a2",
+      );
+      b(
+        x + sign * 0.524,
+        y + 0.427,
+        z + sign * (0.02 + key * 0.039),
+        0.003,
+        0.004,
+        0.026,
+        "#eae7db",
+      );
+    }
+    for (let vent = 0; vent < 5; vent++)
+      b(
+        x + sign * 0.489,
+        y - 0.39 + vent * 0.012,
+        z - 0.247,
+        0.012,
+        0.005,
+        0.238,
+        iron,
+      );
     b(x + sign * 0.587, y, z + 0.282, 0.058, 0.18, 0.045, ebony);
     const rim = lensRim;
     const mesh = new T.Mesh(rim, w.mat("#b9bdb5", 0.23, 0.43));
@@ -304,10 +411,12 @@ function machine(w, x, z, sign, index) {
 }
 function wash(w) {
   const b = w.box.bind(w);
+  const centers = [];
   for (let i = 0; i < 6; i++) {
-    machine(w, -3.941, -0.753 - i * 1.012, 1, i);
-    if (i < 4) machine(w, 3.926, -2.887 - i * 1.012, -1, i + 1);
+    machine(w, -3.941, -0.753 - i * 1.012, 1, i, centers);
+    if (i < 4) machine(w, 3.926, -2.887 - i * 1.012, -1, i + 1, centers);
   }
+  washerGlass(w, centers);
   across(w, -7.44, -4.5, 4.5, -2.24, "boiler", "#b78d36");
   stripe(w, -7.344, 0.995, 6.645, mint);
   w.label("STAFF   /   BOILER", -2.26, 2.356, -7.35, 1.28, 0, "#4e4633");
@@ -330,7 +439,8 @@ function wash(w) {
     for (const end of [-1, 1])
       b(x, 0.81, z + end * 1.33, 0.933, 0.052, 0.07, iron);
     for (let j = 0; j < 4; j++)
-      b(
+      linen(
+        w,
         x,
         0.988 + j * 0.051,
         z + 0.68,
@@ -350,6 +460,15 @@ function wash(w) {
         ["#315b77", "#d37b41", "#bda568"][j],
       );
       w.cylinder(u, 1.205, z - 0.6, 0.03, 0.044, iron);
+      w.cylinder(u, 1.074, z - 0.6, 0.0585, 0.116, chalk);
+      w.cylinder(
+        u,
+        1.085,
+        z - 0.6,
+        0.059,
+        0.03,
+        ["#355a78", "#a13d1a", "#576249"][j],
+      );
     }
   }
   w.prop("trash", -3.27, 0, -6.891, { height: 0.5 });
@@ -388,9 +507,9 @@ function wash(w) {
 function bed(w, x, z, side) {
   const b = w.box.bind(w);
   b(x, 0.45, z, 1.94, 0.205, 0.795, iron, true);
-  b(x, 0.635, z, 1.94, 0.171, 0.852, "#c7c6b9");
-  b(x - side * 0.209, 0.727, z, 1.42, 0.098, 0.874, "#79969d");
-  b(x + side * 0.712, 0.77, z, 0.411, 0.153, 0.621, "#ebe4cf");
+  linen(w, x, 0.635, z, 1.94, 0.171, 0.852, "#c7c6b9");
+  linen(w, x - side * 0.209, 0.727, z, 1.42, 0.098, 0.874, "#79969d");
+  linen(w, x + side * 0.712, 0.77, z, 0.411, 0.153, 0.621, "#ebe4cf");
   for (const end of [-1, 1]) {
     for (const back of [-1, 1]) {
       const u = x + 0.932 * end,

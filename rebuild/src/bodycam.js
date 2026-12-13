@@ -85,7 +85,7 @@ export function createBodycam() {
       uHalf: { value: lensHalf(1) },
       uExposure: { value: 1.25 },
       uHurt: { value: 0 },
-      uGrain: { value: reduced ? 0.015 : 0.049 },
+      uGrain: { value: reduced ? 0.015 : 0.042 },
       uPulse: { value: 0 },
       uRoom: { value: new THREE.Vector2() },
       uAfter: { value: 0 },
@@ -134,7 +134,7 @@ export function createBodycam() {
         c.rb=mix(c.rb,vec2(tap(uv+fringe).r,tap(uv-fringe).b),.48+.38*edge);
         vec3 nearLight=(tap(uv+vec2(pixel.x,0.))+tap(uv-vec2(pixel.x,0.))+
           tap(uv+vec2(0.,pixel.y))+tap(uv-vec2(0.,pixel.y)))*.25;
-        c+=clamp(core-nearLight,-.09,.09)*(.58-.46*edge);
+        c+=clamp(core-nearLight,-.09,.09)*(.79-.58*edge);
         float band=cos(sensor.y*11.6+uTime*3.15);
         float gain=1.-.21*uAfter-.066*fault+room*uMotion*.018*band;
         c=max(c,vec3(0.))*uExposure*gain;

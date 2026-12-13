@@ -118,3 +118,30 @@ test("the gallery can be climbed from all breaches, but not through its retainin
   assert.equal(w.ground(0, -4), 0);
   assert.equal(w.windows.length, 0);
 });
+
+test("batching keeps hinges, lamps, barriers and pickups independent", () => {
+  const w = setup();
+  for (const level of [...JOBS, "zombies", "bots"]) {
+    if (typeof level === "string") w.arena(level);
+    else w.site(level);
+    const merged = w.root.children.filter(
+      (n) => n.isMesh && !n.matrixAutoUpdate && n.geometry.attributes.color,
+    );
+    assert.ok(merged.length > 0);
+    for (const light of w.lights) assert.equal(light.tube.parent, w.root);
+    for (const door of w.doors) {
+      assert.equal(door.leaf.parent, door.pivot);
+      assert.ok(door.leaf.children.length);
+    }
+    for (const win of w.windows)
+      for (const board of win.boards) assert.equal(board.parent, w.root);
+    for (const item of w.items) assert.equal(item.lid.parent, item.group);
+    const resource = merged[0].geometry;
+    let disposed = false;
+    resource.addEventListener("dispose", () => (disposed = true));
+    w.clear();
+    assert.ok(disposed);
+    assert.equal(w.geometry.size, 0);
+    assert.equal(w.resources.size, 0);
+  }
+});

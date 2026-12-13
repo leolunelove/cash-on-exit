@@ -1,10 +1,12 @@
 # Cash on Exit
 
-[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 13 · Desktop mouse and keyboard · WebGL 2
+[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 14 · Desktop mouse and keyboard · WebGL 2
 
 Take a private contract, meet the contact and get out alive. Payment clears when you extract.
 
-Field Build 13 adds fitted glove poses, smoother reload interruptions and a new stereo sound mix. Each site has its own ambient sounds, with occasional power dips and interference in the camera feed. The game follows the system reduced motion preference to suppress the new flash and camera impact.
+Field Build 14 adds room-specific wear, curved glass and fabric, and reuses scene depth for contact shadows. The game lowers internal resolution in sustained slow scenes and restores it once frame times recover. HUD text stays at display resolution.
+
+Each site has its own ambient sounds, with occasional power dips and interference in the camera feed. The game follows the system reduced motion preference to suppress the new flash and camera impact.
 
 - **Contracts** starts in the safehouse. Read an offer at the desk. Choose **Accept & depart** to go straight to the van, or **Accept & stay** to visit the workbench before leaving through the street door. Open your case, step outside and speak to your contact.
 - **Classic Zombies** is endless survival. Listen for boards breaking, repair windows for points and survive the next wave.

@@ -92,3 +92,7 @@ The Wick House, Rinse, St Anne, Rowe Print, Dispatch, Pump Room and Relay 9 layo
 ## Field Build 13
 
 The glove poses adapt the credited operator rig. The stereo shot sounds, light and smoke effects are procedural and original to Cash on Exit.
+
+## Field Build 14
+
+The floor wear masks, packaging artwork, washer drums and fabric shapes were created for Cash on Exit. Surface shading uses the existing credited material library.

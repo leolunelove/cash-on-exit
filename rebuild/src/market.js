@@ -63,7 +63,12 @@ function packaging(w) {
     c.lineTo(0, 180);
     c.fill();
     c.fillStyle = cream;
-    c.font = "italic bold 54px Georgia";
+    c.font = [
+      "italic bold 54px Georgia",
+      "bold 51px Arial",
+      "bold 67px Georgia",
+      "bold 48px monospace",
+    ][i % 4];
     c.textAlign = "center";
     c.fillText(name, 128, 106, 219);
     c.font = "bold 12px sans-serif";
@@ -79,18 +84,71 @@ function packaging(w) {
     );
     for (let n = 0; n < 18; n++)
       c.fillRect(206 + n * 2, 206, 1 + (n % 3 === 0), 24);
+    // Pantry stock uses several label layouts on one texture sheet.
+    if (i >= 4) {
+      const swatch = ["#e6952e", "#f2e3a8", "#c42f15", "#7a973c"][i % 4];
+      c.fillStyle = i % 2 ? "#f3e5b4" : swatch;
+      c.fillRect(0, 9, 256, 5);
+      c.fillRect(0, 246, 256, 6);
+      c.save();
+      c.translate(112, 153);
+      c.rotate(-0.22);
+      for (let j = 0; j < 5; j++) {
+        c.fillStyle = j % 2 === 0 ? swatch : cream;
+        c.beginPath();
+        c.ellipse(
+          j * 22 - 36,
+          5 * Math.cos(i + j),
+          17,
+          j % 2 ? 22 : 28,
+          0.21 * j,
+          0,
+          Math.PI * 2,
+        );
+        c.fill();
+      }
+      c.restore();
+      c.fillStyle = "#faf2d8";
+      c.fillRect(182, 123, 62, 61);
+      c.fillStyle = "#362d1d";
+      for (let j = 0; j < 6; j++)
+        c.fillRect(187, 129 + j * 9, 44 + ((i * j) % 11), j === 0 ? 5 : 2);
+      c.font = "bold 14px sans-serif";
+      c.fillStyle = cream;
+      c.fillText(
+        ["SEA SALT", "GOLD ROAST", "ORIGINAL", "NATURAL"][i % 4],
+        112,
+        40,
+      );
+    } else {
+      c.fillStyle = ink;
+      c.fillRect(0, 8, 256, 17);
+      c.fillRect(0, 34, 256, 3);
+      c.fillStyle = cream;
+      c.fillRect(14, 119, 103, 45);
+      c.fillStyle = ink;
+      for (let j = 0; j < 5; j++)
+        c.fillRect(20, 123 + j * 8, 73 + ((j * 11) % 22), 3);
+      c.beginPath();
+      c.arc(198, 142, 28, 0, Math.PI * 2);
+      c.fillStyle = cream;
+      c.fill();
+      c.font = "bold 20px sans-serif";
+      c.fillStyle = ink;
+      c.fillText("1L", 198, 149);
+    }
     c.restore();
   });
   const map = w.own(new T.CanvasTexture(sheet));
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
-  const flat = w.own(new T.MeshStandardMaterial({ map, roughness: 0.62 }));
+  const flat = w.own(new T.MeshStandardMaterial({ map, roughness: 0.48 }));
   const cold = w.own(
     new T.MeshStandardMaterial({
       map,
       emissiveMap: map,
       emissive: 0xfff9db,
-      emissiveIntensity: 0.57,
+      emissiveIntensity: 0.72,
       roughness: 0.45,
     }),
   );
@@ -101,6 +159,7 @@ function packaging(w) {
       let geometry;
       if (type === "milk") {
         const profile = [
+          [0, 0],
           [0, 0.036],
           [0.008, 0.044],
           [0.172, 0.044],
@@ -109,11 +168,24 @@ function packaging(w) {
           [0.23, 0.019],
           [0.231, 0.021],
           [0.245, 0.021],
+          [0.245, 0],
         ];
         geometry = new T.LatheGeometry(
           profile.map(([y, r]) => new T.Vector2(r, y)),
-          10,
+          12,
         );
+        const pos = geometry.attributes.position;
+        for (let k = 0; k < pos.count; k++) {
+          const a = pos.getX(k),
+            b = pos.getZ(k),
+            h = pos.getY(k);
+          if (h > 0.19) continue;
+          const ratio =
+            Math.hypot(a, b) / Math.max(1e-6, (a ** 4 + b ** 4) ** 0.25);
+          pos.setX(k, a * ratio);
+          pos.setZ(k, b * ratio * 0.94);
+        }
+        geometry.computeVertexNormals();
       } else if (type === "tin")
         geometry = new T.CylinderGeometry(0.046, 0.046, 0.143, 12).translate(
           0,
@@ -132,8 +204,16 @@ function packaging(w) {
           v = uv.getY(j);
         if (type === "milk") {
           const h = position.getY(j);
-          u = u <= 0.5 ? u * 2 : 2 - u * 2;
-          v = h > 0.23 ? 0.58 : Math.min(0.99, h / 0.179);
+          u = Math.abs(Math.abs(u * 2 - 0.5) - 1);
+          v = h > 0.23 ? 0.935 : Math.min(0.85, h / 0.204);
+          if (h > 0.19 && h <= 0.23) v = 0.876;
+        } else if (
+          type === "carton" &&
+          Math.abs(geometry.attributes.normal.getZ(j)) < 0.5
+        ) {
+          // Narrow panels carry a nutrition block, never a stretched front.
+          u = 0.71 + u * 0.25;
+          v = 0.08 + v * 0.49;
         }
         uv.setXY(
           j,
@@ -160,7 +240,14 @@ function packaging(w) {
       const group = w.own(
         new T.InstancedMesh(geometry, material, instances.length),
       );
-      instances.forEach((m, i) => group.setMatrixAt(i, m));
+      const tint = new T.Color();
+      instances.forEach((m, i) => {
+        group.setMatrixAt(i, m);
+        const [x, y, z] = m.elements.slice(12, 15);
+        const value = 0.73 + 0.22 * Math.sin(231 * z + 57 * x + 22 * y);
+        const recess = material === cold && x < -3.395 ? 0.64 : 1;
+        group.setColorAt(i, tint.setScalar(value * recess));
+      });
       group.receiveShadow = true;
       // Use the solid backing for sight and impact queries.
       group.raycast = () => {};
@@ -274,7 +361,7 @@ export function market(w) {
           -3.268 - depth * 0.148 - random() * 0.038,
           y + 0.016,
           z,
-          Math.PI / 2 + random() * 0.3,
+          Math.PI / 2 + (random() - 0.5) * (j % 7 === 0 ? 2.6 : 0.53),
           (r === 1 ? 0.88 : 1) + random() * 0.08,
           j < 36,
         );
@@ -308,7 +395,7 @@ export function market(w) {
       "milk",
       Math.floor(random() * 3),
       x,
-      0.056,
+      x < -2.251 ? 0.066 : 0.054,
       z,
       rotation,
       1,
@@ -323,6 +410,17 @@ export function market(w) {
       0.49,
       0.013,
     );
+  }
+  // Price strips with missing tickets break up the long runs of metal.
+  const ticket = w.mat("#d4d0b0", 0.79);
+  for (let row = 0; row < 5; row++) {
+    const y = 0.336 + row * 0.32;
+    for (let j = 0; j < 10; j++) {
+      const z = -1.45 - j * 0.594;
+      box(-3.134, y, z, 0.003, 0.029, 0.116, ticket);
+      box(-3.131, y + 0.004, z - 0.02, 0.002, 0.008, 0.061, "#29282a");
+      box(-3.131, y, z + 0.035, 0.002, 0.018, 0.02, "#a6331d");
+    }
   }
   // Narrow paired aisles with a cross passage at each end.
   for (const [i, x] of [-1.06, 1.14].entries()) {
@@ -358,13 +456,33 @@ export function market(w) {
             x + s * (0.371 - random() * 0.1),
             y + 0.017,
             -2.473 - j * step,
-            s * 1.57 + random() * 0.15 - 0.075,
+            s * 1.57 + (random() - 0.5) * (j % 5 === 0 ? 0.98 : 0.28),
             0.88 + random() * 0.17,
           );
         }
       }
       box(x, y, -2.29, 0.87, 0.035, 0.225, cream);
       box(x, y, -2.17, 0.87, 0.054, 0.014, "#7b2318");
+      for (let j = 0; j < 3; j++) {
+        box(
+          x - 0.33 + j * 0.282,
+          y,
+          -2.161,
+          0.139,
+          0.041,
+          0.006,
+          j === 1 ? "#dfac42" : ticket,
+        );
+        box(
+          x - 0.36 + j * 0.282,
+          y + 0.005,
+          -2.157,
+          0.053,
+          0.012,
+          0.003,
+          "#3a3329",
+        );
+      }
       for (let j = 0; j < 6; j++)
         if (random() > 0.29)
           stock(

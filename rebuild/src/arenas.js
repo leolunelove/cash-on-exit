@@ -1,8 +1,24 @@
+import { wornFloor } from "./finishes.js";
 import * as T from "three";
 const pi = Math.PI;
 const iron = "#373d3c";
 function room(w, x, z, h) {
-  w.floor(0, 0, 2 * x, 2 * z, "damagedFloor");
+  w.box(
+    0,
+    -0.1,
+    0,
+    2 * x,
+    0.2,
+    2 * z,
+    wornFloor(
+      w,
+      w.library.materials.damagedFloor,
+      w.arenaName,
+      2 * x,
+      2 * z,
+      0,
+    ),
+  );
   w.ceiling(0, 0, 2 * x, 2 * z, h + 0.05);
   for (const side of [-1, 1]) {
     w.wall(x * side, 0, 0.24, z * 2, h);

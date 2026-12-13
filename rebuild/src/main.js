@@ -1,3 +1,4 @@
+import { FrameBudget } from "./performance.js";
 import { RoomTone, dustField } from "./atmosphere.js";
 import { Match, roster } from "./match.js";
 import { Impacts, visibleHit } from "./impacts.js";
@@ -73,10 +74,25 @@ scene.add(camera);
 const atmosphere = new RoomTone();
 const dust = dustField();
 scene.add(dust);
+const budget = new FrameBudget();
 const composer = new EffectComposer(renderer);
+// The composer swaps its buffers. Both can receive the scene on the next
+// frame, so each needs its own sampleable depth attachment.
+for (const target of [composer.renderTarget1, composer.renderTarget2]) {
+  target.depthTexture = new THREE.DepthTexture(target.width, target.height);
+}
+class SceneAO extends GTAOPass {
+  render(renderer, write, read, ...args) {
+    // Reconstruct normals from the opaque depth buffer. This also avoids
+    // transparent glass, smoke and the shadow decals occluding the room.
+    if (read.depthTexture !== this.depthTexture)
+      this.setGBuffer(read.depthTexture);
+    super.render(renderer, write, read, ...args);
+  }
+}
 composer.addPass(new RenderPass(scene, camera));
 // Contact occlusion grounds furniture and preserves the building's depth at rest.
-const contactAO = new GTAOPass(
+const contactAO = new SceneAO(
   scene,
   camera,
   512,
@@ -127,22 +143,16 @@ light.shadow.bias = -0.001;
 camera.add(light, light.target);
 const names = { bots: "BOT MATCH", zombies: "CLASSIC ZOMBIES" };
 function resize() {
-  const w = innerWidth,
-    h = innerHeight;
-  // Cap internal resolution on high-DPI displays. Text stays at native resolution.
-  const ratio = Math.min(
-    devicePixelRatio,
-    1.5,
-    Math.sqrt((2560 * 1440) / (w * h)),
-  );
+  const w = Math.max(1, innerWidth),
+    h = Math.max(1, innerHeight);
+  budget.reset();
+  const ratio = budget.ratio(w, h, devicePixelRatio);
   renderer.setPixelRatio(ratio);
-  composer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
+  composer.setPixelRatio(ratio);
   composer.setSize(w, h);
-  contactAO.setSize(
-    Math.ceil(w * renderer.getPixelRatio() * 0.7),
-    Math.ceil(h * renderer.getPixelRatio() * 0.7),
-  );
+  const scale = 0.7 - budget.level * 0.05;
+  contactAO.setSize(Math.ceil(w * ratio * scale), Math.ceil(h * ratio * scale));
   antialias.uniforms.resolution.value.set(
     1 / (w * renderer.getPixelRatio()),
     1 / (h * renderer.getPixelRatio()),
@@ -226,6 +236,7 @@ function reset() {
   buffered = 0;
   respawnTime = 0;
   game.match = null;
+  budget.reset();
   atmosphere.reset();
   dust.visible = false;
   sensor.uniforms.uPulse.value = sensor.uniforms.uHurt.value = 0;
@@ -1014,6 +1025,7 @@ function tick(now) {
   if (!game || document.hidden || (ui.paused && !transitioning)) return;
   const s = game.session,
     paused = ui.paused || transitioning || document.hidden;
+  if (!paused && !ui.open && game.recordTime > 1 && budget.sample(dt)) resize();
   if (!paused) {
     elapsed += dt;
     game.recordTime += dt;
