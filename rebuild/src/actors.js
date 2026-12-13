@@ -1,3 +1,4 @@
+import { uniform } from "./uniform.js";
 import { headwear, outfit } from "./wardrobe.js";
 import { insidePlan } from "./floorplans.js";
 import { dress, followBody } from "./drape.js";
@@ -326,7 +327,8 @@ export class Actors {
       visual.position.y *= h;
       root.updateMatrixWorld(true);
     }
-    outfit(actor, this.world.siteId);
+    if (kind === "bot") uniform(actor, slot);
+    else outfit(actor, this.world.siteId);
     characterSurface(actor);
     dress(actor);
     // A conservative envelope for the whole animated body, expressed in each
@@ -831,6 +833,7 @@ export class Actors {
             const door = this.world.doors.find(
               (d) =>
                 !d.open &&
+                !d.locked &&
                 Math.hypot(
                   d.x + Math.cos(d.base) * d.width * 0.5 - a.pos.x,
                   d.z - Math.sin(d.base) * d.width * 0.5 - a.pos.z,

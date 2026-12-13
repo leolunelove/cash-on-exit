@@ -108,6 +108,7 @@ for (const [i, row] of sick.entries()) {
 }
 const tenants = { flat: 15, press: 16, diner: 17, studio: 18 };
 const patients = {
+  flat: [5, 8],
   market: [20, 19, 21, 22],
   wash: [23, 24, 25],
   clinic: [26, 29, 27, 41, 28],

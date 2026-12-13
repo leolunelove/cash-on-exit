@@ -639,3 +639,53 @@ test("short hair follows the head, shares buffers at distance and switches detai
     system.clear();
   }
 });
+
+test("only bots wear the three fitted uniform pieces, retained on respawn", async () => {
+  for (const [slot, role] of [
+    "worker",
+    "female",
+    "resident",
+    "contact",
+  ].entries()) {
+    const { system, a } = await actor(role);
+    assert.equal(a.uniform, undefined);
+    assert.equal(
+      system.add("infected", new THREE.Vector3(), "", role).uniform,
+      undefined,
+    );
+    system.library.models.carbine = {
+      scene: new THREE.Mesh(
+        new THREE.BoxGeometry(),
+        new THREE.MeshBasicMaterial(),
+      ),
+    };
+    const spawn = () =>
+      system.add("bot", new THREE.Vector3(2, 0, 3), "Rook", role, slot);
+    const bot = spawn();
+    assert.equal(bot.outfit.cut, 4);
+    assert.equal(bot.uniform.length, 3);
+    const anchors = [
+      bot.head,
+      bot.bones.get("spine_03"),
+      bot.bones.get("pelvis"),
+    ];
+    bot.uniform.forEach((mesh, i) => {
+      assert.equal(mesh.parent, anchors[i]);
+      assert.ok(
+        mesh
+          .getWorldPosition(new THREE.Vector3())
+          .distanceTo(anchors[i].getWorldPosition(new THREE.Vector3())) < 0.25,
+      );
+    });
+    bot.visual.traverse((n) => {
+      if (n.material?.name === "Hair") assert.equal(n.visible, false);
+    });
+    system.clear();
+    const next = spawn();
+    next.uniform.forEach((m, i) => {
+      assert.notEqual(m, bot.uniform[i]);
+      assert.equal(m.geometry, bot.uniform[i].geometry);
+    });
+    system.clear();
+  }
+});

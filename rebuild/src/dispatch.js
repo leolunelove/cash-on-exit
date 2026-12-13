@@ -133,6 +133,7 @@ export function assignment(base, variant, rng = Math.random) {
   const site = base.location;
   const j = {
     ...base,
+    lines: [...base.lines],
     variant,
     condition: Math.floor(rng() * 3),
     trace: Math.floor(rng() * 65536),
@@ -256,6 +257,100 @@ export function assignment(base, variant, rng = Math.random) {
       (i) => (angles?.[i] ?? Math.PI) + rng() * 2.4 - 1.2,
     );
     j.timing = j.spawns.map(() => 0.4 + 2.1 * rng());
+  }
+  if (site === "flat") {
+    // One uninterrupted approach, with the authored 3B rooms at the far end.
+    j.block = 14.4;
+    j.goal = [base.goal[0], base.goal[1] - j.block];
+    if (j.person) j.personAt = [base.personAt[0], base.personAt[1] - j.block];
+    j.loose = [
+      ...base.loose.map(([k, x, y, z]) => [k, x, y, z - j.block]),
+      ["bottle", 0.89, 0.13, -2.81],
+      ["can", -0.74, 0.065, -7.13],
+    ];
+    j.keyRoom = j.trace % 2 ? "3A" : "Laundry";
+    j.lines = [
+      "Check the porter’s book for the spare. Buzz 3B if you must, but it rings every bell on the floor.",
+      ...j.lines,
+    ];
+    j.brief = "Cross the infected block and get into 3B. " + j.brief;
+    j.fee += 525;
+  }
+  if (j.id === "statement") {
+    j.proof = {
+      flat: "Signed lease",
+      diner: "Till receipt",
+      studio: "Backup tape",
+      press: "Punch cards",
+    }[site];
+    j.proofRoom = {
+      flat: "bedroom",
+      diner: "cold store",
+      studio: "last booth",
+      press: "archive",
+    }[site];
+    j.brief =
+      "Get " +
+      j.person +
+      " on record. Check their story against the evidence in the " +
+      j.proofRoom +
+      ". Bring back the footage.";
+    j.lines[1] =
+      "Get their account, then film the evidence. Leave the original here.";
+    j.fee += 200;
+  }
+  if (j.id === "power") {
+    const options = {
+      flat: [
+        [-3, -10.95, "3A"],
+        [2.49, -9.29, "laundry"],
+      ],
+      diner: [
+        [-1.17, -5.46, "counter"],
+        [-3.1, -6.1, "kitchen"],
+      ],
+      press: [
+        [2.86, -4.51, "press"],
+        [-2.64, -5.42, "cutter"],
+      ],
+      studio: [
+        [2.97, -4.66, "desk"],
+        [-1.56, -8.89, "booth hall"],
+      ],
+    };
+    j.feeds = base.spawns?.slice(0, 2) ?? options[site];
+    j.feed = (j.trace >> 2) % 2;
+    j.feedRoom =
+      j.feeds[j.feed][2] ??
+      (j.feeds[j.feed][0] < -0.9
+        ? "left side"
+        : j.feeds[j.feed][0] > 0.9
+          ? "right side"
+          : "centre aisle");
+    j.lines.push(
+      "The relay will show a return circuit. Match the tag on the way back. The wrong one trips the alarm.",
+    );
+    j.brief = j.brief.replace(
+      " and return to the van.",
+      " and confirm the matching circuit on your way out.",
+    );
+    j.fee += 175;
+  }
+  if (j.id === "recover") {
+    j.pagerSlot = j.trace % 2;
+    j.pager = base.spawns[j.pagerSlot];
+    j.pagerHint = {
+      wash: ["left bank of dryers", "right bank of dryers"],
+      storage: ["left aisle", "right aisle"],
+      pool: ["blue lockers", "right changing room"],
+    }[site][j.pagerSlot];
+    j.lines.unshift(
+      "The release fob is by the " +
+        j.pagerHint +
+        ". Listen for the chirp. The recall button can draw them away.",
+    );
+    j.brief = "Track the chirping fob to release the case. " + j.brief;
+    j.fee += 250;
   }
   return j;
 }

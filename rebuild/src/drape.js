@@ -87,7 +87,18 @@ export function dress(a) {
            tint*=1.-.62*piping;
          }
          float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11));
-         diffuseColor.rgb=mix(diffuseColor.rgb,tint*(lum*3.3+.038),hemShade.y*shirt*.72);
+         if(clothCut==4){
+           // Break up broad colours in neutral space so the pattern
+           // stays sewn to the sleeves and legs through animation.
+           vec2 cloth=floor((clothPos.xy+clothPos.z*vec2(.78,.32))*121.)/121.;
+           float camoShape=sin(48.*cloth.x+cos(cloth.y*49.)*1.8)+cos(cloth.y*32.+sin(cloth.x*13.)*3.);
+           vec3 dye=mix(tint*.45,tint*vec3(1.31,1.22,1.03),smoothstep(-.52,-.42,camoShape));
+           dye=mix(dye,vec3(.125,.104,.061),smoothstep(1.,1.13,camoShape));
+           float stitch=fract(sin(dot(floor(cloth*230.),vec2(37.2,73.4)))*1356.);
+           dye*=clamp(.3+lum*2.43,.32,1.28)*(.72+.36*stitch+.14*cos(125.*cloth.y+4.*sin(56.*cloth.x)));
+           float boot=smoothstep(1.23,1.42,clothPos.y);
+           diffuseColor.rgb=mix(mix(vec3(.035,.033,.029),dye,hemShade.y*(1.-boot)),diffuseColor.rgb,1.-smoothstep(.066,.131,clothPos.y));
+         }else diffuseColor.rgb=mix(diffuseColor.rgb,tint*(lum*3.3+.038),hemShade.y*shirt*.72);
        }
        // Fine threads disappear before they become subpixel. A directional
        // seam catches light at the placket, never on hands or exposed skin.

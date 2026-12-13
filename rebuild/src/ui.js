@@ -29,7 +29,8 @@ const keys = [
   ["Throw / Set down", "G / X"],
   ["Aim / Fire", "RMB / LMB"],
   ["Reload / Holster", "R / B"],
-  ["Headlight / Visor / Status", "F / V / Tab"],
+  ["Headlight / Visor / Wipe", "F / V / H"],
+  ["Status / Ring pager", "Tab / T"],
   ["Arena weapons", "1 2 3"],
   ["Pause / Audio", "Esc / M"],
 ];
@@ -298,7 +299,7 @@ export class UI {
     get("location").hidden = false;
     get("location").innerHTML = nav;
     get("meta").innerHTML =
-      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} ${this.page === "start" ? "<span>Field build 25</span>" : ""}`;
+      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} ${this.page === "start" ? "<span>Field build 26</span>" : ""}`;
   }
   show(page, game) {
     const prev = this.page;
@@ -428,9 +429,11 @@ export class UI {
       );
       const progress = offer.window
         ? offer.window.progress / 0.65
-        : offer.monitor
-          ? s.readTime / 1.6
-          : s.extraction / 2;
+        : offer.film
+          ? s.evidenceTime / 1.85
+          : offer.monitor
+            ? s.readTime / 1.6
+            : s.extraction / 2;
       get("prompt").style.setProperty(
         "--progress",
         String(offer.hold ? Math.min(1, progress || 0) : 0),

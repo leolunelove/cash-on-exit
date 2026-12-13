@@ -99,6 +99,10 @@ export function createBodycam() {
       uRoom: { value: new THREE.Vector2() },
       uBalance: { value: 0 },
       uVisor: { value: 0 },
+      uStains: { value: null },
+      uBeforeWipe: { value: null },
+      uSwipe: { value: -1 },
+      uDirty: { value: 0 },
       uLamp: { value: 0 },
       uAfter: { value: 0 },
       uMotion: { value: reduced ? 0 : 1 },
@@ -111,6 +115,8 @@ export function createBodycam() {
       uniform float uTime,uAspect,uHalf,uSourceTan,uExposure,uGrain,uHurt,uPulse;
       uniform vec2 uVelocity,uResolution,uRoom;
       uniform float uMotion,uAfter,uBalance,uLamp,uVisor;
+      uniform sampler2D uStains,uBeforeWipe;
+      uniform float uSwipe,uDirty;
       varying vec2 vUv;
       float hash(vec2 p){vec3 v=fract(vec3(p.xyx)*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);}
       // Keep the corners inside the source frame without wasting centre pixels.
@@ -140,6 +146,18 @@ export function createBodycam() {
         float lip=sensor.y-1.19+2.185*uVisor-.109*sensor.x*sensor.x;
         float glass=smoothstep(-.012,.015,lip);
         q*=1.+.006*glass*edge;
+        vec2 stain=vec2(0.);
+        if(uDirty>.5&&uVisor>.001){
+          // Stains ride up with the moving shield. Keep the centre of sight open.
+          vec2 st=vUv-vec2(0.,1.0925*(1.-uVisor));
+          stain=texture2D(uStains,st).rg;
+          if(uSwipe>=0.){
+            float boundary=-.12+1.24*uSwipe+.09*(st.y-.5)+.018*sin(st.y*51.);
+            stain=mix(stain,texture2D(uBeforeWipe,st).rg,smoothstep(boundary-.051,boundary+.037,st.x));
+          }
+          stain*=glass*smoothstep(.059,.29,length((st-.5)*vec2(uAspect,1.)));
+          q+=vec2(.003,-.004)*stain.x;
+        }
         vec2 uv=lens(q);
         vec2 motion=uVelocity*vec2(1.,uAspect)*(.115+.24*edge);
         motion+=uPulse*(vec2(.0008,.0026)+(uv-.5)*.009);
@@ -209,6 +227,14 @@ export function createBodycam() {
         c+=glass*vec3(.037,.062,.076)*(1.-smoothstep(.0,.017,abs(curve-.976)))*smoothstep(.41,.87,abs(sensor.x));
         c*=1.-.84*(1.-smoothstep(.017,.061,seal));
         c+=vec3(.121,.172,.184)*(1.-smoothstep(.0,.009,abs(lip-.042)));
+        if(uDirty>.5){
+          float light=.37+.44*uLamp+.33*min(l,1.);
+          vec3 dried=vec3(.235,.176,.103)*light;
+          vec3 blood=vec3(.29,.027,.014)*light;
+          c=mix(c,dried,stain.g*.8);
+          c=mix(c,blood+c*vec3(.19,.013,.007),min(.91,1.12*stain.r));
+          c+=vec3(.26,.12,.078)*stain.r*(1.-stain.r)*light;
+        }
         // A physical lens hood, strongest in the corners, independent of aspect.
         float rim=length(sensor*vec2(1.,.84));
         float corners=1.-.91*smoothstep(1.107,1.31,rim);

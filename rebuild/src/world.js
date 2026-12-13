@@ -1,4 +1,6 @@
 import { prepareSite } from "./field-equipment.js";
+import { wickHouse } from "./wick-house.js";
+import { missionProps } from "./field-work.js";
 import { deskSign } from "./lettering.js";
 import { plans, shell, fitWing } from "./floorplans.js";
 import { fitRearDoor, fitBulkhead } from "./van.js";
@@ -55,6 +57,7 @@ export class World {
     this.paperMaterial = null;
     this.machine = null;
     this.mains = true;
+    this.block = this.field = null;
     this.plan = this.incident = null;
     this.cargo =
       this.cabin =
@@ -634,6 +637,7 @@ export class World {
     }
   }
   toggle(door, player, paired = false) {
+    if (door.locked) return;
     if (door.pair && !paired) this.toggle(door.pair, player, true);
     door.latchTime = 0.235;
     door.drive = 0;
@@ -656,6 +660,7 @@ export class World {
   }
   // Project the impulse onto the direction of travel at the contact point.
   strikeDoor(door, point, direction, strength = 1) {
+    if (door.locked) return;
     const c = Math.cos(door.angle),
       s = Math.sin(door.angle);
     const lever = THREE.MathUtils.clamp(
@@ -670,6 +675,17 @@ export class World {
     door.velocity = THREE.MathUtils.clamp(door.velocity + impulse, -8, 8);
   }
   update(dt, player, people = []) {
+    if (this.block) {
+      const b = this.block;
+      const show =
+        player.z < b.entry.z ||
+        b.entry.open ||
+        Math.abs(b.entry.angle - b.entry.base) > 0.002;
+      if (show !== b.show) {
+        b.show = show;
+        for (const obj of b.interior) obj.visible = show;
+      }
+    }
     if (this.lightOrigin && this.lightOrigin.distanceToSquared(player) < 0.04) {
       this.updateDoors(dt, player, people);
       return;
@@ -1530,9 +1546,14 @@ export class World {
       );
     } else this.ceiling(0, -depth * 0.5, 9, depth);
     shell(this, job.location);
-    this.street = approach(this, job.location);
+    if (!job.block) this.street = approach(this, job.location);
     contractInterior(this, job);
     fitWing(this, job.location);
+    if (job.block) {
+      wickHouse(this, job);
+      this.street = approach(this, job.location);
+    }
+    missionProps(this, job);
     this.loose = [["bottle", 1.35, 0.13, 1.1], ...job.loose];
     // Park each van relative to the kerb, moving its hardware and collision
     // data together before batching the static surfaces.
@@ -1683,6 +1704,10 @@ export class World {
       this.parcel.pos.y = this.parcel.group.position.y + 0.177;
     }
     finishRoom(this);
+    if (this.block)
+      this.block.interior = this.root.children.filter(
+        (o) => o.userData.inside3B && o.visible,
+      );
     this.vehicle = this.root.children.filter((o) => o.userData.vehicle);
     return { spawn: new THREE.Vector3(dx, 0, 7), yaw: -1.05, pitch: -0.28 };
   }

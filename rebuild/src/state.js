@@ -202,7 +202,7 @@ export const JOBS = [
   ...nightJobs,
 ];
 export function readyForPickup(s) {
-  if (!s.job.item) return false;
+  if (!s.job.item || (s.job.pager && !s.hasFob)) return false;
   return s.job.id === "debt"
     ? s.step === 1
     : s.job.id === "recover" || s.kills >= s.job.spawns.length;
@@ -273,6 +273,12 @@ export class Session {
       phase: "arrival",
       step: 0,
       readTime: 0,
+      hasFob: false,
+      evidenceTime: 0,
+      logRead: false,
+      spare: false,
+      recall: false,
+      verifying: false,
       hp: 100,
       time: 0,
       ready: false,

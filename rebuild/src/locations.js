@@ -55,7 +55,10 @@ function batch(w, root = w.root) {
             ? "back"
             : "front"
         : Math.sign(z);
-    const key = (o.userData.vehicle ? "van" : zone) + ":" + materialKey;
+    const key =
+      (o.userData.vehicle ? "van" : o.userData.inside3B ? "3B" : zone) +
+      ":" +
+      materialKey;
     if (!groups.has(key)) groups.set(key, { list: [], materialKey, paint });
     groups.get(key).list.push(o);
   }
@@ -108,6 +111,7 @@ function batch(w, root = w.root) {
     const mesh = new T.Mesh(w.own(mergeGeometries(parts)), material);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.userData.vehicle = !!list[0].userData.vehicle;
+    mesh.userData.inside3B = !!list[0].userData.inside3B;
     mesh.matrixAutoUpdate = false;
     mesh.geometry.computeBoundingSphere();
     for (const o of list) o.removeFromParent();

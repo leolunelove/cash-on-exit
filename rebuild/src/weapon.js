@@ -675,12 +675,22 @@ export class Weapon {
         );
       }
       if (wipe) {
-        left.position.set(
-          -0.27 + 0.56 * slide,
-          -0.33 + 0.36 * engage + 0.058 * Math.sin(slide * Math.PI),
-          -0.225 - 0.045 * arc,
+        const sweep = envelope(t, 0.01, 0.18, 0.64, 0.88);
+        left.position
+          .copy(start)
+          .lerp(
+            v(
+              -0.3 + 0.57 * slide,
+              -0.057 + 0.042 * Math.sin(slide * Math.PI),
+              -0.175 - 0.034 * arc,
+            ),
+            sweep,
+          );
+        left.rotation.set(
+          1.19 * sweep,
+          (-0.56 + 0.69 * slide) * sweep,
+          (-0.87 + 0.55 * slide) * sweep,
         );
-        left.rotation.set(0.79, -0.5 + slide, -0.78 + 0.7 * slide);
       }
       grip = wipe
         ? 0.05

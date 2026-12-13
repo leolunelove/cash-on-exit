@@ -1,3 +1,11 @@
+import {
+  fieldObjective,
+  unlockBlock,
+  callPager,
+  updateField,
+  recordEvidence,
+} from "../src/field-work.js";
+import { Session } from "../src/state.js";
 import { assignment, Dispatch, sample } from "../src/dispatch.js";
 import { switchSupply } from "../src/field-equipment.js";
 import test from "node:test";
@@ -301,4 +309,121 @@ test("a cancelled monitor read keeps the preceding reading but pays nothing earl
   s.complete = true;
   assert.equal(sample(s, true, 2), false);
   assert.equal(s.step, 2);
+});
+
+test("the block stays connected through both key locations, and buzzing brings the lift forward", () => {
+  const w = setup();
+  for (const [r, noisy] of [
+    [0.4, false],
+    [0.41, true],
+  ]) {
+    const job = assignment(JOBS[0], 0, () => r),
+      s = new Session();
+    s.begin(job);
+    s.phase = "inside";
+    w.site(job);
+    const b = w.block,
+      entry = point(0, -1.34);
+    assert.ok(b.entry.locked && b.service.locked);
+    assert.ok(job.goal[1] < -25);
+    assert.equal(w.incident.origin.z, -8.42 - job.block);
+    assert.ok(w.blocked(0, -job.block));
+    w.toggle(b.entry, entry);
+    assert.equal(b.entry.open, false);
+    w.update(0.016, entry);
+    assert.ok(b.interior.length > 30 && b.interior.every((o) => !o.visible));
+    assert.equal(fieldObjective(s, w)[1], b.book);
+    route(w, entry, b.book);
+    s.logRead = true;
+    assert.equal(fieldObjective(s, w)[1], b.keys.position);
+    route(w, entry, b.keys.position);
+    const heard = [],
+      actors = { noise: (kind) => heard.push(kind) },
+      player = { pos: entry },
+      sound = { latch() {}, tone() {}, unease() {} };
+    s.spare = !noisy;
+    unlockBlock(w, s, actors, sound);
+    w.toggle(b.entry, entry);
+    for (let t = 0; t < 90; t++) w.update(1 / 60, entry);
+    assert.ok(b.interior.every((o) => o.visible));
+    assert.ok(!w.blocked(0, -job.block));
+    route(w, entry, point(...job.personAt));
+    updateField(s, w, actors, player, sound, 0.01);
+    assert.equal(b.service.open, noisy);
+    assert.equal(heard.includes("release"), noisy);
+    s.complete = true;
+    updateField(s, w, actors, player, sound, 0.01);
+    assert.ok(b.service.open);
+    w.clear();
+    assert.equal(w.block, null);
+  }
+});
+test("both return circuits and all evidence objects can be approached without crossing a solid", () => {
+  const w = setup();
+  for (const base of JOBS)
+    for (const v of [0, 1, 2]) {
+      const job = assignment(base, v, () => 0.4);
+      w.site(job);
+      const f = w.field;
+      for (const at of [
+        ...(f.feeds ?? []).map((d) => d.at),
+        f.proof,
+        f.pager?.at,
+      ].filter(Boolean)) {
+        const path = route(w, point(0, -1.34), at);
+        assert.ok(
+          Math.hypot(at.x - path.at(-1).x, at.z - path.at(-1).z) < 1.4,
+          job.name,
+        );
+        assert.ok(
+          !w.boxes.some(
+            (b) =>
+              b.minY < at.y &&
+              b.maxY > at.y &&
+              Math.abs(at.x - b.x) < b.w / 2 &&
+              Math.abs(at.z - b.z) < b.d / 2,
+          ),
+          job.name + " buried",
+        );
+      }
+      w.clear();
+    }
+});
+test("the fob gates the case and remote recall is a single spatial noise burst per attempt", () => {
+  const w = setup(),
+    job = assignment(JOBS[2], 0, () => 0.38),
+    s = new Session();
+  w.site(job);
+  s.begin(job);
+  s.phase = "inside";
+  assert.equal(readyForPickup(s), false);
+  assert.equal(callPager(s, w), false);
+  s.hasFob = true;
+  assert.ok(readyForPickup(s));
+  assert.ok(callPager(s, w));
+  assert.ok(!callPager(s, w));
+  const heard = [];
+  for (let i = 0; i < 400; i++)
+    updateField(
+      s,
+      w,
+      { noise: (kind, at) => heard.push([kind, at]) },
+      { pos: point(0, -1.88) },
+      { character() {} },
+      0.016,
+    );
+  assert.equal(heard.length, 4);
+  assert.ok(heard.every((e) => e[1] === w.field.pager.at));
+  s.begin(job);
+  assert.ok(!s.hasFob && !s.recall);
+  w.clear();
+});
+test("evidence needs uninterrupted framing after a statement", () => {
+  const s = { step: 0 };
+  assert.ok(!recordEvidence(s, true, 2));
+  s.step = 1;
+  assert.ok(!recordEvidence(s, true, 1.3));
+  assert.ok(!recordEvidence(s, false, 0.1));
+  assert.ok(!recordEvidence(s, true, 1.1));
+  assert.ok(recordEvidence(s, true, 0.8));
 });

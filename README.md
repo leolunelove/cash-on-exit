@@ -1,6 +1,6 @@
 # Cash on Exit
 
-[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 25 · Desktop mouse and keyboard · WebGL 2
+[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 26 · Desktop mouse and keyboard · WebGL 2
 
 Take a private contract, meet the contact and get out alive. Payment clears when you extract.
 
@@ -8,7 +8,11 @@ Take a private contract, meet the contact and get out alive. Payment clears when
 
 **Getting out** — Finish the assignment and look for the van’s red lamps. Open the rear doors if needed, climb all the way in and stop moving. Hold **E** for two seconds to signal the driver. Release E or move to cancel. Clear the doorway and any infected inside the van before trying again. Once both doors lock and the hold completes, payment clears and the driver pulls away.
 
-**Field Build 25** — Watch the infected track movement with their eyes, then meet a contact outside to see the fitted faces and clothing up close. Leave the menu running for 41 seconds to see all five motel shots. Listen for the reply from inside Room 102. If your browser blocks autoplay, click or press a key to start recording. Click again or press **Enter**, **Space** or **Esc** to skip the title. **M** toggles all audio. The camera stays covered until the first gameplay frame is ready.
+**Field Build 26** — At Wick House check the porter’s register for the spare or buzz 3B and risk waking the block. On recovery jobs, detach the chirping fob. Press **T** to ring the abandoned pager once from a distance. Witnesses now need corroboration. Centre the evidence in your headlight beam and hold **E** to record it. Power calls need the matching circuit confirmed on the way out.
+
+**Visor** — Close impacts leave blood and dirt on the lowered shield. **H** sweeps it with your glove. A second pass clears the residual smear. **V** raises or lowers the visor.
+
+**Title sequence** — Watch the infected track movement with their eyes, then meet a contact outside to see the fitted faces and clothing up close. Leave the menu running for 41 seconds to see all five motel shots. Listen for the reply from inside Room 102. If your browser blocks autoplay, click or press a key to start recording. Click again or press **Enter**, **Space** or **Esc** to skip the title. **M** toggles all audio. The camera stays covered until the first gameplay frame is ready.
 
 All eleven contracts now have their own floor plan, cast and local incident. Listen for the filing drawer at Rowe Print or follow the wet shoe prints past the showers at Marsh. The visor comes down when equipped and briefed, on entering training or when danger takes you by surprise. Use **V** to lift or lower it and **F** to switch the headlight. The seal and glint are visual effects. They don't change incoming damage.
 
@@ -24,12 +28,12 @@ Each site has its own ambient sounds, with occasional power dips and interferenc
 
 - **Contracts** starts in the safehouse. Read an offer at the desk. Choose **Accept & depart** to go straight to the van, or **Accept & stay** to visit the workbench before leaving through the street door. Open your case, step outside and speak to your contact.
 - **Classic Zombies** is endless survival. Listen for boards breaking, repair windows for points and survive the next wave.
-- **Bot Match** is a local free-for-all against four computer opponents. The first player to ten wins. Press 1, 2 or 3 to switch equipment in either arena mode.
+- **Bot Match** is a local free-for-all against four soldiers in unmarked fatigues. The first player to ten wins. Press 1, 2 or 3 to switch equipment in either arena mode.
 - **Controls** lists bindings. Navigate menus with the mouse or ↑ / ↓ and Enter. Esc goes back or pauses. M toggles sound.
 
 Move with WASD. Hold Shift to run or Ctrl to walk quietly. Use E to interact, pick up a distraction while looking down or advance a conversation. Hold E to extract or repair a barrier. Throw with G or left click. X sets the object down. Glass breaks and metal can be recovered. The infected investigate impacts, doors, steps and shots.
 
-Use **Next contract** at the safehouse desk to cycle through all eleven offers.
+Use **Next contract** at the safehouse desk to cycle through the eleven addresses. These are their original jobs. Dispatch may offer a different assignment.
 
 | Contract | Location | Objective |
 | --- | --- | --- |

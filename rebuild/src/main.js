@@ -19,6 +19,14 @@ import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { ExposureMeter, createBodycam } from "./bodycam.js";
+import {
+  callPager,
+  fieldObjective,
+  recordEvidence,
+  unlockBlock,
+  updateField,
+} from "./field-work.js";
+import { VisorFilm, coverage } from "./visor-film.js";
 import { Dispatch, sample } from "./dispatch.js";
 import { switchSupply } from "./field-equipment.js";
 import { lensHalf, sourceFov } from "./optics.js";
@@ -157,6 +165,7 @@ const ray = new THREE.Raycaster(),
 import { nightWatch } from "./night-watch.js";
 import { Visor, danger } from "./visor.js";
 const visor = new Visor();
+const film = new VisorFilm(sensor.uniforms);
 const headlight = new Headlight(camera);
 const names = { bots: "BOT MATCH", zombies: "CLASSIC ZOMBIES" };
 let assets,
@@ -307,6 +316,7 @@ function reset() {
   budget.reset();
   atmosphere.reset();
   visor.reset();
+  film.reset();
   sensor.uniforms.uVisor.value = 0;
   sensor.uniforms.uLamp.value = 0;
   meter.exposure = meter.want = 1.25;
@@ -369,6 +379,23 @@ function depart() {
       street.person,
     );
     const job = game.accepted;
+    if (job.block) {
+      for (const [index, [x, z, role]] of [
+        [-2.82, -8.75, "female"],
+        [-2.82, -4.97, "resident"],
+      ].entries()) {
+        const a = actors.add(
+          "infected",
+          new THREE.Vector3(x, 0, z),
+          "Resident",
+          role,
+          index,
+        );
+        a.hesitation = 1.25;
+        a.voiceTimer = 5 + index * 6;
+        a.root.rotation.y = a.awareness.heading = 1.54;
+      }
+    }
     if (job.person)
       game.debtor = actors.add(
         "civilian",
@@ -461,7 +488,11 @@ function contactTalk() {
       game.briefed = true;
       s.phase = "entry";
       close();
-      if (s.job.spawns && game.resumeDrawn && !distractions.occupied)
+      if (
+        (s.job.spawns || s.job.block) &&
+        game.resumeDrawn &&
+        !distractions.occupied
+      )
         weapon.drawn = true;
     }
   });
@@ -582,6 +613,9 @@ function objective() {
     if (!goal || (s.job.id === "recover" && !s.complete))
       hint = "F HEADLIGHT · CTRL QUIET WALK";
     destination = goal;
+    const field = fieldObjective(s, world);
+    if (field) [text, destination] = field;
+    if (s.hasFob && !s.recall && !s.complete) text += "  ·  T  Recall pager";
     if (s.complete) {
       label =
         (s.job.item
@@ -726,6 +760,100 @@ function offer() {
         hold: true,
         departure: true,
       };
+    if (!s.complete && !distractions.occupied) {
+      const check = (at, r = 1.52) => near(at, r) && world.sightClear(p, at);
+      const b = world.block,
+        field = world.field;
+      if (b?.entry.locked) {
+        if (!s.logRead && !s.spare && check(b.book))
+          return {
+            label: "Check the key register",
+            at: b.book,
+            use: () =>
+              reach("collect", b.book, () => {
+                s.logRead = true;
+                sound.gear("fabric");
+                ui.toast(
+                  "3B spare signed out to " + s.job.keyRoom + ". Orange tag.",
+                  4,
+                );
+              }),
+          };
+        if (!s.spare && check(b.keys.position))
+          return {
+            label: "Take the 3B spare",
+            at: b.keys.position,
+            use: () =>
+              reach("collect", b.keys.position, () => {
+                b.keys.visible = false;
+                s.spare = true;
+                sound.gear("catch");
+                ui.toast("3B · End of the corridor");
+              }),
+          };
+      }
+      if (field?.pager && !s.hasFob && check(field.pager.at)) {
+        const pager = field.pager;
+        return {
+          label: "Detach the release fob",
+          at: pager.at,
+          use: () =>
+            reach("collect", pager.at, () => {
+              s.hasFob = true;
+              pager.fob.visible = false;
+              sound.latch();
+              ui.toast(
+                "T   Ring the pager remotely once to draw them back here.",
+                4,
+              );
+            }),
+        };
+      }
+      if (field?.proof && s.step === 1 && check(field.proof, 1.92)) {
+        const dir = field.proof.clone().sub(camera.position).normalize();
+        const centred =
+          dir.dot(camera.getWorldDirection(new THREE.Vector3())) > 0.961;
+        const aligned = centred && headlight.on;
+        return {
+          label: !centred
+            ? "Centre the evidence in frame"
+            : !headlight.on
+              ? "F  Light the evidence"
+              : "Record " + s.job.proof.toLowerCase(),
+          at: field.proof,
+          hold: aligned,
+          film: aligned,
+          use: () =>
+            ui.toast("Look down at the evidence and switch on your headlight."),
+        };
+      }
+      if (s.verifying) {
+        for (const [i, feed] of field.feeds.entries())
+          if (check(feed.at)) {
+            return {
+              label:
+                "Confirm " +
+                feed.code +
+                "   /   Ticket " +
+                field.feeds[s.job.feed].code,
+              at: feed.at,
+              use: () =>
+                reach("collect", feed.at, () => {
+                  if (i !== s.job.feed) {
+                    sound.tone(292, 0.74, 0.08, "triangle", 168);
+                    actors.noise("release", feed.at);
+                    ui.toast("Circuit mismatch. Alarm triggered.");
+                    return;
+                  }
+                  feed.led.emissive.set("#78cb8a");
+                  sound.latch();
+                  s.verifying = false;
+                  finishTask(s, "Circuit confirmed.");
+                }),
+            };
+          }
+      }
+    }
     if (
       (s.job.id === "debt" || s.job.id === "statement") &&
       s.step === 0 &&
@@ -739,13 +867,22 @@ function offer() {
           conversation(game.debtor, s.job.answer, true, () => {
             s.step = 1;
             close();
-            if (s.job.id === "statement") finishTask(s, "Statement recorded.");
+            if (s.job.id === "statement")
+              ui.toast(
+                "Statement logged. Film the " +
+                  s.job.proof.toLowerCase() +
+                  " in the " +
+                  s.job.proofRoom +
+                  ".",
+                4,
+              );
             else ui.toast(s.job.objective);
           }),
       };
     const device = world.instruments[s.step];
     if (
       !s.complete &&
+      !s.verifying &&
       device &&
       !distractions.occupied &&
       near(device.pos, 1.56) &&
@@ -768,10 +905,9 @@ function offer() {
             sound.latch();
             sound.gear("catch");
             actors.noise("door", device.pos);
-            finishTask(
-              s,
-              s.job.restore ? "Emergency power online." : "Power isolated.",
-            );
+            s.verifying = true;
+            const code = world.field.feeds[s.job.feed].code;
+            ui.toast("Relay switched. Confirm " + code + " on the way out.", 4);
           }),
       };
     }
@@ -830,6 +966,24 @@ function offer() {
       },
     };
   if (d) {
+    if (d.door.locked) {
+      if (d.door.id !== "3B")
+        return { label: "Lift jammed", use: () => sound.latch() };
+      return {
+        label: s.spare ? "Unlock 3B with the spare" : "Buzz 3B · Loud",
+        at: d.at,
+        use: () =>
+          reach(
+            "door",
+            () => world.handlePoint(d.door, p),
+            () => {
+              unlockBlock(world, s, actors, sound);
+              world.toggle(d.door, p);
+              sound.door();
+            },
+          ),
+      };
+    }
     if (d.door.id === "van" && !s.ready)
       return {
         label: "Prepare your equipment first",
@@ -918,6 +1072,17 @@ function score(name, victim) {
       1.25,
     );
 }
+function splash(kind, distance = 0, side = 0) {
+  const amount = coverage(kind, distance, visor.position);
+  if (amount <= 0.04) return;
+  if (!game.session.wipeHint && amount > 0.32) {
+    ui.toast("H   Wipe visor", 2.25);
+    game.session.wipeHint = true;
+  }
+  film.hit(kind, amount, side);
+  if (amount > 0.35)
+    sound.noise(0.063, 0.035 * amount, kind === "dust" ? 4170 : 980);
+}
 function shoot(held = false) {
   if (weapon.reach || weapon.swapTo || game.session.extraction) return;
   const s = game.session;
@@ -1000,6 +1165,8 @@ function shoot(held = false) {
           confirmed,
           a.kind === "bot",
         );
+      if (!confirmed && wasAlive && a.kind === "infected")
+        splash("blood", personHit.distance);
       actors.hit(
         a,
         weapon.mag.weapon.damage * personHit.multiplier,
@@ -1031,6 +1198,7 @@ function shoot(held = false) {
         }
       }
     } else if (geometryHit) {
+      if (!scuff) splash("dust", geometryHit.distance);
       impacts.strike(
         geometryHit,
         direction,
@@ -1048,6 +1216,10 @@ function onAttack(actor, damage) {
   const s = game.session;
   if (s.dead || (s.complete && s.phase === "settled")) return;
   visor.set(true, sound, player.reduced, true);
+  const side =
+    (actor.pos.x - player.pos.x) * Math.cos(player.viewYaw) -
+    (actor.pos.z - player.pos.z) * Math.sin(player.viewYaw);
+  splash(actor.kind === "infected" ? "contact" : "dust", 0, side);
   s.hit(damage);
   sensor.uniforms.uHurt.value = 1;
   document.querySelector("#damage").style.opacity = ".6";
@@ -1087,6 +1259,7 @@ function training(dt) {
       respawnTime -= dt;
       if (respawnTime <= 0) {
         s.hp = 100;
+        film.reset();
         s.dead = false;
         const spawn = match.spawn(world, alive());
         player.place({ spawn, yaw: Math.atan2(spawn.x, spawn.z) });
@@ -1103,6 +1276,7 @@ function training(dt) {
         pos,
         name,
         ["worker", "female", "resident", "contact"][roster.indexOf(name) - 1],
+        roster.indexOf(name) - 1,
       );
     if (!actors.list.length)
       roster.slice(1).forEach((name, i) => add(name, world.spawns[i].clone()));
@@ -1338,6 +1512,7 @@ function tick(now) {
     visor.threat = threat;
     visor.update(dt, sound);
     sensor.uniforms.uVisor.value = visor.position;
+    film.update(weapon.reach, player.reduced);
     if (
       s.phase === "inside" &&
       !s.complete &&
@@ -1349,6 +1524,22 @@ function tick(now) {
     const returning = s.complete && s.phase === "inside" && !s.dead;
     if (returning) s.route = returnRoute(world, player.pos, actors.list);
     game.interaction = offer();
+    if (s.phase === "inside" && !s.dead) {
+      updateField(s, world, actors, player, sound, dt);
+      if (
+        s.job.proof &&
+        !s.complete &&
+        recordEvidence(
+          s,
+          game.interaction?.film && keys.has("KeyE") && player.speed < 0.25,
+          dt,
+        )
+      ) {
+        sound.tone(785, 0.093, 0.037);
+        finishTask(s, "Evidence saved.");
+        game.interaction = null;
+      }
+    }
     if (s.job.id === "survey" && !s.complete) {
       const monitor = game.interaction?.monitor;
       if (sample(s, monitor && keys.has("KeyE") && player.speed < 0.32, dt)) {
@@ -1580,9 +1771,40 @@ addEventListener("keydown", (e) => {
     buffered = 0;
     trigger = false;
   }
-  if (e.code === "KeyV" && !e.repeat && !ui.open && !game.session.dead)
+  if (
+    e.code === "KeyH" &&
+    !e.repeat &&
+    !ui.open &&
+    visor.down &&
+    !visor.gesture &&
+    !distractions.occupied &&
+    !weapon.mag.plan &&
+    !weapon.switching
+  ) {
+    if (weapon.interact("wipe", null, () => film.start(sound))) {
+      if (document.querySelector("#toast").textContent.includes("Wipe visor"))
+        ui.toastTime = 0.001;
+      trigger = aim = false;
+      buffered = 0;
+    }
+    return;
+  }
+  if (
+    e.code === "KeyV" &&
+    !e.repeat &&
+    !ui.open &&
+    !game.session.dead &&
+    weapon.reach?.kind !== "wipe"
+  )
     visor.set(!visor.down, sound, player.reduced);
   if (weapon.reach || weapon.swapTo || game.session.dead) return;
+  if (
+    !ui.open &&
+    e.code === "KeyT" &&
+    !e.repeat &&
+    callPager(game.session, world)
+  )
+    ui.toast("Recall sent.");
   if (!ui.open && e.code === "KeyG" && !e.repeat) {
     trigger = aim = false;
     distractions.throw();
