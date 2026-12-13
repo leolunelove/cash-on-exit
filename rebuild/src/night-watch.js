@@ -5,7 +5,12 @@ import { nightRooms } from "./night-rooms.js";
 import { finishRoom } from "./locations.js";
 import { capturePose, resetPose } from "./dynamics.js";
 import { followBody } from "./drape.js";
-import { facialPerformance, rotateBoneWorld } from "./character-performance.js";
+import { selectCharacterDetail } from "./cast.js";
+import {
+  facialPerformance,
+  rotateBoneWorld,
+  fixate,
+} from "./character-performance.js";
 import { aim, limb } from "./recovery.js";
 import {
   bell,
@@ -169,6 +174,8 @@ export function nightWatch(library, environment, bus) {
       a.root.position.set(x, 0, z);
       a.root.rotation.y = yaw;
       if (changed) {
+        // These three figures occupy a fraction of the high-angle shot.
+        selectCharacterDetail(a, id === "queue" ? 16 : 0);
         a.mixer.stopAllAction();
         a.clips[clip].reset().play();
         a.action = clip;
@@ -233,7 +240,7 @@ export function nightWatch(library, environment, bus) {
         -0.09 + 0.22 * look,
       );
       turn(a, "spine_02", 0.08 + 0.078 * flinch);
-      light("#b5d5ce", 3.24, -0.71, 2.16, -2.62, 0.19, 1.45, -3.38);
+      light("#bfd7ce", 3.52, -0.71, 2.16, -2.62, 0.19, 1.45, -3.38);
       lens(
         36,
         -0.165 + 0.204 * t,
@@ -383,7 +390,7 @@ export function nightWatch(library, environment, bus) {
           if (j !== undefined) face.morphTargetInfluences[j] = amount;
         }
       }
-      light("#bcd0bd", 2.08, 0.85, 2.165, -2.83, 0.53, 1.596, -2.415);
+      light("#c5d2bb", 2.34, 0.91, 2.025, -2.83, 0.53, 1.596, -2.415);
       lens(
         21,
         1.817 - 0.078 * t,
@@ -396,6 +403,12 @@ export function nightWatch(library, environment, bus) {
         -0.019,
       );
     }
+    // Let the eyes find the operator before the shoulders finish turning.
+    if (id === "sleeve") fixate(cast[0], camera.position, ease(s, 4.37, 4.61));
+    if (id === "broadcast")
+      fixate(cast[1], s < dropout ? screen.position : camera.position);
+    if (id === "inside")
+      fixate(cast[2], camera.position, ease(s, hinge + 0.3, hinge + 1));
     return ease(s, 0, 0.34) * (1 - ease(s, duration - 0.37, duration));
   }
 

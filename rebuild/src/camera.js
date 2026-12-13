@@ -288,12 +288,18 @@ export class Player {
       -this.lean * 0.069 + bank + step * 0.012 * move + impact * 0.35,
       "YXZ",
     );
-    this.camera.fov = damp(
-      this.camera.fov,
-      sourceFov(this.camera.aspect, run && this.speed > 2 ? 1 : 0) *
-        (1 - 0.1 * this.attention),
+    // Match the source buffer to the virtual lens as attention narrows.
+    // This preserves detail in dialogue without increasing the pixel budget.
+    this.sprintLens = damp(
+      this.sprintLens ?? 0,
+      run && this.speed > 2 ? 1 : 0,
       6,
       dt,
+    );
+    this.camera.fov = sourceFov(
+      this.camera.aspect,
+      this.sprintLens,
+      this.attention,
     );
     this.camera.updateProjectionMatrix();
     this.camera.getWorldDirection(this.forward);

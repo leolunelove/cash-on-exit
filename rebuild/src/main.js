@@ -19,6 +19,8 @@ import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { ExposureMeter, createBodycam } from "./bodycam.js";
+import { Dispatch, sample } from "./dispatch.js";
+import { switchSupply } from "./field-equipment.js";
 import { lensHalf, sourceFov } from "./optics.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { World } from "./world.js";
@@ -213,6 +215,7 @@ function lockMouse() {
   canvas.focus({ preventScroll: true });
 }
 function open(page) {
+  if (page === "brief") game.offer ??= game.dispatch.next();
   if (page === "pause" && game.session.phase === "settled") page = "settled";
   if (ui.page === "dialogue" && page !== "dialogue") endConversation();
   keys.clear();
@@ -327,7 +330,7 @@ function safehouse(title = false) {
   reset();
   game.session = new Session();
   game.accepted = null;
-  game.offer = JOBS[game.profile.jobs % JOBS.length];
+  game.offer = null;
   player.place(world.safehouse());
   distractions.stock("safehouse");
   weapon.equip(game.profile.weapon);
@@ -383,16 +386,10 @@ function depart() {
         new THREE.Vector3(x, 0, z),
         "Infected",
         job.cast?.[i] ?? ["worker", "female", "resident"][i % 3],
-        i,
+        job.slots?.[i] ?? i,
       );
-      const headings = {
-        market: [-1.77, 1.8, 0.04, 2.9],
-        clinic: [-2.8, 1.4, 2.85, -0.19, -1.8],
-        wash: [-1.73, 0.32, 2.4],
-      };
-      person.root.rotation.y = person.awareness.heading =
-        job.headings?.[i] ?? headings[job.location]?.[i] ?? Math.PI;
-      person.hesitation = [1.67, 0.36, 0.92, 2.08, 0.64][i];
+      person.root.rotation.y = person.awareness.heading = job.headings[i];
+      person.hesitation = job.timing[i];
       person.voiceTimer = 3.2 + 4.78 * i;
     }
     sound.gear("fabric");
@@ -493,7 +490,7 @@ function action(a) {
     close();
   }
   if (a === "next-contract") {
-    game.offer = JOBS[(JOBS.indexOf(game.offer) + 1) % JOBS.length];
+    game.offer = game.dispatch.next();
     open("brief");
   }
   if (a === "controls") {
@@ -563,26 +560,35 @@ function objective() {
     text = "Enter the building";
   } else if (s.phase === "inside") {
     const ready = readyForPickup(s);
+    const device = world.instruments[s.step];
     text = s.complete
       ? returnObjective(s.route, s)
-      : ready
-        ? s.job.objective
-        : s.job.person
-          ? s.job.find
-          : `Clear the ${s.job.area} · ${s.kills} / ${s.job.spawns.length}`;
+      : device
+        ? (s.job.checkpoints?.[s.step].label ?? s.job.objective)
+        : ready
+          ? s.job.objective
+          : s.job.person
+            ? s.job.find
+            : `Clear the ${s.job.area} · ${s.kills} / ${s.job.spawns.length}`;
     const goal = s.complete
       ? s.route.destination
-      : ready
-        ? world.items.find((i) => i.id === s.job.item).pos
-        : s.job.person
-          ? game.debtor.pos
-          : null;
+      : device
+        ? device.pos
+        : ready
+          ? world.items.find((i) => i.id === s.job.item).pos
+          : s.job.person
+            ? game.debtor.pos
+            : null;
     if (!goal || (s.job.id === "recover" && !s.complete))
       hint = "F HEADLIGHT · CTRL QUIET WALK";
     destination = goal;
     if (s.complete) {
       label =
-        (s.extraction > 0.42 ? "Case secured" : "Case recovered") +
+        (s.job.item
+          ? s.extraction > 0.42
+            ? "Case secured"
+            : "Case recovered"
+          : "Job complete") +
         "  /  " +
         s.job.name;
       if (!goal)
@@ -638,6 +644,11 @@ function objective() {
 }
 function distance(p) {
   return Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
+}
+function finishTask(s, message) {
+  s.complete = true;
+  s.route = returnRoute(world, player.pos, actors.list);
+  ui.toast(message + " Return to the van.", 2.1);
 }
 function offer() {
   const s = game.session,
@@ -716,7 +727,7 @@ function offer() {
         departure: true,
       };
     if (
-      s.job.id === "debt" &&
+      (s.job.id === "debt" || s.job.id === "statement") &&
       s.step === 0 &&
       near(game.debtor.pos, 2.2) &&
       world.sightClear(p, game.debtor.pos)
@@ -728,9 +739,42 @@ function offer() {
           conversation(game.debtor, s.job.answer, true, () => {
             s.step = 1;
             close();
-            ui.toast(s.job.objective);
+            if (s.job.id === "statement") finishTask(s, "Statement recorded.");
+            else ui.toast(s.job.objective);
           }),
       };
+    const device = world.instruments[s.step];
+    if (
+      !s.complete &&
+      device &&
+      !distractions.occupied &&
+      near(device.pos, 1.56) &&
+      world.sightClear(p, device.pos)
+    ) {
+      if (s.job.id === "survey")
+        return {
+          label: "Copy reading " + (s.step + 1) + " / 2",
+          hold: true,
+          monitor: device,
+          at: device.pos,
+        };
+      return {
+        label: s.job.objective,
+        at: device.pos,
+        use: () =>
+          reach("door", device.pos, () => {
+            device.lamp.emissive.set("#7bcc8e");
+            switchSupply(world, s.job.restore);
+            sound.latch();
+            sound.gear("catch");
+            actors.noise("door", device.pos);
+            finishTask(
+              s,
+              s.job.restore ? "Emergency power online." : "Power isolated.",
+            );
+          }),
+      };
+    }
     const item = world.items.find((i) => i.id === s.job.item);
     if (
       item?.active &&
@@ -1294,9 +1338,32 @@ function tick(now) {
     visor.threat = threat;
     visor.update(dt, sound);
     sensor.uniforms.uVisor.value = visor.position;
+    if (
+      s.phase === "inside" &&
+      !s.complete &&
+      !s.dead &&
+      s.job.id === "sweep" &&
+      s.kills >= s.job.spawns.length
+    )
+      finishTask(s, "Site clear.");
     const returning = s.complete && s.phase === "inside" && !s.dead;
     if (returning) s.route = returnRoute(world, player.pos, actors.list);
     game.interaction = offer();
+    if (s.job.id === "survey" && !s.complete) {
+      const monitor = game.interaction?.monitor;
+      if (sample(s, monitor && keys.has("KeyE") && player.speed < 0.32, dt)) {
+        monitor.lamp.emissive.set("#7bcc8e");
+        sound.tone(648, 0.086, 0.043, "sine", 820);
+        if (s.step === s.job.checkpoints.length)
+          finishTask(s, "Readings copied.");
+        else
+          ui.toast(
+            "First reading saved. " + s.job.checkpoints[s.step].label,
+            2.8,
+          );
+        game.interaction = null;
+      }
+    }
     if (
       returning &&
       updateReturn(
@@ -1690,7 +1757,8 @@ export async function launch(menu, audio, choice) {
     profile: loadProfile(),
     session: new Session(),
     accepted: null,
-    offer: JOBS[0],
+    offer: null,
+    dispatch: new Dispatch(JOBS),
     weapon,
     distractions,
     objective,

@@ -1,12 +1,14 @@
 # Cash on Exit
 
-[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 24 · Desktop mouse and keyboard · WebGL 2
+[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 25 · Desktop mouse and keyboard · WebGL 2
 
 Take a private contract, meet the contact and get out alive. Payment clears when you extract.
 
-**Getting out** — Bring the recovered case back through the building and look for the van’s red lamps. Open the rear doors if needed, climb all the way in and stop moving. Hold **E** for two seconds to signal the driver. Release E or move to cancel. Clear the doorway and any infected inside the van before trying again. Once both doors lock and the hold completes, payment clears and the driver pulls away.
+**Dispatch** — The desk shuffles eleven addresses. Each can offer three jobs, including witness statements, site clearance, power calls or paired air readings. Get close and hold **E** while stationary to copy each reading. A retry keeps the same conditions.
 
-**Field Build 24** — Leave the menu running for 41 seconds to see all five motel shots. Listen for the reply from inside Room 102. If your browser blocks autoplay, click or press a key to start recording. Click again or press **Enter**, **Space** or **Esc** to skip the title. **M** toggles all audio. The camera stays covered until the first gameplay frame is ready.
+**Getting out** — Finish the assignment and look for the van’s red lamps. Open the rear doors if needed, climb all the way in and stop moving. Hold **E** for two seconds to signal the driver. Release E or move to cancel. Clear the doorway and any infected inside the van before trying again. Once both doors lock and the hold completes, payment clears and the driver pulls away.
+
+**Field Build 25** — Watch the infected track movement with their eyes, then meet a contact outside to see the fitted faces and clothing up close. Leave the menu running for 41 seconds to see all five motel shots. Listen for the reply from inside Room 102. If your browser blocks autoplay, click or press a key to start recording. Click again or press **Enter**, **Space** or **Esc** to skip the title. **M** toggles all audio. The camera stays covered until the first gameplay frame is ready.
 
 All eleven contracts now have their own floor plan, cast and local incident. Listen for the filing drawer at Rowe Print or follow the wet shoe prints past the showers at Marsh. The visor comes down when equipped and briefed, on entering training or when danger takes you by surprise. Use **V** to lift or lower it and **F** to switch the headlight. The seal and glint are visual effects. They don't change incoming damage.
 

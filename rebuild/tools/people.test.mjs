@@ -8,7 +8,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { Actors } from "../src/actors.js";
 import { World } from "../src/world.js";
-import { collapsePose } from "../src/character-performance.js";
+import { fixate, collapsePose } from "../src/character-performance.js";
 // Asset-only validation: image pixels are irrelevant to skeleton math.
 globalThis.self = globalThis;
 globalThis.createImageBitmap = async () => ({
@@ -571,4 +571,71 @@ test("each contract role gets a separate fitted face independent of spawn histor
     }
   }
   assert.equal(seen.size, 41);
+});
+
+test("all four fitted heads isolate moving eyes from portrait color and aim both at the same point", async () => {
+  for (const role of ["resident", "contact", "worker", "female"]) {
+    const { a, system } = await actor(role, "infected");
+    let g;
+    a.visual.traverse((n) => {
+      if (n.material?.name === "Face") g = n.geometry;
+    });
+    const { neutral, portraitUV, normal } = g.attributes;
+    const count = [0, 0];
+    assert.ok(normal.array.every(Number.isFinite));
+    for (let i = 0; i < neutral.count; i++) {
+      const sign = neutral.getW(i);
+      if (!sign) continue;
+      assert.equal(portraitUV.getZ(i), 0);
+      assert.equal(Math.sign(neutral.getX(i)), sign);
+      count[sign === 1 ? 0 : 1]++;
+    }
+    assert.ok(count.every((n) => n > 200));
+    const eyes = ["face_LEye", "face_REye"].map((name) => a.bones.get(name));
+    const rotation = (b) => b.getWorldQuaternion(new THREE.Quaternion());
+    const forward = a.lookAxis.clone().applyQuaternion(rotation(a.head));
+    const axes = eyes.map((b) =>
+      forward.clone().applyQuaternion(rotation(b).invert()),
+    );
+    const points = eyes.map((b) => b.getWorldPosition(new THREE.Vector3()));
+    const target = points[0]
+      .clone()
+      .lerp(points[1], 0.5)
+      .addScaledVector(forward, 0.94);
+    a.phase = (Math.PI - a.id) / 1.71;
+    fixate(a, target);
+    eyes.forEach((eye, i) => {
+      const line = target.clone().sub(points[i]).normalize();
+      assert.ok(
+        axes[i].applyQuaternion(rotation(eye)).angleTo(line) < 0.016,
+        role,
+      );
+    });
+    system.clear();
+  }
+});
+
+test("short hair follows the head, shares buffers at distance and switches detail per actor", async () => {
+  for (const role of ["worker", "contact"]) {
+    const { a, system } = await actor(role, "infected");
+    const near = a.crop.geometry;
+    const other = system.add("infected", new THREE.Vector3(1, 0, 0), "", role);
+    assert.equal(other.crop.geometry, near);
+    const { skinIndex, skinWeight, position } = near.attributes;
+    assert.ok(position.array.every(Number.isFinite));
+    for (let i = 0; i < position.count; i++) {
+      assert.equal(a.crop.skeleton.bones[skinIndex.getX(i)].name, "head");
+      assert.equal(skinWeight.getX(i), 1);
+    }
+    selectCharacterDetail(a, 16);
+    const low = a.crop.geometry;
+    assert.ok(low.index.count < near.index.count * 0.14);
+    assert.equal(low.attributes.position, position);
+    assert.equal(other.crop.geometry, near);
+    selectCharacterDetail(a, 10);
+    assert.equal(a.crop.geometry, low);
+    selectCharacterDetail(a, 3);
+    assert.equal(a.crop.geometry, near);
+    system.clear();
+  }
 });

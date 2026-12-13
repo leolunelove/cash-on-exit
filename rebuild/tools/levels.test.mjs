@@ -1,3 +1,5 @@
+import { assignment, Dispatch, sample } from "../src/dispatch.js";
+import { switchSupply } from "../src/field-equipment.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
@@ -221,4 +223,82 @@ test("each job extends into a different wing and plays its local incident only o
       assert.equal(w.plan, null);
     }
   assert.equal(shapes.size, JOBS.length);
+});
+
+test("dispatch shuffles complete shifts, remembers the last job across reloads and never mutates the base contracts", () => {
+  let value,
+    seed = 2323;
+  const rng = () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const storage = { getItem: () => value, setItem: (_, v) => (value = v) };
+  const original = JSON.stringify(JOBS);
+  let last;
+  const seen = new Map();
+  for (let shift = 0; shift < 10; shift++) {
+    const locations = new Set();
+    for (let i = 0; i < JOBS.length; i++) {
+      const offer = new Dispatch(JOBS, rng, storage).next();
+      assert.notEqual(last?.location, offer.location);
+      assert.notEqual(last?.id, offer.id);
+      assert.notEqual(seen.get(offer.location), offer.variant);
+      seen.set(offer.location, offer.variant);
+      last = offer;
+      locations.add(offer.location);
+    }
+    assert.equal(locations.size, JOBS.length);
+  }
+  assert.equal(JSON.stringify(JOBS), original);
+});
+test("every assignment and monitor placement has a connected return path and the correct equipment", () => {
+  const w = setup(),
+    entry = point(0, -1.17),
+    names = new Set();
+  for (const base of JOBS)
+    for (const v of [0, 1, 2]) {
+      for (const r of v === 2 && base.id === "clear" ? [0.22, 0.84] : [0.88]) {
+        const j = assignment(base, v, () => r);
+        names.add(j.name);
+        w.site(j);
+        assert.equal(!!w.parcel, !!j.item);
+        assert.equal(
+          w.instruments.length,
+          j.id === "survey" ? 2 : j.id === "power" ? 1 : 0,
+        );
+        assert.ok(j.fee > 0 && j.lines.every(Boolean) && j.brief);
+        if (j.person) route(w, entry, point(...j.personAt));
+        if (j.id === "power") {
+          assert.equal(w.mains, !j.restore);
+          switchSupply(w, j.restore);
+          assert.equal(w.mains, j.restore);
+        }
+        for (const device of w.instruments) {
+          route(w, entry, device.pos);
+          assert.ok(device.lamp.emissiveIntensity > 0);
+        }
+        for (const [i, pos] of (j.spawns ?? []).entries()) {
+          assert.equal(j.cast[i], base.cast[j.slots[i]]);
+          assert.ok(Number.isFinite(j.headings[i]));
+          assert.ok(!w.blocked(...pos, 0.23));
+          route(w, point(...pos), entry);
+          assert.ok(!j.checkpoints?.some((c) => c.at === pos));
+        }
+        w.clear();
+      }
+    }
+  assert.equal(names.size, 33);
+});
+test("a cancelled monitor read keeps the preceding reading but pays nothing early", () => {
+  const s = { phase: "inside", step: 0 };
+  for (let i = 0; i < 17; i++) sample(s, true, 0.1);
+  assert.equal(s.step, 1);
+  sample(s, false, 0.1);
+  for (let i = 0; i < 10; i++) sample(s, true, 0.1);
+  sample(s, false, 0.1);
+  assert.equal(s.readTime, 0);
+  assert.equal(s.step, 1);
+  for (let i = 0; i < 16; i++) sample(s, true, 0.1);
+  assert.equal(s.step, 2);
+  s.complete = true;
+  assert.equal(sample(s, true, 2), false);
+  assert.equal(s.step, 2);
 });

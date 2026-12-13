@@ -4,8 +4,8 @@ export const SOURCE_HALF = 64.5 * Math.PI / 180;
 export function lensHalf(aspect, focus = 0) {
   return LENS_HALF * Math.min(1, aspect) * (1 - focus * 0.065);
 }
-export function sourceFov(aspect, sprint = 0) {
-  return 2 * Math.atan(Math.tan(SOURCE_HALF + sprint * 0.018) / aspect) * 180 / Math.PI;
+export function sourceFov(aspect, sprint = 0, attention = 0) {
+  return 2 * Math.atan(Math.tan(SOURCE_HALF + sprint * 0.018) * (1 - .286 * attention) / aspect) * 180 / Math.PI;
 }
 export function screenToCamera(x, y, depth, aspect, focus = 0) {
   const qy = y / aspect, r = Math.hypot(x, qy), half = lensHalf(aspect, focus);

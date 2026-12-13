@@ -1,4 +1,4 @@
-import { WEAPONS, JOBS } from "./state.js";
+import { WEAPONS } from "./state.js";
 import title from "./title.svg?raw";
 import { lettering } from "./lettering.js";
 export const money = (n) => Math.round(n).toLocaleString("en-GB") + " CR";
@@ -113,13 +113,7 @@ function pageContent(page, game) {
         options([
           ["Accept & depart", "deploy", WEAPONS[profile.weapon].name],
           ["Accept & stay", "accept", "Prepare kit"],
-          [
-            "Next contract",
-            "next-contract",
-            String(JOBS.indexOf(offer) + 1).padStart(2, "0") +
-              " / " +
-              JOBS.length,
-          ],
+          ["Next contract", "next-contract", "New address"],
           ["Close", "close"],
         ])
       );
@@ -304,7 +298,7 @@ export class UI {
     get("location").hidden = false;
     get("location").innerHTML = nav;
     get("meta").innerHTML =
-      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} ${this.page === "start" ? "<span>Field build 24</span>" : ""}`;
+      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} ${this.page === "start" ? "<span>Field build 25</span>" : ""}`;
   }
   show(page, game) {
     const prev = this.page;
@@ -434,7 +428,9 @@ export class UI {
       );
       const progress = offer.window
         ? offer.window.progress / 0.65
-        : s.extraction / 2;
+        : offer.monitor
+          ? s.readTime / 1.6
+          : s.extraction / 2;
       get("prompt").style.setProperty(
         "--progress",
         String(offer.hold ? Math.min(1, progress || 0) : 0),

@@ -805,17 +805,17 @@ function drizzle(w) {
   g.setAttribute("position", new T.Float32BufferAttribute(coords, 3));
   const mat = w.own(
     new T.ShaderMaterial({
-      uniforms: { time: { value: 0 } },
+      uniforms: { time: { value: 0 }, density: { value: 1 } },
       transparent: true,
       depthWrite: false,
       vertexShader: `
-   uniform float time;
+   uniform float time,density;
    varying float alpha;
    void main(){
      float fall=fract(position.y-time*(1.45+.22*position.z));
      float tip=mod(float(gl_VertexID),2.);
      vec3 p=vec3(position.x+.39*fall-.009*tip,fall*5.+.095*tip,position.z);
-     alpha=(.041+.087*(1.-tip))*smoothstep(.0,.13,fall);
+     alpha=density*(.041+.087*(1.-tip))*smoothstep(.0,.13,fall);
      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
    }`,
       fragmentShader: `varying float alpha;

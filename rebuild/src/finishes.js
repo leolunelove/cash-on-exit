@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 
 // Generate one mask in floor coordinates at load. Dark scuffs and pale spills
 // affect both reflectance and roughness without a second transparent floor.
-export function wornFloor(w, material, site, width, depth, centerZ) {
+export function wornFloor(w, material, site, width, depth, centerZ, job) {
   const m = w.own(material.clone());
   // Three does not copy shader extensions when cloning a material.
   const customize = material.onBeforeCompile.bind(material);
@@ -12,7 +12,7 @@ export function wornFloor(w, material, site, width, depth, centerZ) {
   const sheet = document.createElement("canvas");
   sheet.width = sheet.height = 1024;
   const ctx = sheet.getContext("2d");
-  let seed = site.charCodeAt(0) * 237 + site.length;
+  let seed = site.charCodeAt(0) * 237 + site.length + (job?.trace ?? 0);
   const random = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   ctx.setTransform(
@@ -102,6 +102,28 @@ export function wornFloor(w, material, site, width, depth, centerZ) {
       ctx.fill();
     }
     ctx.restore();
+  }
+  // Fold scene evidence into the existing albedo / roughness map. No
+  // transparent decals, additional lights or separate passes.
+  if (job?.id === "survey") {
+    const [x, z] = job.checkpoints[0].at;
+    spill(x + 0.11, z, 0.53, 0.39, "#4c5047");
+    for (let i = 0; i < 8; i++)
+      spill(
+        x - 0.17 + random() * 0.4,
+        z + 0.33 + i * 0.116,
+        0.023 + random() * 0.071,
+        0.041,
+        "#432720",
+      );
+  } else if (job?.id === "sweep") {
+    for (const [x, z] of job.spawns) {
+      spill(x + 0.065, z, 0.24, 0.115, "#42201a");
+      spill(x + 0.14, z - 0.16, 0.071, 0.19, "#331c18");
+    }
+  } else if (job?.condition === 2) {
+    spill(-0.29, -0.48, 0.65, 0.38, "#42474a");
+    spill(0.34, -1.17, 0.33, 0.66, "#474b4b");
   }
   if (site === "market") {
     spill(-3.04, -5.74, 0.494, 0.87, "#566154");

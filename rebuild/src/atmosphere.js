@@ -222,7 +222,7 @@ export class RoomTone {
       world.incident?.update(dt, player.pos, sound, player.reduced);
     world.machine?.update(
       this.clock,
-      1 - 0.58 * drop,
+      world.mains === false ? 0 : 1 - 0.58 * drop,
       player.reduced,
       equipment,
       dt,
@@ -232,7 +232,11 @@ export class RoomTone {
       world.machine &&
       (location === "market" || location === "wash")
     )
-      sound.motor?.(location, world.machine.origin, equipment);
+      sound.motor?.(
+        location,
+        world.machine.origin,
+        world.mains === false ? 1.5 : equipment,
+      );
     for (const [i, lamp] of world.lights.entries()) {
       if (!lamp.tube || lamp.broken || (!bunker && lamp.position.z > 0))
         continue;
@@ -241,6 +245,7 @@ export class RoomTone {
         : 0.033 * Math.sin(this.clock * 0.81 + 4.2 * i);
       const gain =
         (bunker ? 0.84 : 0.73) *
+        (lamp.supply ?? 1) *
         (player.reduced
           ? 1
           : 1 -

@@ -44,7 +44,8 @@ export function returnRoute(world, pos, people) {
 }
 
 export function returnObjective({ stage }, s) {
-  if (stage === "exit") return "Take the case outside";
+  if (stage === "exit")
+    return s.job?.item ? "Take the case outside" : "Get back to the van";
   if (stage === "open") return "Open the van’s rear doors";
   if (stage === "board") return "Get inside the van";
   if (stage === "blocked") return "Rear doors obstructed · clear the opening";
@@ -162,7 +163,7 @@ export function rollOut(s, world, camera, dt, reduced) {
     object.position.z += travel;
     if (!object.matrixAutoUpdate) object.updateMatrix();
   }
-  world.parcel.group.position.z += travel;
+  if (world.parcel) world.parcel.group.position.z += travel;
   camera.position.z += travel;
   if (!reduced) {
     const suspension = (t) => Math.sin(t * 13) * Math.exp(-t * 3.4);

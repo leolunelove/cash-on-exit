@@ -169,6 +169,9 @@ function dressContact(a, id) {
   part(bar, 0, 0.004, 0.034, 0.016, 0.004, 0.004);
   a.head.attach(frame);
 }
+// Measure a pristine, unposed clone once per loaded template. Repeating the
+// full CPU skin walk for each member of a wave stalls the first frame.
+const bindBounds = new WeakMap();
 export class Actors {
   constructor(scene, library, world, sound) {
     this.scene = scene;
@@ -218,12 +221,16 @@ export class Actors {
     const source = this.library.models[variant] ?? this.library.models.resident;
     const visual = clone(source.scene),
       root = new THREE.Group();
-    visual.updateMatrixWorld(true);
-    visual.traverse((n) => {
-      if (n.isSkinnedMesh) n.computeBoundingBox();
-    });
-    const box = new THREE.Box3().setFromObject(visual),
-      height = box.max.y - box.min.y;
+    let box = bindBounds.get(source.scene);
+    if (!box) {
+      visual.updateMatrixWorld(true);
+      visual.traverse((n) => {
+        if (n.isSkinnedMesh) n.computeBoundingBox();
+      });
+      box = new THREE.Box3().setFromObject(visual);
+      bindBounds.set(source.scene, box);
+    }
+    const height = box.max.y - box.min.y;
     const stature =
       variant === "female"
         ? 1.69
@@ -893,7 +900,13 @@ export class Actors {
         : a.speaking && a.fear < 0.3
           ? "talk"
           : a.kind === "infected"
-            ? "cough"
+            ? a.awareness?.state === "search"
+              ? "listen"
+              : (a.id + a.slot) % 3 === 0
+                ? "cough"
+                : a.variant === "female"
+                  ? "femaleIdle"
+                  : "idle"
             : a.fear > 0.3
               ? "nervous"
               : a.variant === "female"
@@ -907,10 +920,11 @@ export class Actors {
         const reference =
           this.library.motionInfo?.find((m) => m.name === action)?.speed ??
           (a.kind === "infected" ? 0.8 : 1.15);
+        const stride = clamp(actualSpeed / Math.max(0.3, reference), 0.35, 1.6);
+        a.cadence = moved ? damp(a.cadence ?? stride, stride, 14, dt) : null;
         clip.setEffectiveTimeScale(
           moved
-            ? clamp(actualSpeed / Math.max(0.3, reference), 0.35, 1.6) *
-                (retreating ? -1 : 1)
+            ? a.cadence * (retreating ? -1 : 1)
             : a.kind === "infected"
               ? a.waitToMove > 0
                 ? 0.045
@@ -919,6 +933,20 @@ export class Actors {
                   : 0.65
               : 1,
         );
+      }
+      if (moved && !a.recovery && a.kind !== "bot" && !a.far) {
+        const step = clip
+          ? (clip.time / clip.getClip().duration) * Math.PI * 2
+          : a.phase * 5;
+        const load = Math.min(1, actualSpeed * 0.92);
+        const uneven =
+          a.kind === "infected" ? 0.024 * Math.sin(step + a.id) * load : 0;
+        a.bones
+          .get("spine_01")
+          ?.rotateZ(0.019 * load * Math.sin(step) + uneven);
+        a.bones
+          .get("neck_01")
+          ?.rotateZ(-0.015 * load * Math.sin(step - 0.34) - 0.48 * uneven);
       }
       followBody(a, dt, actualSpeed);
       reactionPose(a, dt);

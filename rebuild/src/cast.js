@@ -1,4 +1,5 @@
 import * as T from "three";
+import { cropHair } from "./hair.js";
 import { smooth } from "./motion.js";
 
 // Pixel landmarks on the 1254px face atlas, then measurements for the new
@@ -148,11 +149,27 @@ export function releaseCharacter(a) {
 // Reuse the same fitted silhouette and UVs, but skip curved edge samples
 // and use the compact base speech shapes at hallway distances.
 export function selectCharacterDetail(a, distanceSq) {
-  if (!a.lods?.length) return;
+  if (!a.lods?.length && !a.crop) return;
   const far = distanceSq > (a.far ? 8.4 : 11.56);
   if (far === a.far) return;
   a.far = far;
-  for (const { mesh, near, source } of a.lods) {
+  if (a.crop) {
+    const mesh = a.crop,
+      near = (a.crown ??= mesh.geometry);
+    if (far && !distant.has(near)) {
+      // One triangle per pair of locks. Keep the same head weights and silhouette.
+      const low = new T.BufferGeometry();
+      for (const [name, attr] of Object.entries(near.attributes))
+        low.setAttribute(name, attr);
+      const ids = [];
+      for (let i = 0; i < near.attributes.position.count; i += 10)
+        ids.push(i, i + 2, i + 3);
+      low.setIndex(ids);
+      distant.set(near, low);
+    }
+    mesh.geometry = far ? distant.get(near) : near;
+  }
+  for (const { mesh, near, source } of a.lods ?? []) {
     if (!distant.has(near)) {
       const low = new T.BufferGeometry();
       low.userData.unit = near.userData.unit;
@@ -232,9 +249,52 @@ function shape(point, profile, index, part) {
     smooth(z, -0.032, 0.025);
 }
 
+// Millimetre relief, evaluated once in the fitted bind pose. The slope
+// rotates the original smooth normals without welding eyelids or UV seams.
+function sculpt(p, n, index, width, lip, sick) {
+  const x = Math.abs(p.x),
+    y = p.y;
+  if (x > 0.078 || y < -0.115 || y > 0.047 || p.z < -0.018) return;
+  const front = smooth(p.z, -0.018, 0.016) * smooth(n.z, 0.03, 0.66);
+  const side = Math.sign(p.x);
+  let h = 0,
+    gx = 0,
+    gy = 0;
+  function mound(cx, cy, w, d, depth) {
+    const u = (x - cx) / w,
+      v = (y - cy) / d;
+    const r = u * u + v * v;
+    if (r > 7) return;
+    const z = depth * Math.exp(-r) * front;
+    h += z;
+    gx -= (2 * z * u) / w;
+    gy -= (2 * z * v) / d;
+  }
+  const age = 0.5 + 0.5 * Math.sin(index * 2.71);
+  const arch = 0.015 + 0.0025 * Math.sin(index + side);
+  mound(width, arch, 0.023, 0.008, 0.0017 + age * 0.0014);
+  mound(width, -0.012, 0.016, 0.005, -0.00065 - age * 0.0007);
+  mound(0.044, -0.026, 0.017, 0.012, 0.0016 + 0.0014 * age);
+  mound(0.046, -0.051, 0.017, 0.017, sick ? -0.0052 : -0.0018 * age);
+  mound(0.014, -0.039, 0.006, 0.006, 0.0012);
+  mound(
+    0.021 + 0.38 * (-y - 0.043),
+    -0.054,
+    0.004,
+    0.015,
+    -0.00085 - age * 0.00058,
+  );
+  mound(0.006, -lip + 0.004, 0.009, 0.003, 0.00095);
+  mound(0.004, -lip - 0.016, 0.019, 0.004, -0.0013);
+  p.z += h;
+  n.x -= gx * side * n.z;
+  n.y -= gy * n.z;
+  n.normalize();
+}
+
 // Retriangulate the neutral surface with curved edge samples. The weights,
 // texture seams and every relative speech target follow the same edge map.
-function rebuild(mesh, origin, index, variant, detail) {
+function rebuild(mesh, origin, index, variant, detail, scale, sick, scalp) {
   const src = mesh.geometry,
     part = mesh.material.name,
     face = part === "Face";
@@ -378,6 +438,13 @@ function rebuild(mesh, origin, index, variant, detail) {
   const portrait = face
     ? new T.Float32BufferAttribute(new Float32Array(count * 3), 3)
     : null;
+  const rest =
+    face || fabric
+      ? new T.Float32BufferAttribute(new Float32Array(count * 4), 4)
+      : null;
+  const eyeBones = mesh.skeleton.bones.map((b) =>
+    b.name === "face_LEye" ? 1 : b.name === "face_REye" ? -1 : 0,
+  );
   const base = v(),
     p = v(),
     q = v(),
@@ -395,6 +462,20 @@ function rebuild(mesh, origin, index, variant, detail) {
   const offset = first
     .sub(origin)
     .addScaledVector(p.fromBufferAttribute(xyz, 0), -step);
+  if (
+    part === "Hair" &&
+    scalp &&
+    (variant === "worker" || variant === "contact")
+  )
+    return cropHair(
+      mesh,
+      scalp,
+      scale,
+      offset,
+      step,
+      index,
+      variant === "contact",
+    );
   const [cx, ey, span, nose, mouth] = profile;
   const [eyeWidth, lipY, noseY, lipDepth] = {
     female: [0.029, 0.0615, 0.039, 0.023],
@@ -420,6 +501,7 @@ function rebuild(mesh, origin, index, variant, detail) {
     }
     p.copy(base).multiplyScalar(step).add(offset);
     const { x, y, z } = p;
+    const globe = face ? eyeBones[geo.attributes.skinIndex.getX(i)] : 0;
     if (face) {
       // Preserve the geometry of the eye globes and the mouth cavity. The
       // atlas is fitted to skin in bind space, never projected by the camera.
@@ -458,7 +540,16 @@ function rebuild(mesh, origin, index, variant, detail) {
           (1 - mouthInside) *
           (1 - 0.97 * orbit)
         : 0;
-      portrait.setXYZ(i, col / width, row / height, mask);
+      if (globe) {
+        // The iris coordinates move with the actual eyeball. Neither a
+        // blink nor a change of expression should smear a painted pupil.
+        portrait.setXYZ(
+          i,
+          (x - globe * (variant === "female" ? 0.029 : 0.0315)) / 0.0061,
+          y / 0.0061,
+          0,
+        );
+      } else portrait.setXYZ(i, col / width, row / height, mask);
     }
     cloth?.setXYZ(i, x, -y, z);
     if (fabric) {
@@ -477,11 +568,28 @@ function rebuild(mesh, origin, index, variant, detail) {
           (1 - smooth(-y, 1.29, 1.46)),
       );
     }
-    shape(p, profile, index, part);
+    if (!globe) shape(p, profile, index, part);
+    if (face && !globe && detail) {
+      normal.fromBufferAttribute(geo.attributes.normal, i);
+      sculpt(p, normal, index, eyeWidth, lipY, sick);
+      geo.attributes.normal.setXYZ(i, normal.x, normal.y, normal.z);
+    }
+    if (variant === "worker" && (face || part === "Hair")) {
+      const crown = smooth(y, 0.038, 0.151);
+      const frizz =
+        0.0025 * Math.sin(347 * x + 241 * z) * Math.sin(385 * y - 156 * x);
+      p.y -= (0.021 + frizz) * crown;
+      p.x *= 1 - 0.114 * crown;
+      p.z -= 0.013 * crown;
+    }
+    // Reuse the neutral position already in registers. Avoid a second
+    // full CPU skinning pass over the finished mesh at spawn.
+    rest?.setXYZW(i, p.x * scale, p.y * scale, p.z * scale, globe);
     p.sub(offset).divideScalar(step);
     pos.setXYZ(i, p.x, p.y, p.z);
   }
   geo.setAttribute("position", pos);
+  if (rest) geo.setAttribute("neutral", rest);
   if (face) geo.setAttribute("portraitUV", portrait);
   if (fabric) {
     geo.setAttribute("drape", fabric);
@@ -503,7 +611,20 @@ export function fitCharacter(a, site, atlas, library) {
   a.portraits =
     index >= 39 ? library?.coast : index >= 9 ? library?.shift : atlas;
   a.faceIndex = index;
+  const scale =
+    0.072 / (origin.y - a.bones.get("face_MBottomLip").getWorldPosition(v()).y);
+  const sick = a.kind === "infected";
+  // Fit the scalp before its hair, regardless of glTF node order.
+  const parts = [];
+  let scalp;
   a.visual.traverse((mesh) => {
+    if (mesh.isSkinnedMesh) parts.push(mesh);
+  });
+  parts.sort(
+    (a, b) =>
+      Number(a.material.name === "Hair") - Number(b.material.name === "Hair"),
+  );
+  parts.forEach((mesh) => {
     if (!mesh.isSkinnedMesh) return;
     const part = mesh.material.name;
     const detail =
@@ -512,9 +633,9 @@ export function fitCharacter(a, site, atlas, library) {
     const source = mesh.geometry;
     if (!cache.has(source)) cache.set(source, new Map());
     const models = cache.get(source),
-      key = index + ":" + detail;
+      key = index + ":" + detail + (part === "Face" && sick ? ":sick" : "");
     const entry = models.get(key) ?? {
-      geo: rebuild(mesh, origin, index, a.variant, detail),
+      geo: rebuild(mesh, origin, index, a.variant, detail, scale, sick, scalp),
       refs: 0,
     };
     models.delete(key);
@@ -522,6 +643,28 @@ export function fitCharacter(a, site, atlas, library) {
     entry.refs++;
     (a.fittings ??= []).push({ models, entry });
     mesh.geometry = entry.geo;
+    if (part === "Face") scalp = entry.geo;
+    if (
+      part === "Hair" &&
+      entry.geo.hasAttribute("color") &&
+      (a.variant === "worker" || a.variant === "contact")
+    ) {
+      a.crop = mesh;
+      const mat = mesh.material;
+      mat.map = null;
+      mat.color.setScalar(1);
+      mat.alphaTest = 0;
+      mat.vertexColors = true;
+      mat.roughness = 0.94;
+      mat.envMapIntensity = 0.21;
+      mat.specularIntensity = 0.26;
+      return;
+    }
+    if (part === "Hair") {
+      mesh.material.roughness = 0.87;
+      mesh.material.alphaTest = 0.29;
+      mesh.material.envMapIntensity = 0.34;
+    }
     if (detail) (a.lods ??= []).push({ mesh, near: mesh.geometry, source });
     mesh.boundingBox = null;
     mesh.boundingSphere = null;

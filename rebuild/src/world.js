@@ -1,3 +1,4 @@
+import { prepareSite } from "./field-equipment.js";
 import { deskSign } from "./lettering.js";
 import { plans, shell, fitWing } from "./floorplans.js";
 import { fitRearDoor, fitBulkhead } from "./van.js";
@@ -29,6 +30,7 @@ export class World {
     this.doors = [];
     this.windows = [];
     this.items = [];
+    this.instruments = [];
     this.lights = [];
     this.materials = new Map();
     this.resources = new Set();
@@ -52,6 +54,7 @@ export class World {
     this.glassClock = null;
     this.paperMaterial = null;
     this.machine = null;
+    this.mains = true;
     this.plan = this.incident = null;
     this.cargo =
       this.cabin =
@@ -71,6 +74,7 @@ export class World {
     this.doors = [];
     this.windows = [];
     this.items = [];
+    this.instruments = [];
     this.lights = [];
     this.daylights = [];
   }
@@ -1490,7 +1494,7 @@ export class World {
         9,
         0.2,
         depth,
-        wornFloor(this, tiles, job.location, 9, depth, -depth * 0.5),
+        wornFloor(this, tiles, job.location, 9, depth, -depth * 0.5, job),
       );
     } else {
       const base = this.library.materials[job.floor ?? "concrete"];
@@ -1501,7 +1505,7 @@ export class World {
         9,
         0.2,
         depth,
-        wornFloor(this, base, job.location, 9, depth, -depth * 0.5),
+        wornFloor(this, base, job.location, 9, depth, -depth * 0.5, job),
       );
     }
     if (
@@ -1662,19 +1666,22 @@ export class World {
     for (const d of this.doors) if (d.id === "van") d.x += dx;
     kit.pos.x += dx;
     this.contactAt = new THREE.Vector3(this.street.x, 0, this.street.z);
-    const [x, z] = job.goal;
-    this.box(
-      x,
-      0.115,
-      z,
-      0.65,
-      0.23,
-      0.46,
-      this.library.materials.timber,
-      true,
-    );
-    this.parcel = this.case(x, z, job.item);
-    this.parcel.pos.y = this.parcel.group.position.y + 0.177;
+    prepareSite(this, job);
+    if (job.item) {
+      const [x, z] = job.goal;
+      this.box(
+        x,
+        0.115,
+        z,
+        0.65,
+        0.23,
+        0.46,
+        this.library.materials.timber,
+        true,
+      );
+      this.parcel = this.case(x, z, job.item);
+      this.parcel.pos.y = this.parcel.group.position.y + 0.177;
+    }
     finishRoom(this);
     this.vehicle = this.root.children.filter((o) => o.userData.vehicle);
     return { spawn: new THREE.Vector3(dx, 0, 7), yaw: -1.05, pitch: -0.28 };

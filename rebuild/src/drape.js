@@ -8,6 +8,7 @@ export function dress(a) {
   const motion = new Vector4();
   a.drape = {
     motion,
+    load: new Vector4(),
     yaw: a.root.rotation.y,
     twist: new Spring(12, 8),
     hem: new Spring(15, 9),
@@ -31,9 +32,10 @@ export function dress(a) {
       s.uniforms.clothTone = { value: a.outfit?.color ?? new Color() };
       s.uniforms.clothCut = { value: a.outfit?.cut ?? -1 };
       s.uniforms.fabricMotion = { value: motion };
+      s.uniforms.fabricLoad = { value: a.drape.load };
       s.uniforms.fabricUnit = { value: mesh.geometry.userData.unit };
       s.vertexShader =
-        "attribute vec4 drape; uniform vec4 fabricMotion; uniform float fabricUnit; varying vec3 clothPos; varying vec2 hemShade;\n" +
+        "attribute vec4 drape; uniform vec4 fabricMotion,fabricLoad; uniform float fabricUnit; varying vec3 clothPos; varying vec2 hemShade;\n" +
         s.vertexShader.replace(
           "#include <skinning_vertex>",
           `
@@ -45,20 +47,30 @@ export function dress(a) {
        float side=sign(drape.x);
        float slack=hem+.68*knee+.53*sleeve;
        float drag=fabricMotion.x*side+fabricMotion.y;
-       float wav=sin(dropY*114.+drape.x*26.+drape.z*17.+drag*1.7+fabricMotion.w*side);
-       float crease=wav*.0037*slack;
+       float pull=side>0.?fabricLoad.x:fabricLoad.y;
+       float armpit=length(vec2(abs(drape.x)-.168,dropY-.24));
+       float shoulder=chest*(1.-smoothstep(.04,.238,armpit));
+       float compression=hem+knee*.7+.44*sleeve+shoulder*(.35+.74*pull);
+       float foldAngle=dropY*107.+drape.x*23.+drape.z*16.+drag*1.7+fabricMotion.w*side;
+       foldAngle+=sin(drape.x*56.+dropY*37.)+shoulder*pull*2.7;
+       float wav=.68*sin(foldAngle)+.32*sin(foldAngle*1.86+.7);
+       float crease=wav*.0049*compression;
+       crease+=shoulder*pull*.0037*sin(125.*armpit+4.*pull);
        vec3 fold=vec3(.010*hem*fabricMotion.x,.004*slack*drag,
          -.014*drag*hem+.009*fabricMotion.z*chest+.008*fabricMotion.w*side*knee-.009*drag*sleeve);
+       fold.y+=shoulder*.009*pull+hem*side*fabricLoad.z*.004;
+       fold.z+=chest*side*.007*fabricLoad.z;
        transformed+=fabricUnit*drape.w*(fold+normalize(objectNormal)*crease);
-       clothPos=drape.xyz;hemShade=vec2(drape.w*slack*wav,drape.w);
+       clothPos=drape.xyz;hemShade=vec2(drape.w*compression*wav,drape.w);
        #include <skinning_vertex>
      `,
         );
       s.fragmentShader =
         "uniform vec3 clothTone; uniform int clothCut; varying vec3 clothPos; varying vec2 hemShade;\n" +
-        s.fragmentShader.replace(
-          "#include <roughnessmap_fragment>",
-          `
+        s.fragmentShader
+          .replace(
+            "#include <roughnessmap_fragment>",
+            `
        #include <roughnessmap_fragment>
        if(clothCut>=0){
          vec2 uv=clothPos.xy+vec2(.006*sin(clothPos.y*31.),.007*sin(clothPos.x*22.));
@@ -77,10 +89,32 @@ export function dress(a) {
          float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11));
          diffuseColor.rgb=mix(diffuseColor.rgb,tint*(lum*3.3+.038),hemShade.y*shirt*.72);
        }
-       diffuseColor.rgb*=1.+.126*hemShade.x;
+       // Fine threads disappear before they become subpixel. A directional
+       // seam catches light at the placket, never on hands or exposed skin.
+       float chestMask=hemShade.y*smoothstep(.127,.228,clothPos.y)*(1.-smoothstep(.58,.71,clothPos.y))*smoothstep(.006,.068,clothPos.z);
+       float mm=length(fwidth(clothPos));
+       float weave=1.-smoothstep(.0008,.0038,mm);
+       vec2 yarn=clothPos.xy+clothPos.z*vec2(.41,.63);
+       float twill=sin(dot(yarn,vec2(2190.,1760.)))*cos(yarn.y*1981.);
+       float seamDist=abs(clothPos.x+.004*sin(clothPos.y*25.+clothPos.z*9.));
+       float hemEdge=1.-smoothstep(.0006,.0019+mm,abs(seamDist-.013));
+       float stitch=(.5+.5*sin(clothPos.y*1310.))*weave;
+       float seam=hemEdge*chestMask;
+       diffuseColor.rgb*=1.+.154*hemShade.x+(.13*twill*weave-.06*abs(hemShade.x))*hemShade.y;
+       diffuseColor.rgb*=1.+seam*(.31*stitch-.26);
        roughnessFactor=mix(roughnessFactor,.87+.07*hemShade.x,.43*hemShade.y);
      `,
-        );
+          )
+          .replace(
+            "#include <normal_fragment_maps>",
+            `
+       #include <normal_fragment_maps>
+       #ifdef USE_NORMALMAP_TANGENTSPACE
+       normal=normalize(normal+tbn[0]*(.066*twill*weave*hemShade.y+.14*seam*sign(clothPos.x))
+           +tbn[1]*.128*hemShade.x);
+       #endif
+     `,
+          );
     };
   });
 }
@@ -110,6 +144,20 @@ export function followBody(a, dt, speed = 0) {
     brake + activity * 0.28 * Math.cos(f.step * 2) + 0.35 * (a.lunge ?? 0),
   );
   f.motion.set(sway, settle, breath, Math.sin(f.step) * activity);
+  // The animated upper arm drives a separate, delayed shoulder pull.
+  const load = f.load;
+  const lift = (side) => {
+    const arm = a.bones.get("upperarm_" + side);
+    if (!arm?.quaternion || a.dead) return 0;
+    return clamp(1.22 * (1 - Math.abs(arm.quaternion.w)), 0, 1);
+  };
+  const bodyTurn = a.bones.get("spine_03")?.quaternion.y ?? 0;
+  load.set(
+    damp(load.x, lift("l"), 11, dt),
+    damp(load.y, lift("r"), 11, dt),
+    damp(load.z, a.dead ? 0 : clamp(3 * bodyTurn + sway, -1, 1), 9, dt),
+    0,
+  );
   if (a.dead || a.recovery || a.gear) return;
   const talk = a.speech?.accent ?? 0;
   f.breath = damp(f.breath, breath, 12, dt);

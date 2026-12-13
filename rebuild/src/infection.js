@@ -1,46 +1,21 @@
-import { BufferAttribute, Vector3 } from "three";
-
 // Bind the pattern once in the neutral pose, relative to the eyes. Skinning
 // then carries it across UV seams, speech shapes and simulated falls.
 export function characterSurface(a) {
   const healthy = a.kind !== "infected";
-  const eye = a.bones.get("face_LEye");
-  if (!eye) return;
-  const origin = eye
-    .getWorldPosition(new Vector3())
-    .lerp(a.bones.get("face_REye").getWorldPosition(new Vector3()), 0.5);
-  const scale =
-    0.072 /
-    (origin.y -
-      a.bones.get("face_MBottomLip").getWorldPosition(new Vector3()).y);
   a.visual.traverse((mesh) => {
     if (!mesh.isSkinnedMesh) return;
     const mat = mesh.material,
       skin = mat.name === "Face";
     if (!skin && (healthy || mat.name !== "Fabric")) return;
     const geo = mesh.geometry;
-    if (!geo.getAttribute("neutral")) {
-      const attr = new BufferAttribute(
-        new Float32Array(geo.attributes.position.count * 3),
-        3,
-      );
-      const v = new Vector3();
-      for (let i = 0; i < attr.count; i++) {
-        mesh
-          .getVertexPosition(i, v)
-          .applyMatrix4(mesh.matrixWorld)
-          .sub(origin)
-          .multiplyScalar(scale);
-        attr.setXYZ(i, v.x, v.y, v.z);
-      }
-      geo.setAttribute("neutral", attr);
-    }
+    if (!geo.hasAttribute("neutral")) return;
     const mapped = skin && a.portraits && geo.hasAttribute("portraitUV");
     mat.customProgramCacheKey = () =>
       (mapped ? "atlas-" : "") +
       (healthy ? "portrait" : skin ? "sick-skin" : "sick-cloth");
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.strain = { value: (a.id * 1.173) % 7 };
+      shader.uniforms.cloud = { value: healthy ? 0 : 0.56 };
       shader.uniforms.whiskers = { value: a.beard ?? 0 };
       if (mapped) {
         shader.uniforms.portraits = { value: a.portraits };
@@ -55,10 +30,10 @@ export function characterSurface(a) {
           shader.fragmentShader;
       }
       shader.vertexShader =
-        "attribute vec3 neutral; varying vec3 vRest;\n" +
+        "attribute vec4 neutral; varying vec3 vRest; varying float globe;\n" +
         shader.vertexShader.replace(
           "#include <begin_vertex>",
-          "#include <begin_vertex>\nvRest=neutral;",
+          "#include <begin_vertex>\nvRest=neutral.xyz;globe=neutral.w;",
         );
       shader.fragmentShader =
         pattern +
@@ -67,7 +42,8 @@ export function characterSurface(a) {
             "#include <map_fragment>",
             "#include <map_fragment>\n" +
               (mapped ? atlasSkin : "") +
-              (healthy ? portrait : skin ? face : cloth),
+              (healthy ? portrait : skin ? face : cloth) +
+              (mapped ? anatomy : ""),
           )
           .replace(
             "#include <roughnessmap_fragment>",
@@ -78,13 +54,33 @@ export function characterSurface(a) {
                   ? "roughnessFactor=mix(roughnessFactor,.53,smoothstep(.38,.92,stain)*.71);"
                   : "roughnessFactor=mix(roughnessFactor,.47,dampness*.7);"),
           );
+      if (mapped) {
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "#include <metalnessmap_fragment>",
+            `
+          #include <metalnessmap_fragment>
+          roughnessFactor=mix(roughnessFactor,.58+.17*(fine-.5)+.13*(follicles-.5)-.12*tip,zone*.82);
+          roughnessFactor=mix(roughnessFactor,.342,wetLip*.68);
+          roughnessFactor=mix(roughnessFactor,.24,cornea);
+          `,
+          )
+          .replace(
+            "#include <normal_fragment_maps>",
+            "#include <normal_fragment_maps>\n" + relief,
+          )
+          .replace(
+            "#include <opaque_fragment>",
+            scatter + "\n#include <opaque_fragment>",
+          );
+      }
     };
   });
 }
 
 const pattern = `
-varying vec3 vRest;
-uniform float strain,whiskers;
+varying vec3 vRest; varying float globe;
+uniform float strain,whiskers,cloud;
 float fleck(vec2 p){
  vec3 k=fract(p.xyx*vec3(.1031,.11369,.13787)); k+=dot(k,k.yzx+19.19);
  return fract((k.x+k.y)*k.z);
@@ -96,6 +92,7 @@ float patchNoise(vec2 p){
 `;
 const atlasSkin = `
 vec3 reference=texture2D(portraits,vSkin.xy).rgb;
+reference=reference*.87+.13*diffuseColor.rgb;
 diffuseColor.rgb=mix(diffuseColor.rgb,reference,clamp(vSkin.z,0.,1.)*.956);
 `;
 const shared = `
@@ -118,15 +115,15 @@ float bruise=smoothstep(.53,.84,stain);
 vec2 vessel=skinUV*vec2(90.,27.)+coarse*1.5+fine*.29;
 float veins=(1.-smoothstep(.006,.06,abs(patchNoise(vessel)-.5)))*smoothstep(.26,.74,coarse);
 vec3 sick=pallor*(1.13-.59*stain);
-sick*=mix(vec3(1.),vec3(.46,.27,.45),min(1.,bruise+veins*.68));
-sick*=mix(vec3(1.),vec3(.29,.105,.18),shadow);
+sick*=mix(vec3(1.),vec3(.65,.42,.51),min(1.,bruise+veins*.68));
+sick*=mix(vec3(1.),vec3(.47,.28,.32),shadow);
 float lips=length((rp-vec3(.003,-.073,.029))*vec3(27.,36.,28.));
 float smear=length((rp-vec3(.021*sin(strain*5.),-.112,.016))*vec3(35.,10.,30.));
 float blood=1.-smoothstep(.55,1.02,min(lips,smear)+(.52-stain)*1.62);
 float streak=smoothstep(.57,.74,patchNoise(skinUV*vec2(192.,19.)+coarse*.58));
 blood=max(blood,streak*(1.-smoothstep(.63,1.36,smear)));
 blood=max(blood,smoothstep(.72,.84,stain)*smoothstep(-.08,.0,rp.z));
-diffuseColor.rgb=mix(mix(sick,dried,.86*blood),vec3(.119,.138,.121),eyeFilm*.53);
+diffuseColor.rgb=mix(mix(sick,dried,.68*blood),vec3(.119,.138,.121),eyeFilm*.53);
 `;
 const cloth =
   shared +
@@ -174,4 +171,68 @@ skinTone*=mix(vec3(1.),vec3(1.12,.88,.82),flush*.63+lip*.55);
 skinTone*=(.88+.12*coarse+.075*pore+.06*fine);
 skinTone*=mix(vec3(1.),vec3(.35,.39,.43),whiskers*whiskerMask*(.54+pore*.59));
 diffuseColor.rgb=skinTone;
+`;
+
+// At the lids transition from skin to actual rotating globe vertices.
+// No floating lenses, extra meshes or additional texture lookups.
+const anatomy = `
+float cornea=step(.5,abs(globe));
+float wetLip=1.-smoothstep(.56,1.,length((rp-vec3(0.,-.064,.032))*vec3(36.,114.,49.)));
+float brow=1.-smoothstep(.37,1.,length((vec3(abs(rp.x),rp.y,rp.z)-vec3(.032,.012,.016))*vec3(43.,159.,35.)));
+float scalp=smoothstep(.046,.088,rp.y+abs(rp.x)*.34-.005*coarse);
+float follicles=patchNoise(skinUV*637.);
+float closeSkin=1.-smoothstep(.0007,.0022,length(fwidth(rp)));
+float wrinkle=patchNoise(vec2(skinUV.x*61.,skinUV.y*407.)+fine*1.7);
+float zone=smoothstep(-.02,.013,rp.z)*(1.-scalp);
+float recess=clamp(.45*wrinkle+.55*follicles,0.,1.);
+float tip=1.-smoothstep(.32,1.,length((rp-vec3(.0,-.033,.034))*vec3(68.,31.,45.)));
+diffuseColor.rgb*=1.+zone*closeSkin*(recess-.5)*.34;
+diffuseColor.rgb*=1.-brow*(.21+.23*follicles);
+diffuseColor.rgb*=1.-scalp*(.11+.28*follicles);
+if(cornea>.5){
+  vec2 pupil=vSkin.xy;
+  float r=length(pupil)*.95;
+  float aa=clamp(fwidth(r),.063,.45);
+  vec2 radial=pupil/max(.01,r);
+  float striae=patchNoise(radial*16.+pupil*2.);
+  float iris=1.-smoothstep(.94-aa,1.+aa,r);
+  vec3 fibers=mix(vec3(.048,.028,.017),vec3(.052,.049,.032),.5+.46*sin(strain*7.));
+  fibers*=.54+.95*striae;
+  fibers*=1.-.67*smoothstep(.68,.96,r);
+  float aperture=.52+.061*cos(2.1*strain);
+  fibers=mix(vec3(.003,.002,.002),fibers,smoothstep(aperture-aa*.55,aperture+aa*.55,r));
+  vec3 white=vec3(.193,.155,.132)*(1.-.35*smoothstep(1.,2.3,r));
+  vec3 ocular=mix(white,fibers,iris);
+  float shade=.92-.65*smoothstep(-.29,.86,pupil.y);
+  diffuseColor.rgb=mix(ocular,vec3(.113,.139,.127),cloud*(.4+.15*striae))*shade;
+}
+`;
+const relief = `
+if(cornea>.5) normal=nonPerturbedNormal;
+else {
+  // Warm, soft transitions on skin. Preserve the wet, sharper lip edge.
+  normal=normalize(mix(normal,nonPerturbedNormal,.14*zone));
+  vec2 detail=vec2(follicles-.5,wrinkle-.5);
+  #ifdef USE_NORMALMAP_TANGENTSPACE
+  normal=normalize(normal+closeSkin*zone*.16*(tbn[0]*detail.x+tbn[1]*detail.y));
+  #endif
+}
+`;
+const scatter = `
+if(cornea>.5) {
+  vec3 eyeLight=min(totalSpecular,vec3(.24));
+  vec3 lidLight=totalDiffuse*.66+.34*dot(totalDiffuse,vec3(.27,.63,.10))*vec3(1.08,.98,.92);
+  // Broad reflection of the overhead light and a tiny wet edge. Scale
+  // by incident light so a dark face never has self-illuminated eyes.
+  vec3 ray=reflect(-normalize(vViewPosition),normal);
+  vec2 d=(ray.xy-vec2(-.27,.44))*vec2(6.,10.);
+  float glint=max(0.,1.-dot(d,d))*max(0.,ray.z);
+  vec3 ambient=reflectedLight.indirectDiffuse/max(diffuseColor.rgb,vec3(.003));
+  outgoingLight=lidLight+eyeLight*.42+min(ambient,vec3(.66))*.38*glint;
+} else {
+  float edge=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.);
+  vec3 bounce=reflectedLight.indirectDiffuse;
+  outgoingLight+=zone*vec3(.38,.15,.086)*(bounce+totalDiffuse*.17)*(.29+edge);
+  outgoingLight*=1.+.06*closeSkin*(fine-.5);
+}
 `;

@@ -30,7 +30,7 @@ export function facialPerformance(a, dt) {
     a.blinkAt =
       a.phase +
       (sick
-        ? 6.6
+        ? 4.9 + beat * 1.32
         : beat > 0.95 && !a.doubleBlink
           ? 0.31
           : 2.3 + 1.47 * beat + fear * 0.3);
@@ -53,12 +53,25 @@ export function facialPerformance(a, dt) {
         Math.sin(Math.PI * Math.min(1, a.vocal.time / a.vocal.duration)),
       )
     : 0;
+  // Offset the two sides of the mouth and brows. The breath catches on
+  // one side before the jaw relaxes. Listening NPCs press their lips.
+  const cycle = a.phase * (1.94 + 0.19 * Math.sin(seed)) + seed;
+  const catchBreath =
+    sick && !a.dead
+      ? Math.max(0, Math.cos(cycle + 0.32 * Math.sin(cycle * 0.45))) ** 6
+      : 0;
+  const wince =
+    sick && !a.dead ? Math.max(0, Math.cos(cycle * 0.68 + seed)) ** 16 : 0;
+  const react = a.dead ? 0 : (a.response ?? 0);
   const values = {
     blink_left: Math.max(blink, hurt * 0.75),
-    blink_right: Math.max(blink * 0.96, hurt * 0.68),
-    brow_down_left: a.kind === "infected" ? 0.22 : fear * 0.13 + tension,
-    brow_down_right:
-      a.kind === "infected" ? 0.17 : fear * 0.09 + tension * 0.55,
+    blink_right: Math.max(blink * (sick ? 0.84 : 0.98), hurt * 0.68),
+    brow_down_left: sick
+      ? 0.17 + 0.22 * wince
+      : fear * 0.13 + tension + 0.08 * react,
+    brow_down_right: sick
+      ? 0.095 + 0.1 * catchBreath
+      : fear * 0.09 + tension * 0.55 + 0.09 * emphasis,
     brow_up: a.dead
       ? 0
       : fear * 0.28 +
@@ -67,18 +80,21 @@ export function facialPerformance(a, dt) {
     jaw_open: a.dead
       ? 0.13
       : a.kind === "infected"
-        ? 0.22 + vocal * 0.34 + 0.061 * Math.sin(a.phase * 2)
+        ? 0.132 + vocal * 0.36 + 0.169 * catchBreath + 0.027 * Math.sin(cycle)
         : talking * syllable * (phoneme === 0 ? 0.11 : 0.278),
-    mouth_close: talking && phoneme === 0 ? syllable * 0.31 : 0,
-    mouth_funnel: talking && phoneme === 4 ? syllable * 0.26 : 0,
+    mouth_close: talking && phoneme === 0 ? syllable * 0.31 : react * 0.13,
+    mouth_funnel:
+      talking && phoneme === 4 ? syllable * 0.26 : 0.17 * catchBreath,
     mouth_pucker: talking && phoneme === 4 ? syllable * 0.18 : 0,
-    smile_left: talking && !fear ? 0.035 : 0,
+    smile_left: talking && !fear ? 0.026 + emphasis * 0.36 : 0.072 * wince,
     smile_right: talking && !fear ? 0.025 : 0,
     squint_left:
-      a.kind === "infected" ? 0.28 + hurt * 0.4 : hurt * 0.45 + tension * 0.51,
+      a.kind === "infected"
+        ? 0.19 + 0.29 * wince + hurt * 0.4
+        : hurt * 0.45 + tension * 0.51,
     squint_right:
       a.kind === "infected" ? 0.04 + hurt * 0.35 : hurt * 0.4 + tension * 0.32,
-    sneer_left: a.kind === "infected" ? 0.48 : 0,
+    sneer_left: sick ? 0.26 + 0.25 * catchBreath : 0,
   };
   for (const [i, name] of [
     "viseme_p",
@@ -150,13 +166,10 @@ export function lookAtPlayer(a, player, distance, dt) {
   const current = a.lookAxis
     .clone()
     .applyQuaternion(a.head.getWorldQuaternion(new THREE.Quaternion()));
-  const delta = new THREE.Quaternion().setFromUnitVectors(current, desired);
-  delta
-    .identity()
-    .slerp(
-      new THREE.Quaternion().setFromUnitVectors(current, desired),
-      a.speaking ? 0.85 : 0.65,
-    );
+  const delta = new THREE.Quaternion().slerp(
+    new THREE.Quaternion().setFromUnitVectors(current, desired),
+    a.speaking ? 0.85 : 0.65,
+  );
   const orientation = delta.multiply(
     a.head.getWorldQuaternion(new THREE.Quaternion()),
   );
@@ -167,16 +180,40 @@ export function lookAtPlayer(a, player, distance, dt) {
       .multiply(orientation),
   );
   a.head.updateWorldMatrix(false, true);
-  if (attentive) {
-    // The eyes acquire a new direction a fraction before the head.
-    const quick = Math.sin(a.phase * 3.82 + a.id);
-    const lead =
-      clamp(relative + glance * 1.35 - a.lookYaw, -0.155, 0.155) +
-      0.029 * quick ** 9;
-    for (const eye of ["face_LEye", "face_REye"])
-      rotateBoneWorld(a.bones.get(eye), new THREE.Vector3(0, 1, 0), lead);
+  if (attentive || a.kind === "infected")
+    fixate(a, target.add(at), attentive ? 0.91 : 0.75);
+}
+
+// Track an actual point from both eyes. Solve in the head's space, so
+// turning and tilting the head do not add a second offset to the pupils.
+export function fixate(a, point, weight = 1) {
+  if (!a.head || !a.lookAxis || a.dead || weight <= 0 || a.far) return;
+  const rotation = a.head.getWorldQuaternion(new THREE.Quaternion());
+  const forward = a.lookAxis.clone().applyQuaternion(rotation);
+  const beat = a.phase * 1.71 + a.id;
+  const glance =
+    0.044 * Math.sin(beat * 3.1) * Math.max(0, Math.cos(beat)) ** 10;
+  const tracking = new THREE.Vector3(),
+    q = new THREE.Quaternion(),
+    parent = new THREE.Quaternion();
+  for (const side of ["L", "R"]) {
+    const eye = a.bones.get("face_" + side + "Eye");
+    if (!eye) continue;
+    eye.getWorldPosition(tracking);
+    tracking.subVectors(point, tracking).normalize();
+    tracking.x += glance * forward.z;
+    tracking.z -= glance * forward.x;
+    tracking.y += 0.011 * Math.cos(beat * 2.6);
+    q.setFromUnitVectors(forward, tracking.normalize());
+    const angle = 2 * Math.acos(clamp(q.w, -1, 1));
+    if (angle > 0.29) q.slerp(identity, 1 - 0.29 / angle);
+    q.slerp(identity, 1 - weight);
+    eye.parent.getWorldQuaternion(parent);
+    q.multiply(parent).premultiply(parent.invert());
+    eye.quaternion.premultiply(q);
   }
 }
+const identity = new THREE.Quaternion();
 
 export function reactionPose(a, dt) {
   if (!a.bones || a.dead) return;
