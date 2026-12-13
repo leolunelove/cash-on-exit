@@ -49,6 +49,7 @@ export const WEAPONS = {
     length: 0.75,
   },
 };
+import { nightJobs } from "./night-jobs.js";
 export const JOBS = [
   {
     id: "debt",
@@ -195,6 +196,7 @@ export const JOBS = [
       ["bottle", -1.72, 0.13, -3.83],
     ],
   },
+  ...nightJobs,
 ];
 export function readyForPickup(s) {
   return s.job.id === "debt"

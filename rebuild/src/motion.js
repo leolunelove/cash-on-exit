@@ -62,6 +62,7 @@ export const profiles = {
   },
 };
 export const gestures = {
+  headlight: { contact: 0.172, hold: 0.217, end: 0.44 },
   door: { contact: 0.31, hold: 0.38, end: 0.68 },
   collect: { contact: 0.43, hold: 0.51, end: 0.89 },
   case: { contact: 0.37, hold: 0.72, end: 1.04 },

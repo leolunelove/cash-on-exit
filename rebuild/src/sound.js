@@ -392,6 +392,9 @@ export class Sound {
     const pitch = 0.93 + Math.random() * 0.14;
     if (kind === "fabric") return this.noise(0.16, 0.057, 1370 * pitch);
     const [duration, level, hz, ring] = {
+      visor: [0.078, 0.205, 2290, 321],
+      lampOn: [0.039, 0.15, 4830, 845],
+      lampOff: [0.048, 0.14, 3120, 602],
       release: [0.049, 0.19, 4350, 735],
       catch: [0.083, 0.28, 3400, 387],
       settle: [0.115, 0.11, 1150, 143],

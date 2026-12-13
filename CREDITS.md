@@ -114,3 +114,7 @@ The moving van, door glazing, return sequence, case animation and sound cues wer
 ## Field Build 18
 
 The barrier faces use new cuts of the credited weathered timber, with procedural rust and nail marks. The van fittings, glass treatment, room details, lamp projection and floor reflections were built in code. Movement and impact cues use the existing audio library.
+
+## Field Build 19
+
+The six new addresses, menu camera sequence, visor, headlight, fabric response and impact effects use original code and the credited character, prop, audio and material libraries. The menu renders in real time.

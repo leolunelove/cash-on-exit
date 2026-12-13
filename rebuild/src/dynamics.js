@@ -362,6 +362,12 @@ function simulate(b, h) {
     }
     energy += n.v.lengthSq();
   }
+  // Once the torso is supported, the fabric and soft tissue dissipate
+  // motion through the whole chain, including limbs above the floor.
+  if (support >= 5 && (b.nodes.pelvis.grounded || b.nodes.spine_03.grounded)) {
+    const retention = Math.exp(-h * 1.72);
+    for (const n of b.points) if (!n.grounded) n.v.multiplyScalar(retention);
+  }
   b.still = support >= 2 && energy / b.points.length < 0.043 ? b.still + h : 0;
 }
 export function settleBody(a, dt) {

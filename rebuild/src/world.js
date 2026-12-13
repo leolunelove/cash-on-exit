@@ -1465,10 +1465,10 @@ export class World {
     this.floorSound =
       job.floor === "wood"
         ? "wood"
-        : ["wash", "clinic", "market"].includes(job.location)
+        : ["wash", "clinic", "market", "pool", "diner"].includes(job.location)
           ? "tile"
           : "concrete";
-    if (["clinic", "wash", "market"].includes(job.location)) {
+    if (["clinic", "wash", "market", "pool", "diner"].includes(job.location)) {
       const tiles = buildingSurface(
         this,
         this.library.materials.concrete,
@@ -1497,7 +1497,11 @@ export class World {
         wornFloor(this, base, job.location, 9, 10, -5),
       );
     }
-    if (["wash", "clinic", "press"].includes(job.location)) {
+    if (
+      ["wash", "clinic", "press", "motel", "diner", "pool"].includes(
+        job.location,
+      )
+    ) {
       this.box(
         0,
         2.72,
@@ -1515,7 +1519,12 @@ export class World {
       );
     } else this.ceiling(0, -5, 9, 10);
     for (const side of [-1, 1]) {
-      if (job.location === "market") this.wall(side * 4.5, -5, 0.18, 10);
+      if (
+        ["market", "storage", "studio", "motel", "chapel"].includes(
+          job.location,
+        )
+      )
+        this.wall(side * 4.5, -5, 0.18, 10);
       else {
         const openings = side < 0 ? [-8.37, -2.57] : [-8.72, -2.04];
         this.windowWall(side * 4.5, -10, 0, openings);

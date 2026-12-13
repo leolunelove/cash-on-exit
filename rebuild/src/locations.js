@@ -904,7 +904,11 @@ export function buildingSurface(w, material, step, colour, roughness) {
   };
   return m;
 }
+import { nightRooms } from "./night-rooms.js";
 export function contractInterior(w, job) {
   const { location: id } = job;
-  ({ flat, market, clinic, wash, press })[id](w);
+  ({ flat, market, clinic, wash, press, ...nightRooms })[id](w, {
+    across,
+    cabinet,
+  });
 }

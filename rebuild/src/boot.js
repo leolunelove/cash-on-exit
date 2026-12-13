@@ -5,6 +5,22 @@ import { Sound } from "./sound.js";
 // Keep WebGL, level data and the model loader off the title path.
 const sound = new Sound();
 const ui = new UI(choose, sound);
+let request = 0,
+  runtime;
+ui.onPage = (page) => {
+  clearTimeout(request);
+  runtime?.dismissTitle();
+  if (page !== "start" || navigator.connection?.saveData) return;
+  request = setTimeout(async () => {
+    try {
+      runtime = await import("./main.js");
+      if (ui.page === "start") await runtime.titleScene(ui);
+    } catch (error) {
+      runtime?.dismissTitle();
+      console.warn("Using still cover", error);
+    }
+  }, 870);
+};
 ui.show("start");
 async function choose(action) {
   if (action === "back") return ui.show("start");

@@ -1,3 +1,4 @@
+import { wrapGlove, seatOffset } from "./contact.js";
 import * as THREE from "three";
 import { circleDoor } from "./math.js";
 import { envelope } from "./motion.js";
@@ -213,6 +214,10 @@ export class Distractions {
         0.7 + (i % 4) * 0.3,
         Math.sin(angle) * (1 + (i % 3)),
       );
+      if (hit.normal) {
+        mesh.position.addScaledVector(hit.normal, 0.012);
+        if (velocity.dot(hit.normal) < 0) velocity.reflect(hit.normal);
+      }
       this.world.root.add(mesh);
       this.shards.push({ mesh, velocity, time: 0 });
     }
@@ -410,7 +415,7 @@ export class Distractions {
       }
       right.rotation.set(-0.08, 0.08, -0.08);
       if (!a) right.rotation.x += Math.sin(this.time * 1.6) * 0.02;
-      right.position.set(0.17, -0.17, -0.48);
+      right.position.set(0.153, -0.129, -0.421);
       if ((a?.kind === "pickup" && a.time < 0.44) || a?.kind === "place") {
         const target = a.point.clone();
         target.y += a.item.kind === "bottle" ? 0.075 : 0;
@@ -425,7 +430,7 @@ export class Distractions {
         right.position
           .copy(old)
           .lerp(
-            new THREE.Vector3(0.17, -0.17, -0.48),
+            new THREE.Vector3(0.153, -0.129, -0.421),
             smooth((a.time - 0.44) / 0.4),
           );
       }
@@ -469,6 +474,9 @@ export class Distractions {
             smooth((a.time - 0.42) / 0.35),
           );
       }
+      const kind = this.held?.kind ?? a?.item?.kind;
+      if (kind) right.position.sub(seatOffset(kind, right.quaternion));
+      if (gesture?.kind === "headlight") this.rig.temple(left, gesture.time);
       this.rig.pose(this.targets);
       this.rig.fingerGrip(
         "r",
@@ -486,6 +494,26 @@ export class Distractions {
           ? 0.15 + 0.74 * envelope(gesture.time, 0.19, 0.32, 0.38, 0.51)
           : 0.15,
       );
+      if (kind)
+        wrapGlove(
+          this.rig,
+          kind,
+          right.quaternion,
+          a?.kind === "throw"
+            ? 1 - smooth(a.time, 0.275, 0.36)
+            : a?.kind === "place"
+              ? 1 - smooth(a.time, 0.39, 0.49)
+              : a?.kind === "pickup"
+                ? smooth(a.time, 0.246, 0.383)
+                : 1,
+        );
+      if (gesture?.kind === "headlight")
+        wrapGlove(
+          this.rig,
+          "headlight",
+          left.quaternion,
+          envelope(gesture.time, 0.02, 0.129, 0.243, 0.407),
+        );
       if (this.held) {
         const grip = this.rig.limbs[1].anchor.getWorldPosition(
           new THREE.Vector3(),
@@ -496,6 +524,7 @@ export class Distractions {
         this.held.mesh.quaternion.copy(q);
         this.held.mesh.position
           .copy(grip)
+          .add(seatOffset(kind, q))
           .add(
             new THREE.Vector3(
               0,

@@ -199,9 +199,19 @@ export class RoomTone {
           ? smooth(this.age, 0.85, 1.18) * (1 - smooth(this.age, 1.66, 2.74))
           : 0;
       const loss =
-        { flat: 0.19, wash: 0.32, market: 0.55, clinic: 0.41, press: 0.24 }[
-          location
-        ] ?? 0;
+        {
+          flat: 0.19,
+          wash: 0.32,
+          market: 0.55,
+          clinic: 0.41,
+          press: 0.24,
+          motel: 0.54,
+          storage: 0.24,
+          studio: 0.45,
+          diner: 0.22,
+          pool: 0.52,
+          chapel: 0.14,
+        }[location] ?? 0;
       const gain = 1 - sag * loss;
       fixture.intensity = fixture.powerLevel * gain;
       fixture.tube.material.emissiveIntensity = 2 * gain * gain;

@@ -28,7 +28,7 @@ const keys = [
   ["Throw / Set down", "G / X"],
   ["Aim / Fire", "RMB / LMB"],
   ["Reload / Holster", "R / B"],
-  ["Torch / Check status", "F / Tab"],
+  ["Headlight / Visor / Status", "F / V / Tab"],
   ["Arena weapons", "1 2 3"],
   ["Pause / Audio", "Esc / M"],
 ];
@@ -256,6 +256,7 @@ export class UI {
     return this.open && this.modal;
   }
   close() {
+    this.onPage?.(null);
     this.page = null;
     this.panel.hidden = true;
     this.recall = 3.5;
@@ -266,6 +267,9 @@ export class UI {
     setText("meta", "");
     this.last.clear();
   }
+  clock(seconds) {
+    setText("timecode", clock(seconds));
+  }
   footer() {
     const back = ["controls", "brief", "kit", "pause"].includes(this.page);
     const nav =
@@ -275,11 +279,12 @@ export class UI {
     get("location").hidden = false;
     get("location").innerHTML = nav;
     get("meta").innerHTML =
-      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 18</span>`;
+      `<kbd>M</kbd> ${this.sound.muted ? "Muted" : "Audio on"} <span>Field build 19</span>`;
   }
   show(page, game) {
     const prev = this.page;
     this.page = page;
+    this.onPage?.(page);
     this.modal = !["brief", "kit", "dialogue"].includes(page);
     const cover =
       ["start", "loading", "error"].includes(page) ||

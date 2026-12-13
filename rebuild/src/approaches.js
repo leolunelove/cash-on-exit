@@ -155,6 +155,227 @@ function pipe(w, x, top, z = 0.28) {
     w.cylinder(x, y, z, 0.067, 0.067, aluminium);
 }
 
+// The street, trim and night lighting are authored per address.
+const nightStreets = {
+  motel: [
+    -0.73,
+    "female",
+    1.79,
+    1.78,
+    "#403b4d",
+    "#b5bfe3",
+    4.26,
+    6.34,
+    "damaged",
+    "#753331",
+    "SUNDOWN  •  MOTEL",
+    "#ff7849",
+  ],
+  diner: [
+    0.83,
+    "worker",
+    -1.92,
+    1.72,
+    "#3c5254",
+    "#b8dbd5",
+    4.58,
+    2.84,
+    "brick",
+    "#396458",
+    "BLUEBIRD    /    24 HR",
+    "#89efe1",
+  ],
+  storage: [
+    -1.04,
+    "resident",
+    1.85,
+    2.1,
+    "#353a43",
+    "#d2dae9",
+    3.84,
+    5.12,
+    "metal",
+    "#934423",
+    "KEEL   SELF STORAGE",
+    "#ffb552",
+  ],
+  chapel: [
+    0.32,
+    "contact",
+    -1.73,
+    1.69,
+    "#393646",
+    "#b6bad2",
+    4.04,
+    7.1,
+    "brick",
+    "#38282a",
+    "LOWE  &  SONS",
+    "#efcc96",
+  ],
+  studio: [
+    -1.18,
+    "female",
+    1.62,
+    1.93,
+    "#363349",
+    "#baaeda",
+    3.68,
+    5.6,
+    "brick",
+    "#612b32",
+    "ROOM TONE     /     B",
+    "#e77867",
+  ],
+  pool: [
+    1.22,
+    "worker",
+    -1.71,
+    2.03,
+    "#35485b",
+    "#a5d3ea",
+    5.29,
+    4.62,
+    "worn",
+    "#315469",
+    "MARSH    •    BATHS",
+    "#a1deee",
+  ],
+};
+for (const [
+  id,
+  [park, person, x, z, sky, moon, width, height, wall, door, title, color],
+] of Object.entries(nightStreets)) {
+  streets[id] = {
+    park,
+    person,
+    x,
+    z,
+    sky,
+    moon,
+    width,
+    height,
+    wall,
+    door,
+    angle: park * 7,
+    intensity: 0.98,
+    mist: 0.052,
+    build(w, m) {
+      const box = w.box.bind(w);
+      const lit = luminous(w, color, 1.62);
+      const hotel = id === "motel",
+        old = id === "chapel";
+      box(0, 3.16, 0.027, 8.95, 0.22, 0.42, iron);
+      if (height > 3.4)
+        box(0, (height + 3.18) / 2, -0.01, 8.95, height - 3.18, 0.29, m[wall]);
+      if (hotel) {
+        box(0, 3.18, 0.79, 8.92, 0.15, 1.65, m.concrete);
+        for (const x of [-3.76, -1.29, 1.29, 3.76]) {
+          box(x, 4.34, 0.19, 1.02, 2.26, 0.08, door);
+          pane(w, x, 4.64, 0.66, 0.56, x === -1.29 ? lit : ink, 0.264);
+          box(x, 1.58, 1.47, 0.102, 3.13, 0.102, iron, true);
+        }
+        for (let i = 0; i < 48; i++)
+          box(-4.15 + i * 0.176, 3.75, 1.49, 0.025, 1.02, 0.025, iron);
+        box(0, 4.28, 1.49, 8.39, 0.06, 0.071, iron);
+        sign(
+          w,
+          "NO VACANCY",
+          -2.46,
+          1.63,
+          0.364,
+          1.61,
+          0.33,
+          "#25191c",
+          color,
+          "bold 96px monospace",
+          2.1,
+        );
+      } else if (id === "storage") {
+        for (const x of [-2.56, 2.56]) {
+          box(x, 1.34, 0.2, 3.09, 2.6, 0.08, door);
+          for (let i = 0; i < 26; i++)
+            box(x, 0.095 + i * 0.099, 0.258, 3.08, 0.016, 0.038, iron);
+          stripes(w, x, 0.64, 2.02, 4, yellow);
+        }
+      } else if (old) {
+        for (const x of [-3.57, -1.36, 1.36, 3.57]) {
+          box(x, 1.61, 0.35, 0.34, 3.2, 0.35, m.concrete, true);
+          for (const y of [0.14, 2.93])
+            box(x, y, 0.35, 0.52, 0.27, 0.52, m.concrete);
+        }
+        for (const x of [-2.48, 2.48]) pane(w, x, 1.72, 0.69, 1.81, ink);
+        pane(w, 0, 4.99, 1.24, 2.1, luminous(w, "#cf9052", 0.32));
+      } else if (id === "studio") {
+        for (const x of [-2.84, -1.51, 1.51, 2.84]) {
+          pane(w, x, 4.39, 1.02, 1.36, x === 1.51 ? lit : ink);
+          pipe(w, x + 0.54, 5.49);
+        }
+        for (let i = 0; i < 6; i++)
+          w.label(
+            "LIVE   /   FRI",
+            -2.46 + (i % 3) * 0.44,
+            1.16 + Math.floor(i / 3) * 0.57,
+            0.207,
+            0.402,
+            0,
+            i % 2 ? "#6a4039" : bone,
+            ink,
+          ).scale.y = 4;
+      } else {
+        for (const x of [-2.56, 2.56]) {
+          pane(
+            w,
+            x,
+            1.53,
+            3.27,
+            1.68,
+            luminous(w, id === "pool" ? "#35535a" : "#685338", 0.32),
+          );
+          for (let i = -6; i <= 6; i++)
+            box(x + i * 0.244, 1.52, 0.285, 0.022, 1.7, 0.02, iron);
+          if (id === "pool")
+            for (let j = 0; j < 5; j++)
+              box(x, 0.88 + j * 0.275, 0.291, 3.26, 0.019, 0.03, iron);
+          else
+            for (let j = 0; j < 7; j++)
+              box(x, 0.093 + j * 0.083, 0.186, 3.65, 0.017, 0.041, aluminium);
+        }
+        box(0, 2.94, 0.838, 8.96, 0.112, 1.58, door);
+        box(0, 2.88, 1.62, 8.96, 0.048, 0.048, lit);
+      }
+      sign(
+        w,
+        title,
+        0,
+        2.71,
+        0.379,
+        old || hotel ? 2.32 : 3.32,
+        0.402,
+        "#202322",
+        color,
+        old ? "bold 113px Georgia" : "bold 98px monospace",
+        0.86,
+      );
+      lamp(
+        w,
+        park * 0.76,
+        2.513,
+        0.706,
+        old ? "#ffdca2" : hotel ? "#ffab78" : color,
+        11,
+        0.85,
+        x * 0.54,
+        1.55,
+      );
+      pipe(w, -Math.min(4.09, width - 0.31), 3.18);
+      if (!hotel)
+        w.prop("trash", Math.min(width - 0.45, 3.83), 0, 0.69, {
+          height: 0.77,
+        });
+    },
+  };
+}
 export function approach(w, id) {
   const s = streets[id],
     m = w.library.materials;

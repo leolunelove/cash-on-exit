@@ -319,25 +319,35 @@ test("off-centre impulses twist the struck shoulder farther than the opposite on
   }
 });
 test("an articulated fall respects a wall and all four character skeletons settle", async () => {
-  for (const role of ["worker", "resident", "contact", "female"]) {
-    const { a, system } = await actor(role, "infected");
-    system.world.boxes = [{ x: 0, z: -0.9, w: 4, d: 0.2, minY: 0, maxY: 3 }];
-    system.update(0.05, new THREE.Vector3(0, 0, 4), { active: false });
-    system.hit(
-      a,
-      200,
-      new THREE.Vector3(0.15, 1.4, 0),
-      new THREE.Vector3(0, 0, -1),
-      "shoulder_l",
-    );
-    for (let i = 0; i < 110; i++)
-      system.update(0.02, new THREE.Vector3(0, 0, 4));
-    const body = a.collapse.body;
-    assert.ok(body.asleep);
-    for (const n of body.points) assert.ok(n.pos.y >= 0 && n.pos.z >= -0.801);
-    const b = bounds(a.root);
-    assert.ok(Number.isFinite(b.max.y) && b.min.y > -0.09);
-  }
+  // Include a late twist against the wall as well as the neutral pose.
+  for (const phase of [0, 10 / 3, 19 / 6])
+    for (const role of ["worker", "resident", "contact", "female"]) {
+      const { a, system } = await actor(role, "infected");
+      a.phase = phase;
+      a.clips[a.action].time = phase % a.clips[a.action].getClip().duration;
+      system.world.boxes = [{ x: 0, z: -0.9, w: 4, d: 0.2, minY: 0, maxY: 3 }];
+      system.update(0.05, new THREE.Vector3(0, 0, 4), { active: false });
+      system.hit(
+        a,
+        200,
+        new THREE.Vector3(0.15, 1.4, 0),
+        new THREE.Vector3(0, 0, -1),
+        "shoulder_l",
+      );
+      for (let i = 0; i < 110; i++)
+        system.update(0.02, new THREE.Vector3(0, 0, 4));
+      const body = a.collapse.body;
+      if (phase === 0) assert.ok(body.asleep, role + " neutral pose");
+      // Do not freeze a late roll to meet a fixed two-second deadline.
+      // Check collision at 2.2 s and require natural sleep before the 3.8 s failsafe.
+      for (const n of body.points) assert.ok(n.pos.y >= 0 && n.pos.z >= -0.801);
+      for (let i = 0; i < 60 && !body.asleep; i++)
+        system.update(0.02, new THREE.Vector3(0, 0, 4));
+      assert.ok(body.asleep && body.still > 0.205, role + " phase " + phase);
+      for (const n of body.points) assert.ok(n.pos.y >= 0 && n.pos.z >= -0.801);
+      const b = bounds(a.root);
+      assert.ok(Number.isFinite(b.max.y) && b.min.y > -0.09);
+    }
 });
 
 const locationOf = (a, bone) =>

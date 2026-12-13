@@ -389,6 +389,55 @@ export function locationPCM(site, seed, rate = 22050) {
           swell(3.21, 0.55) * (air * 0.45 + low * 1.65) +
           0.3 * thud(3.75, 190);
         break;
+      case "motel":
+        tone =
+          motor * 0.34 +
+          cut +
+          0.38 * thud(0.94, 86) +
+          0.42 * thud(1.25, 83) +
+          0.51 * thud(3.65 + timing, 64, 6) +
+          swell(2.59, 0.41) * air * 0.31;
+        break;
+      case "diner":
+        tone =
+          motor * 0.83 +
+          cut +
+          (0.39 * thud(2.63, 1260, 9) + 0.28 * thud(2.79, 814, 13)) +
+          0.54 * thud(3.51, 56);
+        break;
+      case "storage":
+        tone =
+          low * 0.61 +
+          (0.82 * air + Math.sin(whine) * 0.11) * swell(1.87, 0.52) +
+          0.71 * thud(2.36, 91, 6) +
+          0.34 * thud(2.48, 180);
+        break;
+      case "chapel":
+        tone =
+          0.32 * low +
+          0.12 * Math.sin(hum * 2.31) * swell(1.52, 0.58) +
+          0.27 * thud(2.76, 103, 7) +
+          0.4 * thud(3.61, 91, 6);
+        break;
+      case "studio":
+        tone =
+          motor * 0.28 +
+          cut +
+          air * 0.34 * swell(2.26, 0.66) +
+          Math.sin(whine * 1.24) *
+            (0.1 * swell(1.38, 0.081) +
+              0.065 * swell(2.04, 0.085) +
+              0.041 * swell(2.7, 0.089));
+        break;
+      case "pool":
+        tone =
+          low * 0.67 +
+          air * 0.25 * swell(2.56, 1.09) +
+          0.21 * thud(0.48, 781, 6) +
+          0.13 * thud(0.71, 781, 7) +
+          0.24 * thud(2.47, 610, 6) +
+          0.41 * thud(3.72, 66, 5);
+        break;
       case "press":
         tone =
           motor * 0.73 +

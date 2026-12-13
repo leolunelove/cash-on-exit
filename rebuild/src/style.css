@@ -53,6 +53,21 @@ body {
   background: #080908;
   overflow: hidden;
 }
+body[data-watching] #cover {
+  background: transparent;
+}
+body[data-watching] #cover:before {
+  opacity: 0;
+  transition: opacity 0.56s ease;
+}
+body[data-watching][data-cover]:before {
+  background: linear-gradient(
+    90deg,
+    #030606ef 0%,
+    #030707a6 32%,
+    #04080711 66%
+  );
+}
 body[data-cover] #cover {
   display: block;
 }

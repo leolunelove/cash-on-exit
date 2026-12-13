@@ -4,7 +4,8 @@ import {
   updateReturn,
   rollOut,
 } from "./extraction.js";
-import { lampPattern, beamPower, updateReflections } from "./practicals.js";
+import { Headlight } from "./headlight.js";
+import { updateReflections } from "./practicals.js";
 import { loosen, refit, detached, animateBoards } from "./barricades.js";
 import { FrameBudget } from "./performance.js";
 import { RoomTone, dustField } from "./atmosphere.js";
@@ -151,21 +152,23 @@ let weapon,
 let captureWarned = false;
 const ray = new THREE.Raycaster(),
   impacts = new Impacts(scene);
-const light = new THREE.SpotLight("#f3eee3", 6, 18, 0.46, 0.8, 1.8);
-light.map = lampPattern();
-const beamSample = new THREE.Vector3();
-light.position.set(0.12, -0.07, -0.1);
-light.target.position.set(0, -0.06, -5);
-light.castShadow = true;
-light.shadow.mapSize.set(512, 512);
-light.shadow.bias = -0.001;
-camera.add(light, light.target);
+import { nightWatch } from "./night-watch.js";
+import { Visor, danger } from "./visor.js";
+const visor = new Visor();
+const headlight = new Headlight(camera);
 const names = { bots: "BOT MATCH", zombies: "CLASSIC ZOMBIES" };
+let assets,
+  title,
+  playing = false,
+  prevTitle = 0;
 function resize() {
   const w = Math.max(1, innerWidth),
     h = Math.max(1, innerHeight);
   budget.reset();
-  const ratio = budget.ratio(w, h, devicePixelRatio);
+  const ratio = Math.min(
+    title ? 1280 / w : Infinity,
+    budget.ratio(w, h, devicePixelRatio),
+  );
   renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
   composer.setPixelRatio(ratio);
@@ -185,7 +188,10 @@ function resize() {
     h * renderer.getPixelRatio(),
   );
 }
-addEventListener("resize", resize);
+addEventListener("resize", () => {
+  resize();
+  title?.redraw?.();
+});
 resize();
 function lockMouse() {
   if (document.pointerLockElement === canvas) {
@@ -230,6 +236,39 @@ function endConversation() {
   }
   game.utterance = null;
 }
+// Include hidden glove, prop and effect materials while the curtain is up.
+// Compile against the compositor target, with the final number of lights.
+function prepareScene() {
+  world.update(0, player.pos, actors.list);
+  moon.visible = world.mode === "site";
+  const target = renderer.getRenderTarget();
+  // Upload the glove maps before the first interaction.
+  weapon.photoHands.root.traverse((n) => {
+    if (n.isMesh && n.visible)
+      for (const t of [
+        n.material.map,
+        n.material.normalMap,
+        n.material.roughnessMap,
+      ])
+        if (t) renderer.initTexture(t);
+  });
+  renderer.setRenderTarget(composer.readBuffer);
+  try {
+    for (const group of [
+      weapon.hands,
+      weapon.pistolRig.root,
+      weapon.gun,
+      weapon.discharge.card,
+      impacts.brass,
+      impacts.pieces,
+      impacts.spray.drops,
+      impacts.spray.marks,
+    ])
+      renderer.compile(group, camera, scene);
+  } finally {
+    renderer.setRenderTarget(target);
+  }
+}
 function fade(action) {
   if (transitioning) return;
   transitioning = true;
@@ -240,8 +279,7 @@ function fade(action) {
     action();
     // Set the final light and shadow counts before the first covered
     // frame. Otherwise entering a site compiles two sets of PBR shaders.
-    world.update(0, player.pos, actors.list);
-    moon.visible = world.mode === "site";
+    prepareScene();
     ui.update(0, game);
     setTimeout(() => {
       document.querySelector("#curtain").classList.remove("on");
@@ -264,7 +302,9 @@ function reset() {
   game.match = null;
   budget.reset();
   atmosphere.reset();
-  light.intensity = 6;
+  visor.reset();
+  sensor.uniforms.uVisor.value = 0;
+  sensor.uniforms.uLamp.value = 0;
   meter.exposure = meter.want = 1.25;
   meter.balance = meter.tint = 0;
   moon.shadow.needsUpdate = true;
@@ -292,7 +332,7 @@ function safehouse(title = false) {
   weapon.equip(game.profile.weapon);
   weapon.drawn = false;
   game.session.phase = "safehouse";
-  light.visible = false;
+  headlight.reset(false);
   ui.close();
   if (title) open("start");
 }
@@ -314,7 +354,7 @@ function depart() {
     moon.intensity = street.intensity;
     moon.color.set(street.moon);
     distractions.stock(game.accepted.location ?? "site");
-    light.visible = false;
+    headlight.reset(false);
     weapon.equip(game.profile.weapon);
     weapon.drawn = false;
     weapon.stow(world.items.find((i) => i.id === "kit"));
@@ -330,14 +370,18 @@ function depart() {
         "civilian",
         new THREE.Vector3(job.personAt[0], 0, job.personAt[1]),
         job.person,
-        job.location === "press" ? "worker" : "resident",
+        job.location === "press"
+          ? "worker"
+          : job.location === "diner"
+            ? "female"
+            : "resident",
       );
     for (const [i, [x, z]] of (job.spawns ?? []).entries()) {
       const person = actors.add(
         "infected",
         new THREE.Vector3(x, 0, z),
         "Infected",
-        ["worker", "female", "resident"][i % 3],
+        job.cast?.[i] ?? ["worker", "female", "resident"][i % 3],
       );
       const headings = {
         market: [-1.77, 1.8, 0.04, 2.9],
@@ -345,7 +389,7 @@ function depart() {
         wash: [-1.73, 0.32, 2.4],
       };
       person.root.rotation.y = person.awareness.heading =
-        headings[job.location]?.[i] ?? Math.PI;
+        job.headings?.[i] ?? headings[job.location]?.[i] ?? Math.PI;
       person.hesitation = [1.67, 0.36, 0.92, 2.08, 0.64][i];
       person.voiceTimer = 3.2 + 4.78 * i;
     }
@@ -373,7 +417,7 @@ function startTraining(mode) {
     game.trainingName = names[mode] + " / " + world.arenaName;
     distractions.stock("arena");
     game.exerciseEntry = player.pos.clone();
-    light.visible = true;
+    headlight.reset(true);
     weapon.equip(mode === "bots" ? "carbine" : "pistol");
     weapon.drawn = true;
     game.session.ready = true;
@@ -388,7 +432,8 @@ function speakerName(actor) {
     nurse: "Nina",
     auditor: "Arthur",
   };
-  return names[actor.identity] + " · " + actor.name.replace(/^The /, "");
+  if (!actor.name.startsWith("The ")) return actor.name.replace(", ", " · ");
+  return names[actor.identity] + " · " + actor.name.slice(4);
 }
 function conversation(actor, line, final, after) {
   sound.stopCharacters("dialogue");
@@ -533,7 +578,7 @@ function objective() {
           ? game.debtor.pos
           : null;
     if (!goal || (s.job.id === "recover" && !s.complete))
-      hint = "F FLASHLIGHT · CTRL QUIET WALK";
+      hint = "F HEADLIGHT · CTRL QUIET WALK";
     destination = goal;
     if (s.complete) {
       label =
@@ -902,6 +947,15 @@ function shoot(held = false) {
     ) {
       const a = personHit.actor,
         wasAlive = !a.dead;
+      if (wasAlive && (a.kind === "infected" || a.kind === "bot"))
+        impacts.spray.burst(
+          personHit.point,
+          direction,
+          weapon.id,
+          personHit.distance,
+          confirmed,
+          a.kind === "bot",
+        );
       actors.hit(
         a,
         weapon.mag.weapon.damage * personHit.multiplier,
@@ -949,6 +1003,7 @@ function shoot(held = false) {
 function onAttack(actor, damage) {
   const s = game.session;
   if (s.dead || (s.complete && s.phase === "settled")) return;
+  visor.set(true, sound, player.reduced, true);
   s.hit(damage);
   sensor.uniforms.uHurt.value = 1;
   document.querySelector("#damage").style.opacity = ".6";
@@ -1077,8 +1132,12 @@ function training(dt) {
   for (const w of world.windows) if (w !== repairing) w.progress = 0;
   if (repairing) {
     const w = repairing;
-    if (!weapon.reach && !w.progress)
-      weapon.interact("board", w.boards.find(detached).userData.plank.origin);
+    if (!weapon.reach && !w.progress) {
+      const board = w.boards.find(detached);
+      // Aim the camera at the opening, but let the glove follow the moving timber.
+      if (board && weapon.interact("board", board.userData.plank.origin))
+        weapon.reach.board = board;
+    }
     w.progress += dt;
     if (w.progress >= 0.65) {
       w.progress = 0;
@@ -1105,18 +1164,11 @@ function ambience(dt, s) {
     sound,
     !ui.open && weapon.shotAge > 1.1,
     actors,
-    light.visible,
+    headlight.on,
   );
   updateReflections(world);
-  if (light.visible) {
-    const goal = beamPower(camera, actors.list, beamSample);
-    light.intensity = THREE.MathUtils.damp(
-      light.intensity,
-      goal,
-      goal < light.intensity ? 21 : 5,
-      dt,
-    );
-  }
+  headlight.update(dt, player, actors.list);
+  sensor.uniforms.uLamp.value = headlight.glint;
   const site = world.mode === "site",
     bunker = s.mode === "zombies";
   moon.visible = site;
@@ -1147,7 +1199,7 @@ function ambience(dt, s) {
   scene.environmentIntensity = 0.15 * fill;
   dust.visible = atmosphere.indoor && !player.reduced;
   dust.material.uniforms.clock.value = elapsed;
-  dust.material.uniforms.beam.value = light.visible ? 1 : 0;
+  dust.material.uniforms.beam.value = headlight.gain;
 }
 function tick(now) {
   requestAnimationFrame(tick);
@@ -1183,8 +1235,6 @@ function tick(now) {
   weapon.advanceGesture(paused ? 0 : dt, (a) => player.reach(a));
   distractions.update(paused ? 0 : dt, player.pos, { paused });
   sound.listen(player.pos, player.viewYaw, paused, world);
-  light.target.position.x = -0.04 + player.shutterYaw * 7;
-  light.target.position.y = -0.08 + player.shutterPitch * 6 + player.chest * 5;
   if (!paused) {
     world.update(dt, player.pos, actors.list);
     distractions.brushDoors(dt);
@@ -1234,6 +1284,16 @@ function tick(now) {
       playerAlive: !s.dead,
       onScore: score,
     });
+    const prepared =
+      s.phase === "training" ||
+      (game.briefed && weapon.drawn && ["entry", "inside"].includes(s.phase));
+    const threat = danger(actors.list, player.pos);
+    if (!s.dead && ((prepared && !visor.ready) || (threat && !visor.threat)))
+      visor.set(true, sound, player.reduced, threat);
+    visor.ready = prepared;
+    visor.threat = threat;
+    visor.update(dt, sound);
+    sensor.uniforms.uVisor.value = visor.position;
     const returning = s.complete && s.phase === "inside" && !s.dead;
     if (returning) s.route = returnRoute(world, player.pos, actors.list);
     game.interaction = offer();
@@ -1326,6 +1386,7 @@ function tick(now) {
   }
   weapon.update(paused ? 0 : dt, {
     gestureAdvanced: true,
+    visor: !distractions.occupied && !trigger && !aim ? visor.gesture : null,
     wall,
     breathing: player.chest,
     turn: player.turn,
@@ -1450,6 +1511,8 @@ addEventListener("keydown", (e) => {
     buffered = 0;
     trigger = false;
   }
+  if (e.code === "KeyV" && !e.repeat && !ui.open && !game.session.dead)
+    visor.set(!visor.down, sound, player.reduced);
   if (weapon.reach || weapon.swapTo || game.session.dead) return;
   if (!ui.open && e.code === "KeyG" && !e.repeat) {
     trigger = aim = false;
@@ -1473,7 +1536,14 @@ addEventListener("keydown", (e) => {
       }
     }
   }
-  if (e.code === "KeyF" && !e.repeat) light.visible = !light.visible;
+  if (e.code === "KeyF" && !ui.open && !e.repeat && !distractions.busy) {
+    const tap = () => {
+      headlight.switch();
+      sound.gear(headlight.on ? "lampOn" : "lampOff");
+    };
+    if (player.reduced || weapon.mag.plan) tap();
+    else weapon.interact("headlight", null, tap);
+  }
 
   if (
     /^Digit[1-3]$/.test(e.code) &&
@@ -1500,11 +1570,100 @@ document.addEventListener("visibilitychange", () => {
     if (game && !ui.open) open("pause");
   }
 });
+function preload() {
+  return (assets ??= Promise.all([library.load(), library.surfaces()]).catch(
+    (error) => {
+      assets = null;
+      throw error;
+    },
+  ));
+}
+function stopTitle() {
+  if (!title) return;
+  title.dispose();
+  title = null;
+  delete document.body.dataset.watching;
+  resize();
+  sensor.uniforms.uGrain.value = player.reduced ? 0.012 : 0.034;
+}
+export async function titleScene(menu) {
+  await preload();
+  if (menu.page !== "start" || playing || title) return;
+  title = nightWatch(library, scene.environment);
+  resize();
+  const active = title;
+  prevTitle = 0;
+  let clock = 1.12,
+    second = -1;
+  const draw = (now) => {
+    if (title !== active) return;
+    if (menu.page !== "start") {
+      stopTitle();
+      return;
+    }
+    if (document.hidden || (prevTitle && now - prevTitle < 48)) {
+      requestAnimationFrame(draw);
+      return;
+    }
+    const dt = prevTitle ? Math.min(0.078, (now - prevTitle) * 0.001) : 0;
+    prevTitle = now;
+    clock += dt;
+    if (Math.floor(clock) !== second) {
+      second = Math.floor(clock);
+      menu.clock?.(second);
+    }
+    const shot = title;
+    const gain = shot.frame(clock, dt, camera.aspect);
+    const pass = composer.passes[0],
+      u = sensor.uniforms;
+    pass.scene = shot.stage;
+    pass.camera = shot.camera;
+    meter.enabled = contactAO.enabled = false;
+    u.uHalf.value = 0.41;
+    u.uSourceTan.value = 0.427;
+    u.uTime.value = clock;
+    u.uGrain.value = 0.029;
+    u.uRoom.value.set(0.64, 0);
+    u.uExposure.value = gain * 1.31;
+    u.uVisor.value =
+      u.uHurt.value =
+      u.uLamp.value =
+      u.uPulse.value =
+      u.uAfter.value =
+        0;
+    u.uVelocity.value.set(0, 0);
+    try {
+      composer.render(dt);
+    } finally {
+      meter.enabled = contactAO.enabled = true;
+      pass.scene = scene;
+      pass.camera = camera;
+    }
+    if (!document.body.hasAttribute("data-watching"))
+      document.body.dataset.watching = "";
+    if (!player.reduced) requestAnimationFrame(draw);
+  };
+  if (player.reduced)
+    active.redraw = () => {
+      prevTitle = 0;
+      draw(performance.now());
+    };
+  draw(performance.now());
+}
+export function dismissTitle() {
+  stopTitle();
+}
 export async function launch(menu, audio, choice) {
   ui = menu;
   sound = audio;
   library.progress = (p) => ui.progress(p);
-  await Promise.all([library.load(), library.surfaces()]);
+  playing = true;
+  stopTitle();
+  try {
+    await preload();
+  } finally {
+    playing = false;
+  }
   weapon = new Weapon(camera, library, sound);
   weapon.onEject = (kind, origin) =>
     impacts.eject(kind, origin, camera.quaternion);
@@ -1539,6 +1698,7 @@ export async function launch(menu, audio, choice) {
   if (choice.startsWith("train:")) startTraining(choice.slice(6));
   else {
     safehouse();
+    prepareScene();
     ui.update(0, game);
     lockMouse();
   }

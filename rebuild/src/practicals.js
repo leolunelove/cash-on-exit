@@ -9,10 +9,10 @@ export function lampPattern() {
     const x = ((i % w) + 0.5) / 64 - 1,
       y = (Math.floor(i / w) + 0.5) / 64 - 1;
     const r = Math.hypot(x - 0.035, y + 0.025);
-    const focus = Math.exp(-11 * r * r);
-    const ring = Math.exp(-130 * (r - 0.49) ** 2);
+    const focus = Math.exp(-19 * r * r);
+    const ring = Math.exp(-270 * (r - 0.48) ** 2);
     const g =
-      (0.54 + 0.45 * focus + 0.104 * ring) *
+      (0.39 + 0.61 * focus + 0.15 * ring) *
       (1 + 0.032 * Math.cos(8 * Math.atan2(y, x) + r * 5));
     bytes.set(
       [

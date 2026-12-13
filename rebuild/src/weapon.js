@@ -1,6 +1,7 @@
+import { wrapGlove, seatOffset } from "./contact.js";
 import * as THREE from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { damp, clamp } from "./math.js";
+import { angleDelta, damp, clamp } from "./math.js";
 import { Magazine } from "./state.js";
 import { Discharge } from "./discharge.js";
 import { OperatorRig } from "./operator-rig.js";
@@ -29,8 +30,9 @@ export class Weapon {
     this.switching = 0;
 
     this.muzzle = new THREE.PointLight("#ffb86d", 0, 3);
-    this.muzzle.position.set(0, 0.01, -0.8);
-    this.root.add(this.muzzle);
+    this.lightOffset = v(0, 0.01, -0.8);
+    // Hiding the viewmodel for a pickup must not change the light count.
+    camera.add(this.muzzle);
     this.discharge = new Discharge(camera);
     this.makeHands();
     this.equip("pistol");
@@ -115,7 +117,7 @@ export class Weapon {
     this.lower = 1;
     this.muzzle.intensity = 0;
     this.discharge.card.visible = false;
-    this.muzzle.position.set(0, 0.049, -0.132);
+    this.lightOffset.set(0, 0.049, -0.132);
     this.recover = 0;
     this.reloadBlend = 0;
     this.magGrip = null;
@@ -190,10 +192,10 @@ export class Weapon {
     this.gun.position.set(0, -0.025, -0.28);
     const socket = model.getObjectByName("MuzzleSocket");
     if (socket) {
-      this.muzzle.position.copy(
+      this.lightOffset.copy(
         this.root.worldToLocal(socket.getWorldPosition(v())),
       );
-      this.muzzle.position.z -= 0.031;
+      this.lightOffset.z -= 0.031;
     }
     this.magGrip = model.getObjectByName("MagazineGripSocket");
     if (id === "shotgun") {
@@ -357,7 +359,7 @@ export class Weapon {
     const reload = this.mag.plan,
       pistol = this.id === "pistol",
       marker = this.id === "marker";
-    const a = this.reach,
+    const a = this.reach ?? (!reload && !this.swapTo ? opts.visor : null),
       pose = reloadPose(reload);
     const reach = a ? envelope(a.time, 0, a.contact * 0.71, a.hold, a.end) : 0;
     const lower = this.swapTo
@@ -467,6 +469,11 @@ export class Weapon {
       "YXZ",
     );
     this.camera.updateWorldMatrix(true, false);
+    this.muzzle.position
+      .copy(this.lightOffset)
+      .applyQuaternion(this.root.quaternion)
+      .add(this.root.position);
+    if (!this.root.visible) this.muzzle.intensity = 0;
     if (first) this.muzzle.getWorldPosition(this.discharge.origin);
     this.discharge.update(this.camera, this.shotAge, first, suppressed);
     const shown = this.root.visible && this.lower < 0.92;
@@ -598,7 +605,8 @@ export class Weapon {
           ? envelope(t, 0.05, a.contact, 0.526, 0.776)
           : envelope(t, 0.05, a.contact, a.hold, a.end);
       const destination =
-        typeof a.target === "function" ? a.target() : a.target;
+        a.board?.position ??
+        (typeof a.target === "function" ? a.target() : a.target);
       const goal = destination
         ? this.hands.worldToLocal(destination.clone())
         : v(-0.06, -0.1, -0.51);
@@ -610,9 +618,7 @@ export class Weapon {
       else goal.copy(a.release);
       goal.clampLength(0, 0.648);
       goal.x = clamp(goal.x, -0.47, 0.43);
-      if (kit) goal.add(v(-0.02, 0.006, 0.022));
-      if (a.kind === "collect") goal.add(v(-0.01, 0.027, 0.02));
-      if (a.kind === "door") goal.add(v(-0.014, -0.002, 0.041));
+
       const returning = t > a.hold;
       const arc = Math.sin(engage * Math.PI);
       const door = a.kind === "door",
@@ -658,6 +664,16 @@ export class Weapon {
           .lerp(v(-0.19, -0.68, -0.21), stow);
         left.rotation.set(-0.59 - 0.22 * lift, -0.26, -0.43 + 0.21 * stow);
       }
+      if (!wipe && !["headlight", "visor"].includes(a.kind)) {
+        if (door || take) {
+          left.rotation.z *= 0.31;
+          left.rotation.x -= 0.12 * angle;
+        }
+        left.position.addScaledVector(
+          seatOffset(a.kind, left.quaternion),
+          a.parcel ? -1 : -engage,
+        );
+      }
       if (wipe) {
         left.position.set(
           -0.27 + 0.56 * slide,
@@ -678,6 +694,19 @@ export class Weapon {
               free + 0.103,
             );
       if (a.parcel) grip = 0.91;
+      if (a.kind === "headlight") grip = this.photoHands.temple(left, t);
+      if (a.kind === "visor") {
+        const amount = envelope(t, 0, 0.15, 0.383, 0.606);
+        const pulled =
+          a.from + (Number(a.down) - a.from) * smooth(t, 0.142, 0.362);
+        left.position.set(
+          -0.25 + 0.132 * amount,
+          -0.44 + amount * (0.566 - 0.216 * pulled),
+          -0.259 + amount * 0.084,
+        );
+        left.rotation.set(1.18 - 0.58 * pulled, -0.36, -0.44 - 0.303 * pulled);
+        grip = 0.19 + 0.56 * envelope(t, 0.107, 0.182, 0.342, 0.459);
+      }
       right.position.lerp(v(0.24, -0.41, -0.23), reach);
       if (a.kind === "case" && this.caseProp && this.drawn) {
         const grab = smooth(t, 0.425, 0.672),
@@ -716,12 +745,19 @@ export class Weapon {
     if (a?.parcel) {
       const object = a.parcel;
       const lift = smooth(a.time, a.contact, a.hold + 0.09);
-      object.rotation.y = this.camera.rotation.y * lift;
+      object.rotation.y = angleDelta(0, this.camera.rotation.y) * lift;
       object.rotation.z = 0.084 * Math.sin(lift * Math.PI);
-      const anchor = this.photoHands.limbs[0].anchor.getWorldPosition(v());
+      const anchor = this.photoHands.limbs[0].anchor
+        .getWorldPosition(v())
+        .add(
+          seatOffset(
+            "collect",
+            left.getWorldQuaternion(new THREE.Quaternion()),
+          ),
+        );
       object.position
         .copy(anchor)
-        .sub(v(-0.01, 0.203, 0.02).applyQuaternion(object.quaternion));
+        .sub(v(0, 0.177, 0).applyQuaternion(object.quaternion));
     }
     const press = envelope(this.shotAge, -0.014, 0.015, 0.047, 0.12);
     if (!pistol && !marker) {
@@ -736,6 +772,28 @@ export class Weapon {
         1 - reach,
       );
     } else if (!a) this.photoHands.trigger(press);
+    if (a) {
+      const release =
+        a.kind === "case"
+          ? 0.49
+          : a.kind === "door"
+            ? a.contact + 0.042
+            : a.hold;
+      wrapGlove(
+        this.photoHands,
+        a.kind,
+        left.quaternion,
+        a.parcel
+          ? 1
+          : envelope(
+              a.time,
+              0.04,
+              a.contact,
+              release,
+              Math.min(a.end, release + 0.162),
+            ),
+      );
+    }
     if (a?.kind === "case")
       this.photoHands.fingerGrip("r", smooth(a.time, 0.563, 0.697));
   }

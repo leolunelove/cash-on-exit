@@ -166,6 +166,23 @@ export class OperatorRig {
     this.mixer.setTime(time);
     this.root.updateMatrixWorld(true);
   }
+  temple(left, t) {
+    const lift =
+      THREE.MathUtils.smoothstep(t, 0, 0.17) *
+      (1 - THREE.MathUtils.smoothstep(t, 0.217, 0.44));
+    const arc = Math.sin(lift * Math.PI);
+    left.position.set(
+      -0.207 - 0.039 * arc + 0.096 * lift,
+      -0.4 + 0.539 * lift,
+      -0.255 - 0.04 * arc + 0.13 * lift,
+    );
+    left.rotation.set(
+      0.47 + lift * 0.81,
+      -0.24 + 0.26 * lift,
+      -0.23 - 0.31 * lift,
+    );
+    return 0.38 + 0.15 * arc;
+  }
   fingerGrip(side, amount) {
     const left = side === "l";
     for (const [name, rest] of this.fingerRest) {

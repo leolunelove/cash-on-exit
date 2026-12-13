@@ -1,3 +1,4 @@
+import { dress, followBody } from "./drape.js";
 import { fitCharacter, selectCharacterDetail } from "./cast.js";
 import { characterSurface } from "./infection.js";
 import { loseBalance, recover } from "./recovery.js";
@@ -34,6 +35,12 @@ const rim = new THREE.TorusGeometry(1, 0.079, 5, 24);
 const bar = new THREE.BoxGeometry();
 function dressContact(a, id) {
   const dye = {
+    motel: "#cc948e",
+    diner: "#b3c5be",
+    storage: "#d9b789",
+    chapel: "#635962",
+    studio: "#928090",
+    pool: "#88b9d3",
     clinic: "#8bd5cb",
     market: "#c5cbb8",
     press: "#686a78",
@@ -72,7 +79,19 @@ function dressContact(a, id) {
     n.material.customProgramCacheKey = () => "uniform-fabric";
     n.material.onBeforeCompile = (shader) => {
       shader.uniforms.job = {
-        value: { flat: 0, market: 1, wash: 2, clinic: 3, press: 4 }[id],
+        value: {
+          flat: 0,
+          market: 1,
+          wash: 2,
+          clinic: 3,
+          press: 4,
+          motel: 1,
+          diner: 2,
+          storage: 0,
+          chapel: 4,
+          studio: 4,
+          pool: 1,
+        }[id],
       };
       shader.uniforms.dye = { value: new THREE.Color(dye) };
       shader.vertexShader =
@@ -280,6 +299,7 @@ export class Actors {
     fitCharacter(actor, this.world.siteId, this.library.portraits);
     if (kind === "contact") dressContact(actor, this.world.siteId);
     characterSurface(actor);
+    dress(actor);
     // A conservative envelope for the whole animated body, expressed in each
     // bind space. Three's default skinned bounds capture just one pose.
     const standing = new THREE.Sphere(
@@ -343,8 +363,21 @@ export class Actors {
   }
   action(a, name) {
     if (a.action === name || !a.clips?.[name]) return;
-    a.clips[a.action]?.fadeOut(0.18);
-    a.clips[name].reset().fadeIn(0.18).play();
+    const old = a.clips[a.action],
+      next = a.clips[name];
+    const stride = /^(walk|femaleWalk|back|infected|stumble)$/;
+    const walking = stride.test(name),
+      blend = walking ? 0.157 : 0.262;
+    if (old && stride.test(a.action))
+      a.gait = old.time / old.getClip().duration;
+    old?.fadeOut(blend);
+    next.reset();
+    if (walking)
+      next.time = (a.gait ?? (a.id * 0.381) % 1) * next.getClip().duration;
+    else if (name === "talk")
+      next.time =
+        ((a.id * 0.27 + a.phase * 0.103) % 1) * next.getClip().duration;
+    next.fadeIn(blend).play();
     a.action = name;
     if (name === "fall") {
       a.clips[name].setLoop(THREE.LoopOnce);
@@ -460,6 +493,7 @@ export class Actors {
       facialPerformance(a, dt);
       if (a.dead) {
         collapsePose(a, dt, this.sound);
+        followBody(a, dt);
         const body = a.collapse?.body;
         if (body?.asleep && !body.culled) {
           for (const n of a.bounds ?? []) {
@@ -841,6 +875,7 @@ export class Actors {
               : 1,
         );
       }
+      followBody(a, dt, actualSpeed);
       reactionPose(a, dt);
       if (!a.awareness || a.awareness.visible)
         lookAtPlayer(a, focus, distance, dt);

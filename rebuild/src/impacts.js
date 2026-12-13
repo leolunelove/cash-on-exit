@@ -1,3 +1,4 @@
+import { Spray } from "./spray.js";
 import * as T from "three";
 import { sweepObject } from "./throw-physics.js";
 const axis = new T.Vector3(0, 0, 1);
@@ -10,6 +11,7 @@ export function visibleHit(ray, world) {
 }
 export class Impacts {
   constructor(scene) {
+    this.spray = new Spray(scene);
     this.marks = [];
     this.chips = [];
     this.stamp = new T.CircleGeometry(0.018, 8);
@@ -35,9 +37,12 @@ export class Impacts {
     );
     this.brass.frustumCulled = false;
     this.brass.count = 0;
+    this.brass.setColorAt(0, new T.Color());
+    this.pieces.setColorAt(0, new T.Color());
     scene.add(this.brass);
   }
   reset() {
+    this.spray.reset();
     for (const mark of this.marks) mark.removeFromParent();
     this.marks = [];
     this.chips = [];
@@ -86,6 +91,7 @@ export class Impacts {
     mark.scale.setScalar(0.74 + Math.random() * 0.6);
     world.root.add(mark);
     if (door) door.pivot.attach(mark);
+    else if (object.userData.plank || wood) object.attach(mark);
     this.marks.push(mark);
     if (loud) sound.surface(material, point);
     for (let i = 0; i < (loud ? 8 : 3); i++) {
@@ -122,6 +128,7 @@ export class Impacts {
     }
   }
   update(dt, world, sound) {
+    this.spray.update(dt, world);
     const mesh = this.brass;
     let dirty = false;
     for (const [index, c] of this.casings.entries()) {
@@ -129,9 +136,12 @@ export class Impacts {
         continue;
       dirty = true;
       c.age += dt;
-      if (c.age <= 3) {
-        c.v.y -= dt * 9.81;
-        const end = c.p.clone().addScaledVector(c.v, dt);
+      for (let left = dt; left > 1e-8 && c.age <= 3; ) {
+        const h = Math.min(left, 1 / 120);
+        left -= h;
+        const end = c.p.clone().addScaledVector(c.v, h);
+        end.y -= 4.905 * h * h;
+        c.v.y -= h * 9.81;
         const hit = sweepObject(world, c.p, end, 0.009);
         if (hit) {
           c.p.lerp(end, hit.time).addScaledVector(hit.normal, 0.001);
@@ -139,7 +149,7 @@ export class Impacts {
           if (c.bounces++ === 0) sound.surface("case", c.p.clone());
           if (hit.normal.y > 0.6 && c.bounces >= 3) c.age = 4;
         } else c.p.copy(end);
-        c.spin += dt * c.v.length() * 10;
+        c.spin += h * c.v.length() * 10;
       }
       const proxy = this.proxy;
       proxy.position.copy(c.p);

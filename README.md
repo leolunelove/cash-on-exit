@@ -1,14 +1,18 @@
 # Cash on Exit
 
-[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 18 · Desktop mouse and keyboard · WebGL 2
+[Play Cash on Exit](https://leolunelove.github.io/cash-on-exit/) · Field Build 19 · Desktop mouse and keyboard · WebGL 2
 
 Take a private contract, meet the contact and get out alive. Payment clears when you extract.
 
 **Getting out** — Bring the recovered case back through the building and look for the van’s red lamps. Open the rear doors if needed, climb all the way in and stop moving. Hold **E** for two seconds to signal the driver. Release E or move to cancel. Clear the doorway and any infected inside the van before trying again. Once both doors lock and the hold completes, payment clears and the driver pulls away.
 
-**Field Build 18** — Watch your footing. Sprinting into loose tins or swinging a door into them can give away your position. The lamp softens at close range, wet floors pick up working light fixtures and rooms carry more traces of the people who left. In Classic Zombies, face a damaged window and hold **E** until the plank seats. Let go early and it falls. The first six repairs per wave earn 10 points each.
+**Field Build 19** — Six more addresses are on the desk. Try **Late checkout** for a first-floor motel quarantine. The visor comes down when equipped and briefed, on entering training or when danger takes you by surprise. Use **V** to lift or lower it and **F** to switch the headlight. The seal and glint are visual effects. They don't change incoming damage.
 
-There are five contacts. Marlon waits under the balconies at Wick House, Evan outside Northway Market, Idris in the rain at Rinse, Nina by the ambulance bay at St Anne and Arthur at Rowe Print. Hands follow the latch, lid and recovered case. You can interrupt the automatic glance back at the doors by moving the mouse. Reduced motion skips that turn and the moving departure shot.
+The title screen cuts between three live views of the infected at Sundown. You can start a game immediately. Data saver keeps the still cover where supported. Reduced motion holds one shot and skips the visor pull and the headlight reach.
+
+Watch your footing. Sprinting into loose tins or swinging a door into them can give away your position. The lamp softens at close range, wet floors pick up working light fixtures and rooms carry more traces of the people who left. In Classic Zombies, face a damaged window and hold **E** until the plank seats. Let go early and it falls. The first six repairs per wave earn 10 points each.
+
+There are eleven contacts. Marlon waits under the balconies at Wick House, Evan outside Northway Market, Idris in the rain at Rinse, Nina by the ambulance bay at St Anne and Arthur at Rowe Print. Hands follow the latch, lid and recovered case. You can interrupt the automatic glance back at the doors by moving the mouse. Reduced motion skips that turn and the moving departure shot.
 
 Listen for the chillers cutting out at Northway and watch for movement behind the ward curtains. The infected may turn to listen before they move. During quiet contract exploration, press **Tab** to recall the task and status display. The game lowers internal resolution in sustained slow scenes and restores it once frame times recover. HUD text stays at display resolution.
 
@@ -21,7 +25,7 @@ Each site has its own ambient sounds, with occasional power dips and interferenc
 
 Move with WASD. Hold Shift to run or Ctrl to walk quietly. Use E to interact, pick up a distraction while looking down or advance a conversation. Hold E to extract or repair a barrier. Throw with G or left click. X sets the object down. Glass breaks and metal can be recovered. The infected investigate impacts, doors, steps and shots.
 
-Use **Next contract** at the safehouse desk to cycle through the five offers. Press F for the flashlight.
+Use **Next contract** at the safehouse desk to cycle through all eleven offers.
 
 | Contract | Location | Objective |
 | --- | --- | --- |
@@ -30,6 +34,12 @@ Use **Next contract** at the safehouse desk to cycle through the five offers. Pr
 | Spin cycle | Rinse laundrette | Retrieve the deposit through the yellow boiler room door. You can avoid every infected. |
 | No visitors | St Anne urgent care | Clear five infected and collect the triage samples. |
 | Paper trail | Rowe Print | Speak to Luis and take the ledger from the archive. |
+| Late checkout | Sundown motel | Clear the first floor and recover the register from room 104. |
+| Short change | Bluebird night grill | Ask Ana about the missing deposit, then search the cold store. |
+| Lot 39 | Keel self storage | Recover the deeds from the open bay at the back. |
+| Private viewing | Lowe & Sons chapel | Clear the funeral home and collect the personal effects. |
+| Dead air | Room Tone studio | Speak to Sam and take the reels from the vocal booth. |
+| Deep end | Marsh municipal baths | Cross the changing room and retrieve the inspection kit from the showers. |
 
 Bot matches rotate between **Dispatch** and **Pump Room**. Classic Zombies takes place in **Relay 9**, a ruined concrete signal station with four repairable breaches. The stairs lead to a raised gallery with its own breach.
 

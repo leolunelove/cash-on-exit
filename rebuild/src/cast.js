@@ -27,7 +27,19 @@ const names = [
   "orderly",
   "porter",
 ];
-const sites = { flat: 0, market: 1, wash: 2, clinic: 3, press: 4 };
+const sites = {
+  flat: 0,
+  market: 1,
+  wash: 2,
+  clinic: 3,
+  press: 4,
+  motel: 7,
+  diner: 6,
+  storage: 5,
+  chapel: 8,
+  studio: 3,
+  pool: 0,
+};
 export function casting(kind, site, variant, id) {
   if (kind === "contact" && sites[site] !== undefined) return sites[site];
   if (variant === "female") return 7;
@@ -49,6 +61,7 @@ export function selectCharacterDetail(a, distanceSq) {
   for (const { mesh, near, source } of a.lods) {
     if (!distant.has(near)) {
       const low = new T.BufferGeometry();
+      low.userData.unit = near.userData.unit;
       low.name = near.name + ".far";
       low.setIndex(source.index);
       const count = source.attributes.position.count;
@@ -239,9 +252,20 @@ function rebuild(mesh, origin, index, variant, detail) {
   }
   const pos = new T.Float32BufferAttribute(new Float32Array(count * 3), 3);
   const cloth =
-    part === "Fabric" && index < 5
+    part === "Fabric" && detail
       ? new T.Float32BufferAttribute(new Float32Array(count * 3), 3)
       : null;
+  const fabric =
+    part === "Fabric"
+      ? new T.Float32BufferAttribute(new Float32Array(count * 4), 4)
+      : null;
+  const pinned =
+    fabric &&
+    mesh.skeleton.bones.map((b) =>
+      /hand|lowerarm|neck|head|foot|ball|thumb|index|pinky|ring|middle/.test(
+        b.name,
+      ),
+    );
   const portrait = face
     ? new T.Float32BufferAttribute(new Float32Array(count * 3), 3)
     : null;
@@ -325,12 +349,32 @@ function rebuild(mesh, origin, index, variant, detail) {
       portrait.setXYZ(i, col / 1254, row / 1254, mask);
     }
     cloth?.setXYZ(i, x, -y, z);
+    if (fabric) {
+      let bare = 0;
+      const { skinIndex, skinWeight } = geo.attributes;
+      for (let k = 0; k < 4; k++)
+        if (pinned[skinIndex.getComponent(i, k)])
+          bare += skinWeight.getComponent(i, k);
+      fabric.setXYZW(
+        i,
+        x,
+        -y,
+        z,
+        (1 - smooth(bare, 0.03, 0.58)) *
+          smooth(-y, 0.095, 0.21) *
+          (1 - smooth(-y, 1.29, 1.46)),
+      );
+    }
     shape(p, profile, index, part);
     p.sub(offset).divideScalar(step);
     pos.setXYZ(i, p.x, p.y, p.z);
   }
   geo.setAttribute("position", pos);
   if (face) geo.setAttribute("portraitUV", portrait);
+  if (fabric) {
+    geo.setAttribute("drape", fabric);
+    geo.userData.unit = 1 / step;
+  }
   if (cloth) geo.setAttribute("cut", cloth);
   geo.name = names[index] + "." + part;
   return geo;

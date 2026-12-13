@@ -98,6 +98,8 @@ export function createBodycam() {
       uPulse: { value: 0 },
       uRoom: { value: new THREE.Vector2() },
       uBalance: { value: 0 },
+      uVisor: { value: 0 },
+      uLamp: { value: 0 },
       uAfter: { value: 0 },
       uMotion: { value: reduced ? 0 : 1 },
       uVelocity: { value: new THREE.Vector2() },
@@ -108,7 +110,7 @@ export function createBodycam() {
       uniform sampler2D tDiffuse;
       uniform float uTime,uAspect,uHalf,uSourceTan,uExposure,uGrain,uHurt,uPulse;
       uniform vec2 uVelocity,uResolution,uRoom;
-      uniform float uMotion,uAfter,uBalance;
+      uniform float uMotion,uAfter,uBalance,uLamp,uVisor;
       varying vec2 vUv;
       float hash(vec2 p){vec3 v=fract(vec3(p.xyx)*.1031);v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);}
       // Keep the corners inside the source frame without wasting centre pixels.
@@ -133,6 +135,11 @@ export function createBodycam() {
         float row=floor(gl_FragCoord.y/13.);
         float slip=step(.84,hash(vec2(row,frame)))*fault;
         q.x+=(hash(vec2(row,frame+7.))-.5)*.018*slip;
+        // Polycarbonate crosses the sensor from above. The silicone rim
+        // stays just at the periphery once the shield seats.
+        float lip=sensor.y-1.19+2.185*uVisor-.109*sensor.x*sensor.x;
+        float glass=smoothstep(-.012,.015,lip);
+        q*=1.+.006*glass*edge;
         vec2 uv=lens(q);
         vec2 motion=uVelocity*vec2(1.,uAspect)*(.115+.24*edge);
         motion+=uPulse*(vec2(.0008,.0026)+(uv-.5)*.009);
@@ -150,7 +157,7 @@ export function createBodycam() {
         vec3 limit=.012+min(max(core,vec3(0.)),vec3(.24))*.32;
         c+=clamp(detail,-limit,limit)*(.66-.49*edge);
         float band=cos(sensor.y*11.6+uTime*3.15);
-        float gain=1.-.21*uAfter-.066*fault+room*uMotion*.018*band;
+        float gain=1.-.105*uLamp-.21*uAfter-.066*fault+room*uMotion*.018*band;
         c=max(c,vec3(0.))*uExposure*gain;
         c.rb*=vec2(1.-uBalance,1.+uBalance);
         // Hot reflections briefly scatter across neighbouring photosites.
@@ -191,8 +198,17 @@ export function createBodycam() {
         float fleck=hash(floor(grid)+.19);
         float dirt=(1.-smoothstep(.03,.21,length(fract(grid)-.5)))*smoothstep(.91,.995,fleck);
         c+=dirt*edge*(.004+.097*smoothstep(.11,1.05,l));
+        // A trace of light grazes the top of the camera housing at switch-on.
+        c+=vec3(.084,.11,.123)*uLamp*exp(-3.8*length(sensor-vec2(-.24,1.)));
         c+=vec3(.056,.032,.014)*uPulse*(1.-.7*edge);
         c=mix(c,vec3(c.r*.8+.21,c.g*.22,c.b*.18),uHurt*edge*.63);
+        float seal=abs(lip);
+        float curve=length(sensor*vec2(.973,.691));
+        float fogging=glass*smoothstep(.74,1.12,curve)*(.036+.016*sin(uTime*1.62)*uMotion);
+        c=mix(c,c*vec3(.956,.991,.988)+fogging*vec3(.61,.752,.78),glass);
+        c+=glass*vec3(.037,.062,.076)*(1.-smoothstep(.0,.017,abs(curve-.976)))*smoothstep(.41,.87,abs(sensor.x));
+        c*=1.-.84*(1.-smoothstep(.017,.061,seal));
+        c+=vec3(.121,.172,.184)*(1.-smoothstep(.0,.009,abs(lip-.042)));
         // A physical lens hood, strongest in the corners, independent of aspect.
         float rim=length(sensor*vec2(1.,.84));
         float corners=1.-.91*smoothstep(1.107,1.31,rim);

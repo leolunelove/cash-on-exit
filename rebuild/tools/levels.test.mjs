@@ -34,10 +34,10 @@ function route(w, from, to) {
   return path;
 }
 const point = (x, z) => new T.Vector3(x, 0, z);
-test("exactly five contracts with distinct footprints and accessible objectives", () => {
+test("eleven contracts with distinct footprints and accessible objectives", () => {
   const w = setup(),
     layouts = new Set();
-  assert.equal(JOBS.length, 5);
+  assert.equal(JOBS.length, 11);
   for (const job of JOBS) {
     const { spawn } = w.site(job);
     assert.ok(!w.blocked(spawn.x, spawn.z));
@@ -73,7 +73,7 @@ test("exactly five contracts with distinct footprints and accessible objectives"
     assert.ok(readyForPickup({ job, kills: job.spawns?.length, step: 1 }));
     w.clear();
   }
-  assert.equal(layouts.size, 5);
+  assert.equal(layouts.size, JOBS.length);
 });
 test("FFA rotates two arenas and every spawn is clear and connected", () => {
   const w = setup(),
@@ -186,7 +186,7 @@ test("each approach has its own parking and footprint, with the gear, doors and 
     assert.equal(w.rain, null);
     assert.equal(w.streetLamp, null);
   }
-  assert.equal(curbs.size, 5);
-  assert.equal(widths.size, 5);
+  assert.equal(curbs.size, JOBS.length);
+  assert.equal(widths.size, JOBS.length);
   assert.equal(contacts.size, 4);
 });

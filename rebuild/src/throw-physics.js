@@ -130,6 +130,7 @@ export function sweepObject(world, from, to, radius) {
       const x = hit.normal.x,
         z = hit.normal.z;
       hit.normal.set(x * c + z * s, hit.normal.y, -x * s + z * c);
+      hit.parent = door.pivot;
       take(hit, "metal");
     }
   }
@@ -176,7 +177,10 @@ export function stepBody(body, dt, sweep) {
     body.contacts++;
     if (speed >= spec.breakSpeed || (speed > 0.65 && body.cooldown === 0)) {
       events.push({
-        position: body.position.clone(),
+        position: body.position
+          .clone()
+          .addScaledVector(hit.normal, -spec.radius - 0.002),
+        normal: hit.normal.clone(),
         speed,
         energy,
         material: hit.material,
